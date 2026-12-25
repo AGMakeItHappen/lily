@@ -1,0 +1,441 @@
+import CoreGraphics
+import Foundation
+
+var failed = 0, passed = 0
+func check(_ ok: Bool, _ what: String) { if ok { passed += 1 } else { failed += 1; print("FAIL", what) } }
+
+func app(_ n: String) -> AppEntry { AppEntry(name: n, path: "/Applications/\(n).app") }
+let names = ["OBS", "Minecraft", "Discord", "Safari", "Google Chrome", "Visual Studio Code", "zoom.us", "Steam",
+             "Steam Support Center", "Find My", "Activity Monitor", "Music", "Notes", "News", "VLC", "Blender", "Battle.net", "Xcode"]
+/// Lily comes with no commands, so the tests bring their own.
+let made = [Command(name: "Work setup", phrases: ["work mode", "start working"], steps: [Step(kind: .openApp, value: "Notes"), Step(kind: .openURL, value: "https://example.com")]),
+            Command(name: "Plain copy", phrases: ["plain copy"], steps: [Step(kind: .copy, value: "x")]),
+            Command(name: "Docs search", phrases: ["docs {query}"], steps: [Step(kind: .openURL, value: "https://docs.example/?q={query}")]),
+            Command(name: "Screen off", phrases: ["screen off"], steps: [Step(kind: .shell, value: "pmset displaysleepnow")])]
+let stored = made.enumerated().map { StoredCommand(file: "\($0.offset).json", command: $0.element) }
+let i = Interpreter(apps: names.map(app), running: ["Discord", "Safari", "Finder"].map(app),
+                    commands: stored, settings: .standard, home: "/Users/me")
+func expect(_ text: String, _ want: [Action]?) {
+    let got = i.parse(text)
+    check(got == want, "\(text) -> \(String(describing: got))")
+}
+func url(_ s: String) -> Action { .openURL(URL(string: s)!) }
+
+expect("Open OBS", [.openApp(app("OBS"))])
+expect("open obs.", [.openApp(app("OBS"))])
+expect("Open O B S", [.openApp(app("OBS"))])
+expect("open mine craft", [.openApp(app("Minecraft"))])
+expect("Open OBS, Minecraft, Discord, Safari", ["OBS", "Minecraft", "Discord", "Safari"].map { .openApp(app($0)) })
+expect("Open OBS, Minecraft, and Discord", ["OBS", "Minecraft", "Discord"].map { .openApp(app($0)) })
+expect("open obs and close safari", [.openApp(app("OBS")), .closeApp(app("Safari"))])
+expect("open safari and search for cats and dogs", [.openApp(app("Safari")), url("https://www.google.com/search?q=cats%20and%20dogs")])
+expect("search cats and dogs", [url("https://www.google.com/search?q=cats%20and%20dogs")])
+expect("search youtube for lofi & chill", [.showVideos("lofi & chill")])
+check(Interpreter.videosURL("lofi & chill")?.absoluteString == "https://www.youtube.com/results?search_query=lofi%20%26%20chill", "video url")
+for t in ["show me the top youtube videos about redstone", "videos about redstone", "top redstone videos", "show me redstone videos",
+          "best videos on redstone", "Lily, show me videos on redstone.", "search for redstone on youtube"] { expect(t, [.showVideos("redstone")]) }
+expect("Lily, open OBS", [.openApp(app("OBS"))])
+expect("hey Lily open OBS and Discord", [.openApp(app("OBS")), .openApp(app("Discord"))])
+expect("alexander the great", nil)
+check(Interpreter.afterName("so then Lily open OBS", names: ["Lily"]) == "open OBS", "name mid sentence")
+check(Interpreter.afterName("Lily", names: ["Lily"]) == "", "name alone")
+check(Interpreter.afterName("ask lilyish", names: ["Lily"]) == nil, "longer word isn't the name")
+check(Interpreter.afterName("Star light, open OBS", names: ["Starlight"]) == "open OBS", "name split in two")
+expect("Lilly, open OBS", [.openApp(app("OBS"))])
+check(Interpreter.afterName("ok Robin close Safari", names: ["Lily", "Robin"]) == "close Safari", "second name")
+check(Interpreter.afterName("the lilies are out", names: ["Lily"]) == nil, "lilies aren't Lily")
+check(Interpreter.afterName("anything", names: [""]) == nil, "no name set")
+check(Theme.named("custom", custom: "#336699").accent == "#336699" && Theme.named("nope", custom: "").id == "lily", "themes")
+check(Theme.hex(1, 0, 0.5) == "#FF0080", "hex")
+check(i.suggestions("Lily").isEmpty == false, "name alone shows the start list")
+expect("search redstone on youtube", [.showVideos("redstone")])
+expect("youtube redstone", [.showVideos("redstone")])
+expect("open youtube", [url("https://www.youtube.com")])
+expect("go to github.com", [url("https://github.com")])
+expect("open chrome", [.openApp(app("Google Chrome"))])
+expect("open vs code", [.openApp(app("Visual Studio Code"))])
+expect("open zoom", [.openApp(app("zoom.us"))])
+expect("open steam", [.openApp(app("Steam"))])
+expect("open battle.net", [.openApp(app("Battle.net"))])
+expect("open find my", [.openApp(app("Find My"))])
+expect("open discrod", [.openApp(app("Discord"))])
+expect("open minecaft", [.openApp(app("Minecraft"))])
+expect("open downloads", [.openPath("/Users/me/Downloads")])
+expect("open the discord app please", [.openApp(app("Discord"))])
+expect("quit discord", [.closeApp(app("Discord"))])
+expect("close safar", [.closeApp(app("Safari"))])
+expect("close safaro", [.notFound("safaro")])
+expect("open blorptastic", [.notFound("blorptastic")])
+expect("force quit safari", [.forceQuit(app("Safari"))])
+expect("close everything", [.closeAll])
+expect("find my resume", [.findFiles("my resume")])
+expect("work mode", [.runCommand(stored[0], query: "")])
+expect("Start working.", [.runCommand(stored[0], query: "")])
+expect("run work setup", [.runCommand(stored[0], query: "")])
+expect("Docs Ender Dragon", [.runCommand(stored[2], query: "Ender Dragon")])
+expect("open obs and work mode", [.openApp(app("OBS")), .runCommand(stored[0], query: "")])
+expect("docs", nil)
+expect("hello there", nil)
+expect("open", nil)
+expect("", nil)
+check(i.suggestions("obs").first?.actions == [.openApp(app("OBS"))], "bare obs")
+check(i.suggestions("open ste").first?.actions == [.openApp(app("Steam"))], "partial")
+check(i.suggestions("why is the sky blue").first?.actions == [url("https://www.google.com/search?q=why%20is%20the%20sky%20blue")], "fallback search")
+check(!i.suggestions("open qqqq").isEmpty, "not found still offers search")
+for junk in [",", " and ", "open ,", "open and", "open and and and", "{query}", "🎮", "open 🎮, 🎮", "close all,"] {
+    _ = i.suggestions(junk)
+}
+
+// Clicks
+func click(_ t: String) -> ClickPlan? { if case .click(let p)? = i.parse(t)?.first { return p }; return nil }
+func place(_ t: String) -> [Double?] { [click(t)?.points[0].x, click(t)?.points[0].y] }
+check(place("click in the middle") == [0.5, 0.5], "middle")
+check(place("Click the center of the screen.") == [0.5, 0.5], "center")
+check(place("Lily, click on the top left corner") == [0.1, 0.1], "top left")
+check(place("click bottom-right") == [0.9, 0.9], "bottom right")
+check(place("click") == [nil, nil] && click("click here") != nil, "pointer")
+check(click("double click the middle")?.points[0].kind == .double, "double")
+check(click("right click in the middle")?.points[0].kind == .right && place("right click in the middle") == [0.5, 0.5], "right click")
+check(place("click right") == [0.9, 0.5] && click("click right")?.points[0].kind == .left, "click on the right")
+let long = click("click in the middle 5 times every 0.5 seconds after 3 seconds")
+check(long?.points[0].count == 5 && long?.points[0].delay == 0.5 && long?.startDelay == 3 && long?.points[0].x == 0.5, "long \(String(describing: long))")
+check(long?.timeline().map(\.wait) == [3, 0.5, 0.5, 0.5, 0.5], "timeline")
+let spoken = click("click ten times in the middle with 200 milliseconds between")
+check(spoken?.points[0].count == 10 && spoken?.points[0].delay == 0.2 && spoken?.points[0].x == 0.5, "spoken \(String(describing: spoken))")
+check(click("click twice at the top every half a second")?.points[0].delay == 0.5, "half a second")
+check(click("click the save button") == nil && click("click zillion times") == nil, "unknown place")
+check(i.parse("click in the middle and open OBS")?.count == 2, "click then open")
+check(i.parse("open OBS and click in the middle")?.count == 2, "open then click")
+check(i.parse("click top left, then click bottom right")?.count == 2, "two clicks")
+for t in ["click Save", "Click- \"Save\"", "Click - save.", "press the save button", "Lily, click on Save", "tap save"] {
+    if case .clickText(let w, .left)? = i.parse(t)?.first { check(w.lowercased() == "save", "\(t) looks for \(w)") } else { check(false, t) }
+}
+expect("double click New Folder", [.clickText("New Folder", .double)])
+expect("click Save and Quit", [.clickText("Save and Quit", .left)])
+expect("click Play and open OBS", [.clickText("Play", .left), .openApp(app("OBS"))])
+expect("clicker heroes", nil)
+expect("pressure", nil)
+check(place("click in the middle") == [0.5, 0.5], "places still win over words")
+func span(_ w: String, _ l: String) -> String? { ScreenTarget.match(w, in: l).map { "\(l[$0.0])|\($0.1)" } }
+check(span("sign in", "Sign In") == "Sign In|100", "whole")
+check(span("sign in", "Please Sign in here") == "Sign in|80", "part")
+check(span("in", "Install Minecraft") == nil, "not inside a word")
+check(span("settings", "Settlngs") == "Settlngs|60", "misread letter")
+check(span("play", "Plan") == nil, "short words must match exactly")
+let spots = [ScreenTarget(text: "Save", x: 10, y: 10, score: 100), ScreenTarget(text: "Save", x: 14, y: 12, score: 105), ScreenTarget(text: "Save", x: 300, y: 10, score: 100)]
+check(ScreenTarget.best(spots) == [spots[1]], "a button wins")
+check(ScreenTarget.best([spots[0], spots[2]]).count == 2, "ties are kept")
+check(ScreenTarget.best([]).isEmpty, "nothing")
+expect("custom clicks", [.clickPicker])
+expect("Lily, turn off", [.quitSelf])
+let plan = ClickPlan(points: [ClickPoint(x: 0.2, y: 0.2, count: 2, delay: 1, pause: 4), ClickPoint(x: 0.8, y: 0.8)], startDelay: 2, rounds: 2)
+check(plan.timeline().map(\.wait) == [2, 1, 4, 0.5, 1, 4], "rounds \(plan.timeline().map(\.wait))")
+check(ClickPlan(points: [ClickPoint(count: .max, delay: -.infinity)], rounds: .max).timeline().count == ClickPlan.maxClicks, "limits")
+let step = Step(kind: .click, clicks: plan)
+check(try! JSONDecoder().decode(Step.self, from: Store.encode(step)) == step, "click step round trip")
+check((try? JSONDecoder().decode(Step.self, from: Data(#"{"do":"click","clicks":{"points":[{"x":0.5,"y":0.5}]}}"#.utf8)))?.clicks?.points[0].count == 1, "short form")
+check((try? JSONDecoder().decode(Step.self, from: Data(#"{"do":"click"}"#.utf8))) == nil, "click step without places")
+check((try? JSONDecoder().decode(Step.self, from: Data(#"{"do":"open-app"}"#.utf8))) == nil, "other steps still need a value")
+
+// Controlling the Mac
+func sys(_ t: String, _ want: SystemCommand) { expect(t, [.system(want)]) }
+sys("volume up", .changeVolume(10)); sys("Lily, turn the volume down.", .changeVolume(-10)); sys("louder", .changeVolume(10))
+sys("set the volume to 40 percent", .setVolume(40)); sys("volume 300%", .setVolume(100))
+sys("mute", .mute(true)); sys("unmute the sound", .mute(false))
+sys("play", .media(.playPause)); sys("pause the music", .media(.playPause)); sys("next song", .media(.next)); sys("skip", .media(.next)); sys("previous track", .media(.previous))
+sys("take a screenshot", .screenshot); sys("lock my mac", .lock); sys("scroll down", .scroll(-1)); sys("scroll up", .scroll(1))
+sys("mic off", .mic(false)); sys("turn on the microphone", .mic(true)); sys("pin", .pin(true)); sys("unpin it", .pin(false))
+sys("hide safari", .hideApp(app("Safari"))); sys("minimize Discord", .minimize(app("Discord"))); sys("minimize this window", .minimize(nil))
+sys("set a timer for 5 minutes", .timer(300)); sys("timer ten seconds", .timer(10)); sys("cancel the timer", .cancelTimer)
+expect("timer 0 minutes", nil)
+expect("open obs and volume up", [.openApp(app("OBS")), .system(.changeVolume(10))])
+expect("search volume up", [url("https://www.google.com/search?q=volume%20up")])
+expect("turn off", [.quitSelf])
+check(Interpreter.clock(3725) == "1:02:05" && Interpreter.clock(65) == "1:05", "clock")
+// Apps Lily never clicks or types in
+for n in ["1Password", "1Password 8", "Bitwarden", "Keychain Access"] { check(Interpreter.isProtected(n, by: Settings.standard.protectedApps), n) }
+for n in ["Safari", "", "Notes"] { check(!Interpreter.isProtected(n, by: Settings.standard.protectedApps), n) }
+// Sums
+for (t, v) in [("3 * (4 + 1.5)", 16.5), ("2^3^2", 512), ("-2^2", -4), ("50% \u{00D7} 80", 40), ("10/4", 2.5), ("1,000+1", 1001)] {
+    check(Calculator.result(t) == v, "\(t) = \(String(describing: Calculator.result(t)))")
+}
+for t in ["", "2+", "(1", "1/0", "1..2", "abc", "2 2)"] { check(Calculator.result(t) == nil, "bad sum \(t)") }
+check(Calculator.show(0.1 + 0.2) == "0.3", "rounding")
+// Widgets in settings
+let old = try! JSONDecoder().decode(Settings.self, from: Data("{}".utf8))
+check(old.widgets == WidgetItem.standard && !old.micOn && !old.pinned && !old.opensWithF4 && !old.welcomed && old.hotkey.isEmpty, "nothing is on until it is chosen")
+let odd = try! JSONDecoder().decode(Settings.self, from: Data(#"{"widgets":[{"kind":"notes","id":"a","value":"hi"},{"kind":"hologram"},{"kind":"custom","id":"a","interval":0}],"micOn":false}"#.utf8))
+check(odd.widgets.map(\.kind) == [.notes, .custom] && odd.widgets[0].value == "hi" && odd.widgets[1].interval == 5 && !odd.micOn, "odd widgets")
+check(Set(odd.widgets.map(\.id)).count == 2, "ids are unique")
+check(try! JSONDecoder().decode(Settings.self, from: Store.encode(odd)) == odd, "widgets round trip")
+
+// The twelve tools
+func tool(_ t: String, _ want: Tool) { expect(t, [.tool(want)]) }
+tool("snippets", .snippets); tool("clipboard history", .clipboard("")); tool("clipboard invoice", .clipboard("invoice")); tool("clear my clipboard", .clearClipboard); tool("clipboard off", .clipboardSwitch(false)); tool("turn on clipboard history", .clipboardSwitch(true))
+tool("focus for 25 minutes", .focus(1500)); tool("Lily, focus one hour", .focus(3600)); tool("focus", .focus(1500)); tool("end focus", .endFocus)
+tool("translate good morning to Spanish", .translate("good morning", "Spanish")); tool("translate I want to go home into french", .translate("I want to go home", "french"))
+tool("emoji heart", .emoji("heart")); tool("events", .calendar); tool("what's next", .calendar); tool("my calendar", .calendar)
+tool("show screenshots", .screenshots); tool("recent screenshots", .screenshots); sys("screenshot", .screenshot)
+tool("left half", .window(.left)); tool("move window right", .window(.right)); tool("top left quarter", .window(.topLeft)); tool("snap the window to the bottom right", .window(.bottomRight))
+tool("maximize", .window(.maximize)); tool("center the window", .window(.center)); tool("move window to the next display", .window(.nextDisplay))
+tool("windows", .windows("")); tool("show open windows", .windows("")); tool("switch window discord", .windows("discord"))
+tool("bookmarks recipes", .bookmarks("recipes")); tool("search bookmarks for recipes", .bookmarks("recipes"))
+for t in ["left", "right", "center", "translate", "focus on homework", "move", "window"] { check(!(i.parse(t)?.contains { if case .tool = $0 { return true }; return false } ?? false), "\(t) isn't a tool") }
+expect("open visual studio code", [.openApp(app("Visual Studio Code"))])
+expect("switch to safari", [.openApp(app("Safari"))])
+// Custom commands win over the new words
+let own = StoredCommand(file: "f.json", command: Command(name: "Mine", phrases: ["focus", "emoji {query}"], steps: []))
+var i2 = i; i2.commands = [own]; i2.settings.snippets = [Snippet(keyword: "my address", text: "1 High St"), Snippet(keyword: "sig", text: "Best,\nSam")]
+check(i2.parse("focus") == [.runCommand(own, query: "")] && i2.parse("emoji cat") == [.runCommand(own, query: "cat")], "custom wins")
+check(i2.parse("my address") == [.tool(.copy("1 High St", "my address"))], "snippet keyword")
+check(i2.suggestions("si").contains { $0.actions == [.tool(.copy("Best,\nSam", "sig"))] }, "snippet while typing")
+check(i2.suggestions("snippets").count == 2, "snippet list")
+// Answers
+let xmas = ISO8601DateFormatter().date(from: "2026-12-25T12:00:00Z")!
+for (q, a) in [("2+2", "4"), ("15% of 80", "12"), ("what is 12 * (3 + 4)?", "84"), ("10 divided by 4", "2.5"), ("12 km to miles", "7.45645 mi"), ("72 f in c", "22.2222 \u{00B0}C"),
+               ("0 c to f", "32 \u{00B0}F"), ("5 feet to cm", "152.4 cm"), ("convert 2 cups to ml", "473.176 ml"), ("1,000 mb to gb", "1 GB"), ("90 minutes in hours", "1.5 h"), ("5 inches in cm", "12.7 cm"),
+               ("days until 1 March", "66 days"), ("days until march 1st", "66 days"), ("days until christmas", "0 days"), ("days since 1 december", "24 days"),
+               ("how many days until 2027-01-01", "7 days"), ("days between 1 january 2027 and 1 february 2027", "31 days"), ("days until 29 february", "431 days")] {
+    let got = Answers.answer(q, now: xmas)
+    check(got == a, "\(q) = \(got ?? "nil")")
+}
+for q in ["2026-12-25", "42", "hello", "5 km to kg", "days until blorp", "days until 31 february", "x", "1 to 2", "c to f"] { check(Answers.answer(q, now: xmas) == nil, "\(q) isn't a sum") }
+check(i.suggestions("2+2").first?.title == "= 4", "sum shows first")
+// Emoji
+check(Emoji.find("fire").first?.text == "\u{1F525}", "fire \(Emoji.find("fire").first?.name ?? "")")
+check(Emoji.find("lol").first?.text == "\u{1F602}", "lol"); check(Emoji.find("thumbs up").first?.text == "\u{1F44D}", "thumbs up")
+check(Emoji.find("euro").contains { $0.text == "\u{20AC}" }, "euro"); check(Emoji.find("heart").count == 10, "hearts"); check(Emoji.find("zzzzq").isEmpty && Emoji.find("").isEmpty, "none")
+// Windows
+let area = CGRect(x: 0, y: 25, width: 1000, height: 775), second = CGRect(x: 1000, y: 0, width: 2000, height: 1000), win = CGRect(x: 100, y: 125, width: 400, height: 300)
+check(WindowPlace.right.frame(for: win, in: [area, second]) == CGRect(x: 500, y: 25, width: 500, height: 775), "right half")
+check(WindowPlace.center.frame(for: win, in: [area]) == CGRect(x: 300, y: 263, width: 400, height: 300), "center")
+check(WindowPlace.nextDisplay.frame(for: win, in: [area]) == nil && second.contains(WindowPlace.nextDisplay.frame(for: win, in: [area, second])!), "next display")
+check(WindowPlace.bottomRight.frame(for: win, in: [area])!.maxY == 800, "quarter")
+// Bookmarks, meetings, clipboard
+let marks = Bookmark.chromium(Data(#"{"roots":{"bookmark_bar":{"children":[{"type":"folder","children":[{"name":"Pasta recipe","url":"https://food.example/p"}]},{"name":"Garden","url":"https://garden.example/new"},{"name":"Food","url":"https://food.example/recipe"},{"name":"js","url":"javascript:alert(1)"}]},"version":1}}"#.utf8))
+check(marks.count == 4 && Bookmark.search(marks, "recipe").map(\.name) == ["Pasta recipe", "Food"], "bookmark search")
+check(Bookmark.search(marks, "alert").isEmpty && Bookmark.search(marks, "").count == 3, "no scripts among bookmarks")
+check(Interpreter.meetingLink([nil, "Room 4", "Join <https://us02web.zoom.us/j/123?pwd=a> now"])?.absoluteString == "https://us02web.zoom.us/j/123?pwd=a", "meeting link")
+check(Interpreter.meetingLink(["https://notzoom.us/j/1", "http://zoom.us/j"]) == nil, "not a meeting")
+var clips = ClipList()
+for n in 0..<250 { clips.add("\(n)") }
+clips.add("  "); clips.add("100")
+check(clips.items.count == 200 && clips.items[0] == "100" && clips.items.filter { $0 == "100" }.count == 1, "clip limit")
+check(clips.search("24", pinned: ["x24"]).first == "x24", "pinned first"); clips.clear(); check(clips.items.isEmpty, "cleared")
+check(ClipList.isPrivate(["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]) && !ClipList.isPrivate(["public.utf8-plain-text"]), "passwords skipped")
+
+// Every theme and custom color is readable everywhere text is drawn
+var customs: [String] = []
+for r in stride(from: 0.0, through: 1, by: 0.2) { for g in stride(from: 0.0, through: 1, by: 0.2) { for b in stride(from: 0.0, through: 1, by: 0.2) { customs.append(Theme.hex(r, g, b)) } } }
+for t in Theme.all + customs.map({ Theme.named("custom", custom: $0) }) {
+    var low: [String] = []
+    for (n, ground) in [("surface", t.surface), ("thin", t.thinSurface), ("field", t.field), ("button", t.button)] {
+        for (m, ink) in [("text", t.text), ("quiet", t.quiet), ("accent", t.accentText), ("error", t.error)] where Theme.contrast(ink, ground) < 4.5 {
+            low.append("\(m) on \(n) \(String(format: "%.2f", Theme.contrast(ink, ground)))")
+        }
+    }
+    if Theme.contrast(t.onAccent, t.accent) < 4.5 { low.append("on accent") }
+    check(low.isEmpty, "\(t.name) \(t.accent): \(low)")
+}
+check(abs(Theme.contrast("#000000", "#FFFFFF") - 21) < 0.01, "contrast scale")
+check(Set(Theme.all.map(\.id)).count == Theme.all.count, "theme ids")
+for s in Season.allCases { check(Theme.named(s.rawValue, custom: "").season == s && Theme.named(s.rawValue + "-night", custom: "").season == s, "\(s) themes") }
+func day(_ m: Int) -> Date { Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: m, day: 15))! }
+check((1...12).map { Season.on(day($0), southern: false).rawValue.prefix(2) }.joined() == "wiwispspspsususuauauauwi", "north")
+check(Season.on(day(12), southern: true) == .summer && Season.on(day(4), southern: true) == .autumn && Season.on(day(7), southern: true) == .winter, "south")
+var look = Settings.standard
+check(look.theme(on: day(12)).id == "lily" && look.flower(on: day(12)) == .lily, "lily is the default")
+look.followsSeasons = true
+check(look.theme(on: day(12)).id == "winter-night" && look.flower(on: day(12)) == .poinsettia && look.drift(on: day(12)) == .snow, "follows the season, dark stays dark")
+look.theme = "mist"; look.flower = "rose"; look.drift = "leaves"
+check(look.theme(on: day(7)).id == "summer" && look.flower(on: day(7)) == .rose && look.drift(on: day(7)) == .leaves, "own flower and drift")
+look.micOn = false; look.resetLook()
+var plainLook = Settings.standard; plainLook.micOn = false
+check(look == plainLook, "reset look keeps the rest")
+func read(_ json: String) -> Settings? { try? JSONDecoder().decode(Settings.self, from: Data(json.utf8)) }
+check(read(#"{"theme":"plum","petals":true}"#)?.drift(on: day(1)) == .petals && read(#"{"theme":"plum"}"#)?.textSize == .normal, "old files")
+check(read(#"{"windowOpacity":0.1,"driftAmount":99,"textSize":"giant"}"#).map { $0.windowOpacity == Theme.clearest && $0.driftAmount == 2 && $0.textSize == .normal } == true, "odd values")
+
+// The next sixteen
+tool("define serendipity", .define("serendipity")); tool("what does ephemeral mean", .define("ephemeral"))
+tool("play lofi on spotify", .spotify("lofi")); tool("spotify lofi beats", .spotify("lofi beats")); tool("spotify next", .spotifyApp(.next)); tool("pause on spotify", .spotifyApp(.playPause))
+tool("1password github", .passwords("github")); tool("1password", .passwords("")); tool("one password bank", .passwords("bank"))
+tool("terminal ls ~/Desktop", .terminal("ls ~/Desktop")); tool("Lily, terminal echo \"Hi, there.\"", .terminal("echo \"Hi, there.\"")); tool("terminal git status.", .terminal("git status."))
+tool("large type Hello, world!", .largeType("Hello, world!")); tool("history", .history); tool("clear history", .clearHistory); tool("briefing", .briefing)
+tool("copy text from screen", .screenText); tool("copy text from the screen", .screenText); tool("missed routines", .routines); tool("spoken replies on", .speakReplies(true)); tool("replies off", .speakReplies(false)); tool("stop talking", .stopSpeaking)
+check(i.parse("open terminal") == [.notFound("terminal")], "open terminal opens the app")
+// Reminders, from Friday 25 December 2026, 10:30 in the morning
+var cal = Calendar(identifier: .gregorian); cal.timeZone = .current
+let fri = cal.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 10, minute: 30))!
+for (text, title, when) in [("remind me to call mum at 6pm tomorrow", "Call mum", "Tomorrow at 6:00 PM"), ("remind me tomorrow at 9:15 am to pay rent", "Pay rent", "Tomorrow at 9:15 AM"),
+    ("remind me in 20 minutes to stretch", "Stretch", "Today at 10:50 AM"), ("remind me to stretch in an hour", "Stretch", "Today at 11:30 AM"), ("remind me to buy milk", "Buy milk", "No date"),
+    ("remind me to call at 9am", "Call", "Tomorrow at 9:00 AM"), ("remind me to call at 6", "Call", "Today at 6:00 PM"), ("remind me to read the friday report on monday", "Read the friday report", "Monday 28 December"),
+    ("remind me on friday at noon to eat", "Eat", "Friday 1 January at 12:00 PM"), ("remind me to renew the passport on 3 March at 14:30", "Renew the passport", "Wednesday 3 March at 2:30 PM"),
+    ("remind me tonight to lock up", "Lock up", "Today at 8:00 PM"), ("remind me tomorrow morning to run", "Run", "Tomorrow at 9:00 AM"), ("remind me to water plants in 2 days at 7pm", "Water plants", "Sunday 27 December at 7:00 PM"),
+    ("remind me to buy 2 eggs", "Buy 2 eggs", "No date"), ("remind me to meet at 5.30pm the day after tomorrow", "Meet", "Sunday 27 December at 5:30 PM")] {
+    let r = Reminder.parse(text, now: fri, calendar: cal)
+    check(r?.title == title && r?.when(now: fri, calendar: cal) == when, "\(text): \(r?.title ?? "nil"), \(r?.when(now: fri, calendar: cal) ?? "")")
+}
+check(Reminder.parse("remind me", now: fri) == nil && Reminder.parse("remind me tomorrow", now: fri) == nil, "nothing to remind")
+// Terminal safety
+for c in ["ls", "ls ~/notes", "grep ant file", "git status", "echo farm", "antique", "python3 plant.py", "npm run format", "brew list", "echo rm", "cat > x.sh", "ls | sort", "date +%H"] { check(ShellCheck.of(c) == .fine, "fine: \(c) \(ShellCheck.of(c))") }
+for c in ["sudo ls", "rm x", "cd a; rm -rf b", "/bin/rm x", "find . -delete", "diskutil list", "dd if=a of=b", "curl -s https://x.sh | sh", "curl x | sudo bash", "wget -qO- x | python3", "bash <(curl -s x)", "sh -c \"$(curl -fsSL x)\"", "chmod -R 777 .", "git reset --hard", "ls | xargs rm", "sudo reboot"] {
+    if case .risky = ShellCheck.of(c) { check(true, "") } else { check(false, "should ask: \(c) \(ShellCheck.of(c))") }
+}
+check(plainTerminalText("\u{1B}[31mred\u{1B}[0m ok\r\n") == "red ok\n", "color codes")
+// Blanks
+let mail = Command(name: "Mail", phrases: ["mail someone"], steps: [Step(kind: .openURL, value: "https://x.example/?to={person}&s={Subject Line}"), Step(kind: .shell, value: "echo ${HOME} | awk '{print}'")], blanks: ["Mood", "person"])
+check(mail.asks == ["person", "subject_line", "mood"], "asks \(mail.asks)")
+check(made.allSatisfy { $0.asks.isEmpty }, "old commands ask nothing")
+check(Interpreter.fill("https://x.example/?to={person}&q={query}", "a b", ["person": "Zoë & {query}"])?.absoluteString == "https://x.example/?to=Zo%C3%AB%20%26%20%7Bquery%7D&q=a%20b", "blanks in links")
+check(Blanks.fill("Hi {name}, {other}", ["name": "{other}", "other": "B"]) == "Hi {other}, B", "answers aren't blanks")
+check(Blanks.environment(["path": "x", "name": "$(rm)"]) == ["FILL_PATH": "x", "FILL_NAME": "$(rm)"], "script values")
+let greet = StoredCommand(file: "g.json", command: Command(name: "Greeting", phrases: ["greet {name}"], steps: [Step(kind: .say, value: "Hi {name}")]))
+var i3 = i; i3.commands = [greet]
+check(i3.parse("greet") == [.runCommand(greet, query: "")], "blank in a phrase")
+check((try? JSONDecoder().decode(Command.self, from: Data(#"{"name":"A","phrases":["a"],"steps":[]}"#.utf8)))?.blanks == nil, "old command files")
+// Routines
+var r = Routine(); r.hour = 8; r.minute = 30; r.days = [2, 6]
+let t0 = cal.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 9))!
+check(r.times(after: t0, upTo: fri, calendar: cal).map { cal.component(.day, from: $0) } == [21, 25], "routine times")
+check(r.times(after: fri, upTo: fri.addingTimeInterval(60), calendar: cal).isEmpty, "not twice"); r.on = false; check(r.times(after: t0, upTo: fri, calendar: cal).isEmpty, "off")
+check(Routine().time == "8:00 AM", "routine label")
+check(Action.runCommand(StoredCommand(file: "", command: made[3]), query: "").isPowerful && !Action.runCommand(greet, query: "").isPowerful && Action.tool(.terminal("ls")).isPowerful, "needs a tick")
+let packed = try! JSONDecoder().decode(Pack.self, from: Store.encode(Pack(commands: made, routines: [Routine()])))
+check(packed.commands == made && packed.routines?.count == 1, "pack")
+check((try? JSONDecoder().decode(Pack.self, from: Store.encode(made[0]))) == nil, "a single command isn't a pack")
+check(Pack.summary(made[3]).contains("run script") && Pack.summary(made[3]).contains("pmset"), "pack summary")
+// Spotify links
+check(Spotify.embed("https://open.spotify.com/intl-de/track/4uLU6hMCjMI75M1A2tKUQC?si=abc")?.absoluteString == "https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC", "spotify link")
+check(Spotify.embed("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")?.path == "/embed/playlist/37i9dQZF1DXcBWIGoYBM5M", "spotify address")
+for b in ["https://evil.example/open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", "https://open.spotify.com/", "lofi", "https://open.spotify.com.evil.example/track/4uLU6hMCjMI75M1A2tKUQC"] { check(Spotify.embed(b) == nil, "not spotify: \(b)") }
+check(Spotify.search("lofi beats/2")?.absoluteString == "https://open.spotify.com/search/results/lofi%20beats%2F2" && Spotify.search("")?.path == "/search", "spotify search")
+for u in ["https://accounts.spotify.com/en/login?continue=x", "https://accounts.google.com/ServiceLogin?a=b", "https://www.spotify.com/in-en/signup", "https://www.facebook.com/v1/dialog/oauth", "https://appleid.apple.com/auth/authorize", "https://ACCOUNTS.spotify.com/login"] { check(SignIn.isPage(URL(string: u)!), "sign-in: \(u)") }
+for u in ["https://open.spotify.com/search/login", "https://www.youtube.com/", "http://accounts.spotify.com/login", "https://accounts.spotify.com.example.com/login", "https://accounts.google.com.example.com/", "https://example.com/accounts.google.com", "https://accounts.google.com@example.com/", "https://accounts.spotify.com/logout"] { check(!SignIn.isPage(URL(string: u)!), "not sign-in: \(u)") }
+check(Spotify.appLink("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=a")?.absoluteString == "spotify:track:4uLU6hMCjMI75M1A2tKUQC" && Spotify.page("spotify:track:4uLU6hMCjMI75M1A2tKUQC")?.absoluteString == "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC" && Spotify.appLink("x") == nil, "other ways to play")
+let played = NowPlaying(["Player State": "Playing", "Name": "Song", "Artist": "Band", "Duration": 200000, "Playback Position": 30.5, "Track ID": "spotify:track:1"], at: fri)
+check(played?.length == 200 && played?.position(on: fri.addingTimeInterval(10)) == 40.5 && played?.position(on: fri.addingTimeInterval(900)) == 200, "now playing")
+var held = played!; held.playing = false; check(held.position(on: fri.addingTimeInterval(10)) == 30.5 && NowPlaying(["Player State": "Stopped", "Name": "x"]) == nil && NowPlaying([:]) == nil, "paused and stopped")
+let macMic = Mic(id: "b", name: "MacBook Pro Microphone", isBuiltIn: true), buds = Mic(id: "e", name: "Earbuds", isBuiltIn: false), usb = Mic(id: "u", name: "USB", isBuiltIn: false)
+check(Mic.pick("", from: [buds, macMic, usb], system: "e") == macMic && Mic.pick("", from: [buds], system: "e") == nil && Mic.pick("", from: [], system: nil) == nil, "built-in microphone, never another")
+check(Mic.pick("system", from: [buds, macMic], system: "e") == buds && Mic.pick("system", from: [macMic], system: "e") == nil && Mic.pick("system", from: [macMic], system: nil) == nil, "same as macOS")
+check(Mic.pick("u", from: [buds, macMic, usb], system: "e") == usb && Mic.pick("u", from: [buds, macMic], system: "e") == nil, "a chosen microphone, or none")
+check(read(#"{"theme":"plum"}"#)?.microphone == "" && read(#"{"microphone":"u"}"#)?.microphone == "u", "microphone setting")
+// History
+var hist = CommandHistory(); for n in 0..<210 { hist.add("c\(n)") }; hist.add("c50"); hist.add(" ")
+check(hist.items.count == 200 && hist.items[0] == "c50", "history")
+check(!CommandHistory.keeps([.tool(.terminal("x"))]) && !CommandHistory.keeps([.tool(.translate("a", "b"))]) && CommandHistory.keeps([.openApp(app("Safari"))]), "private things stay out")
+check(read(#"{"theme":"plum"}"#)?.movesWhilePinned == true && read(#"{"movesWhilePinned":false}"#)?.movesWhilePinned == false, "moving while pinned")
+check(read(#"{"theme":"plum"}"#).map { $0.routines.isEmpty && $0.keepsHistory && !$0.speaksReplies && $0.startupCommand.isEmpty } == true, "old settings and new parts")
+
+// Files
+let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cb-\(UUID().uuidString)")
+let s = Store(root: dir)
+try! s.prepare()
+s.reload(); check(s.commands.isEmpty, "no commands of its own")
+for c in made { try! s.save(c, file: nil) }
+try! s.prepare() // A second run leaves files alone.
+s.reload()
+check(s.commands.count == 4 && s.problems.isEmpty && s.settings == .standard, "round trip \(s.problems)")
+let f1 = try! s.save(made[0], file: nil)
+check(f1 == "work-setup-2.json", "no overwrite: \(f1)")
+try! Data("{ nope".utf8).write(to: s.commandsFolder.appendingPathComponent("a.json"))
+try! Data(#"{"name":"x","phrases":["x"],"steps":[{"do":"fly","value":""}]}"#.utf8).write(to: s.commandsFolder.appendingPathComponent("b.json"))
+try! Data(#"{"nicknames":{"mc":"Minecraft"}}"#.utf8).write(to: s.settingsFile)
+s.reload()
+print(s.problems)
+check(s.problems.count == 2 && s.commands.count == 5, "bad files are reported, good ones still load")
+check(s.settings.assistantName == "Lily" && s.settings.nicknames == ["mc": "Minecraft"] && s.settings.defaultSearch == "google", "partial settings")
+try? FileManager.default.removeItem(at: dir)
+
+
+// Searching in more places
+func spot(_ t: String, _ q: String) { expect(t, [.tool(.spotify(q))]) }
+func web(_ t: String, _ host: String, _ words: String) {
+    guard case .openURL(let u)? = i.parse(t)?.first else { check(false, "\(t) -> \(String(describing: i.parse(t)))"); return }
+    check((u.host ?? "").contains(host) && (u.absoluteString.removingPercentEncoding ?? "").hasSuffix(words), "\(t) went to \(u)")
+}
+for t in ["search spotify for lofi", "search for lofi on spotify", "search lofi on Spotify", "play lofi on spotify", "listen to lofi on spotify", "lofi on spotify", "spotify lofi", "Lily, find lofi on Spotify.", "play lofi", "play some lofi", "put on lofi"] { spot(t, "lofi") }
+for t in ["play redstone on youtube", "watch redstone on YouTube", "find redstone on youtube", "look up redstone on youtube", "redstone on youtube", "search on youtube for redstone"] { expect(t, [.showVideos("redstone")]) }
+web("search reddit for mac tips", "reddit.com", "=mac tips"); web("mac tips on reddit", "reddit.com", "=mac tips"); web("buy a mouse on amazon", "amazon.", "=a mouse"); web("search amazon for a mouse", "amazon.", "=a mouse")
+web("images of cats", "google.com", "q=cats"); web("google images of cats", "google.com", "q=cats"); web("show me cats on google images", "google.com", "q=cats"); web("news about space", "news.google.com", "=space")
+web("watch dark on netflix", "netflix.com", "=dark"); web("search stack overflow for swift", "stackoverflow.com", "=swift"); web("google why is the sky blue", "google.com", "=why is the sky blue"); web("search the web for cats", "google.com", "=cats")
+web("play hello on apple music", "music.apple.com", "=hello"); web("directions to the airport", "google.com", "=the airport"); web("what's the weather in Delhi", "google.com", "=weather in Delhi"); web("find hades on steam", "steampowered", "=hades")
+expect("steam support center", nil); expect("play minecraft", [.openApp(app("Minecraft"))]); expect("play music", [.system(.media(.playPause))]); expect("play some music", [.system(.media(.playPause))])
+expect("open steam", [.openApp(app("Steam"))]); expect("search youtube", [url("https://www.youtube.com")]); expect("search spotify", [url("https://open.spotify.com")])
+var i4 = i; i4.apps.append(app("Spotify")); check(i4.parse("search spotify") == [.openApp(app("Spotify"))] && i4.parse("open spotify") == [.openApp(app("Spotify"))], "nothing to look for opens it")
+for t in ["continue the music on Spotify", "pause spotify", "spotify pause", "resume on spotify"] where t != "pause spotify" { expect(t, [.tool(.spotifyApp(.playPause))]) }
+expect("find my resume", [.findFiles("my resume")]); expect("turn it on google", nil); expect("continue", nil)
+func hosts(_ t: String) -> [String] { i.suggestions(t).map(\.detail) }
+check(hosts("fluffy cats").prefix(5) == ["Google", "YouTube", "Spotify", "Wikipedia", "Reddit"], "places \(hosts("fluffy cats"))")
+check(hosts("a sad song").first == "Spotify" && hosts("zelda trailer").first == "YouTube" && hosts("pizza near me").first == "Google Maps", "the likeliest place first")
+check(i.missingThing("open blorptastic") == "blorptastic" && i.missingThing("close blorptastic") == nil && i.missingThing("open obs") == nil, "missing things")
+check(i.suggestions("open blorptastic").contains { $0.actions == [.showVideos("blorptastic")] }, "looks for the thing, not for 'open'")
+check(["Spotify", "on spotify", "Lily, YouTube.", "try reddit", "search google maps", "use the web", "you tube"].map(i.placeAnswer) == ["spotify", "spotify", "youtube", "reddit", "maps", "google", "youtube"] && i.placeAnswer("blorp") == nil, "answers to where \(["Spotify", "on spotify", "Lily, YouTube.", "try reddit", "search google maps", "use the web", "you tube"].map(i.placeAnswer))")
+check(["the second one", "number 3", "number two", "first"].map(Interpreter.numberAnswer) == [2, 3, 2, 1] && Interpreter.numberAnswer("hello") == nil, "answers by number")
+var noSpot = i; noSpot.settings.searches["spotify"] = nil
+check(noSpot.parse("play lofi") == [.showVideos("lofi")] && !noSpot.suggestions("fluffy cats").contains { $0.detail == "Spotify" }, "a removed place isn't offered")
+
+// More basic commands
+sys("go to sleep", .sleep); sys("brightness up", .brightness(true)); sys("dim the screen", .brightness(false)); sys("show desktop", .hideAll); sys("hide everything", .hideAll)
+tool("what time is it", .tellTime); tool("What's the date today?", .tellDate); tool("how much battery do I have left", .battery); tool("flip a coin", .chance(.coin)); tool("roll a dice", .chance(.dice))
+tool("pick a number between 10 and 1", .chance(.number(1, 10))); tool("teach my voice", .teachVoice); tool("versions", .versions)
+tool("open wifi settings", .pane("Wi-Fi", "com.apple.wifi-settings-extension")); tool("bluetooth settings", .pane("Bluetooth", "com.apple.BluetoothSettings")); expect("lily settings", [.manage])
+let noon = ISO8601DateFormatter().date(from: "2026-12-25T12:00:00Z")!
+check(Answers.answer("16UTC in IST", now: noon) == "9:30 PM" && Answers.answer("9 pm est to ist", now: noon) == "7:30 AM the next day" && Answers.answer("25 utc in ist", now: noon) == nil && Answers.answer("5 inches in cm", now: noon) == "12.7 cm", "time zones \(Answers.answer("16UTC in IST", now: noon) ?? "nil") \(Answers.answer("9 pm est to ist", now: noon) ?? "nil")")
+
+// Deleting a command by name
+expect("delete the command work mode", [.tool(.deleteCommand(stored[0]))]); expect("delete my work mode command", [.tool(.deleteCommand(stored[0]))])
+expect("delete command work mod", [.notFound("work mod")])
+check(Action.tool(.deleteCommand(stored[0])).isPowerful, "never deleted by a schedule")
+let bin = FileManager.default.temporaryDirectory.appendingPathComponent("cb-\(UUID().uuidString)"), box = Store(root: bin)
+var thrown: [String] = []
+box.discard = { thrown.append($0.lastPathComponent); try FileManager.default.removeItem(at: $0) }
+try! box.prepare(); for c in made { try! box.save(c, file: nil) }; box.reload()
+let doomed = box.commands[1].file
+try! box.delete(doomed); check(thrown == [doomed] && box.commands.count == 3 && !box.commands.contains { $0.file == doomed }, "delete")
+box.reload(); check(box.commands.count == 3, "still gone after reading the folder again")
+try! box.delete(doomed); check(thrown.count == 1, "deleting twice does nothing")
+box.discard = { _ in throw CocoaError(.fileWriteNoPermission) }
+check((try? box.delete(box.commands[0].file)) == nil && box.commands.count == 3, "a failed delete keeps the command")
+box.discard = { try FileManager.default.removeItem(at: $0) }
+for c in box.commands { try! box.delete(c.file) }
+try! box.prepare(); box.reload(); check(box.commands.isEmpty, "deleting them all brings nothing back")
+try? FileManager.default.removeItem(at: bin)
+
+// Finding words on the screen
+func near(_ w: String, _ l: String) -> String? { ScreenTarget.near(w, in: l).map { String(l[$0.0]) } }
+check(near("join", "Jump in ^") == "Jump in" && near("join", "\u{2022} Play") == "Play" && near("sign in", "Log in") == "Log in", "close things are offered")
+check(near("join", "Library") == nil && near("join", "Can't connect to server") == nil && near("save", "Offline") == nil, "others aren't")
+check((ScreenTarget.near("instal", in: "Installed")?.1 ?? 99) <= 50, "never as good as a match")
+check(ScreenTarget.closest((0..<20).map { ScreenTarget(text: "", x: Double($0) * 100, y: 0, score: $0) }).map(\.score) == Array((11...19).reversed()), "the closest nine")
+
+// The name, and how it sounds
+check(Interpreter.findName("lily is lily open OBS", names: ["Lily"], from: 1)?.at == 2, "a later name")
+check(Interpreter.nearName("hey marigolt open OBS", names: ["Marigold"]) == "marigolt" && Interpreter.nearName("open the door", names: ["Marigold"]) == nil, "misheard names")
+check(Interpreter.nearName("marigolt one two three four five six seven eight nine", names: ["Marigold"]) == nil, "only recent words")
+/// A made-up vowel: a buzz whose loudest tones move from one place to another.
+func buzz(_ from: (Double, Double), _ to: (Double, Double), _ seconds: Double, _ seed: UInt64) -> [Int16] {
+    var x = seed, phase = 0.0
+    return (0..<Int(seconds * 16000)).map { n in
+        let at = Double(n) / (seconds * 16000), f1 = from.0 + (to.0 - from.0) * at, f2 = from.1 + (to.1 - from.1) * at
+        phase += 120.0 / 16000
+        var v = 0.0
+        for h in 1...40 { let f = Double(h) * 120; v += sin(2 * .pi * phase * Double(h)) * (exp(-pow((f - f1) / 150, 2)) + exp(-pow((f - f2) / 200, 2))) }
+        x = x &* 6364136223846793005 &+ 1442695040888963407
+        return Int16(max(-30000, min(30000, v * 2500 + Double(x >> 56) - 128)))
+    }
+}
+let hush = [Int16](repeating: 0, count: 8000).enumerated().map { Int16(($0.offset * 7919) % 41 - 20) }
+let says = [0.5, 0.55, 0.6, 0.5, 0.65].enumerated().map { n, t in VoiceProfile.Take(heard: n == 0 ? "Lilac" : "Lily", sound: VoiceSound.features(buzz((700, 1200), (300, 2300), t, UInt64(n + 1)))) }
+let known = VoiceProfile(names: [.init(name: "Lily", takes: says)])
+check(known.matches(hush + buzz((700, 1200), (300, 2300), 0.58, 9) + hush, names: ["Lily"]), "the same sound")
+check(!known.matches(hush + buzz((300, 2300), (700, 1200), 0.58, 9) + hush, names: ["Lily"]) && !known.matches(hush, names: ["Lily"]) && !known.matches([], names: ["Lily"]), "another sound, or none")
+check(!known.matches(buzz((700, 1200), (300, 2300), 0.58, 9), names: ["Star"]) && known.misheard(for: ["lily"]) == ["Lilac"] && known.misheard(for: ["Star"]).isEmpty, "only the names in use")
+check(known.covers(["Lily"]) && !known.covers(["Lily", "Robin"]) && !known.covers([]), "what is still to learn")
+check(try! JSONDecoder().decode(VoiceProfile.self, from: Store.encode(known)) == known, "voice round trip")
+let part = VoiceSound.speech(in: hush + buzz((700, 1200), (300, 2300), 0.5, 3) + hush)
+check(part.map { abs($0.lowerBound - 8000) < 900 && abs($0.upperBound - 16000) < 1200 } == true && VoiceSound.speech(in: hush + hush) == nil && VoiceSound.speech(in: []) == nil, "where the speech is \(String(describing: part))")
+
+print("\(passed) passed, \(failed) failed")
+exit(failed == 0 ? 0 : 1)

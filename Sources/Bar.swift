@@ -1,0 +1,677 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class BarModel: ObservableObject {
+    static let shared = BarModel()
+
+    @Published var text = "" { didSet { if text != oldValue { textChanged() } } }
+    @Published private(set) var suggestions: [Suggestion] = []
+    @Published var selected = 0
+    /// The list holds results to pick from, such as files, rather than matches for the text.
+    @Published private(set) var showingFiles = false
+    @Published private(set) var message = ""
+    @Published private(set) var messageIsError = false
+    @Published private(set) var listening = false { didSet { if listening, !oldValue { focusBar() } } }
+    @Published private(set) var busy = false
+    @Published private(set) var focusRequest = 0
+    @Published private(set) var settings = Settings.standard
+    /// In use, covering the screen. Otherwise it is resting on the desktop or hidden.
+    @Published var active = false { didSet { if active != oldValue { watchStats(); stayAwake() } } }
+    /// Whether any of it can be seen: not covered, and the screen is on and unlocked.
+    @Published var visible = true { didSet { if visible != oldValue { stayAwake() } } }
+    private var awake: NSObjectProtocol?
+    /// Room to leave for the menu bar and the Dock.
+    @Published var insets = EdgeInsets()
+    @Published private(set) var stats = SystemStats()
+    private var statsTimer: Timer?
+    @Published private(set) var panel: CenterPanel?
+    /// The blank being asked for before a command runs.
+    @Published private(set) var asking: Asking?
+    struct Asking { var command: StoredCommand; var query: String; var names: [String]; var values: [String: String] = [:]
+        var name: String { names[values.count] }
+        var label: String { let n = name.replacingOccurrences(of: "_", with: " "); return n.prefix(1).uppercased() + n.dropFirst() }
+    }
+    private var past = CommandHistory()
+    private var pastFile: URL { store.root.appendingPathComponent("history.json") }
+    /// How far back the up arrow has gone.
+    private var pastPlace: Int?
+    private var background = false
+    /// How you say its names, once it was taught.
+    @Published private(set) var voice = VoiceProfile()
+    private var voiceFile: URL { store.root.appendingPathComponent("voice.json") }
+    /// Words it asked where to look for, and the choices, until something else is done.
+    private var unsure: (words: String, choices: [Suggestion])?
+    @Published var choosingWidgets = false
+    /// Whether the interface has the keyboard. Pinned, it can be showing without it.
+    @Published var focused = false
+    /// Whether the command box itself does, rather than a widget.
+    var barFocused = false
+    /// Where the panels are, from the top left of the window.
+    var panelFrames: [CGRect] = [] { didSet { if panelFrames != oldValue { panelsMoved() } } }
+    var panelsMoved: () -> Void = {}
+    /// Set by actions after which even a pinned interface shouldn't come back, such as a screenshot.
+    var staysAway = false
+    @Published var sum = ""
+    @Published private(set) var timerEnd: Date?
+    private var timer: Timer?
+    /// Whether it is waiting for its name to be said.
+    @Published private(set) var waiting = false
+
+    let store: Store
+    private(set) var interpreter: Interpreter
+    private let listener = Listener()
+    var hide: () -> Void = {}
+    var reveal: () -> Void = {}
+    var settingsChanged: () -> Void = {}
+    private var cameFromName = false
+
+    var theme: Theme { settings.theme() }
+
+    private init() {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let folder = support.appendingPathComponent("Lily", isDirectory: true)
+        store = Store(root: folder)
+        interpreter = Interpreter(apps: [], running: [], commands: [], settings: .standard)
+        do { try store.prepare() } catch { show("Couldn't create the commands folder: \(error.localizedDescription)", error: true) }
+        Mics.shared.changed = { [weak self] in self?.micChanged() }
+        listener.onText = { [weak self] in self?.text = $0 }
+        listener.onFinish = { [weak self] in self?.heard($0) }
+        listener.onError = { [weak self] why in
+            guard let self else { return }
+            let wasWaiting = self.waiting
+            self.listening = false
+            self.waiting = false
+            self.show(why, error: true)
+            if !wasWaiting { self.waitForName() }
+        }
+        listener.onName = { [weak self] in
+            guard let self else { return }
+            // The question it asked last may be what this answers.
+            let kept = self.active ? self.unsure : nil
+            self.reveal()
+            self.unsure = kept
+            self.waiting = false
+            self.listening = true
+            self.cameFromName = true
+            self.show("Listening\u{2026}", error: false)
+        }
+        if let d = try? Data(contentsOf: voiceFile) { voice = (try? JSONDecoder().decode(VoiceProfile.self, from: d)) ?? voice }
+        if let d = try? Data(contentsOf: pastFile) { past = (try? JSONDecoder().decode(CommandHistory.self, from: d)) ?? past }
+        refresh()
+    }
+
+    /// Picks up new apps and any command files that were added or edited.
+    func refresh() {
+        store.reload()
+        settings = store.settings
+        interpreter = Interpreter(apps: AppCatalog.installed(), running: AppCatalog.running(),
+                                  commands: store.commands, settings: store.settings)
+        if !showingFiles { suggestions = interpreter.suggestions(text) }
+        if let p = store.problems.first { show("Problem in \(p)", error: true) }
+    }
+
+    func appear() {
+        asking = nil
+        unsure = nil
+        pastPlace = nil
+        message = ""
+        text = ""
+        selected = 0
+        showingFiles = false
+        refresh()
+        focusBar()
+    }
+
+    /// Puts the keyboard in the command box.
+    func focusBar() { focusRequest += 1 }
+
+    private func textChanged() {
+        showingFiles = false
+        if let n = pastPlace, !past.items.indices.contains(n) || past.items[n] != text { pastPlace = nil }
+        suggestions = asking == nil ? interpreter.suggestions(text) : []
+        selected = 0
+        if !text.isEmpty, asking == nil { message = "" }
+    }
+
+    /// macOS slows down apps that aren't in front. Not this one while it is showing, though the Mac and its screen may still sleep.
+    private func stayAwake() {
+        let wanted = active && visible && (settings.movesWhilePinned || !settings.pinned)
+        if wanted, awake == nil { awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Showing the interface") }
+        else if !wanted, let a = awake { ProcessInfo.processInfo.endActivity(a); awake = nil }
+    }
+
+    private func watchStats() {
+        statsTimer?.invalidate()
+        statsTimer = nil
+        guard active else { return }
+        stats = SystemStats.read()
+        statsTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stats = SystemStats.read() }
+        }
+    }
+
+    func move(_ by: Int) {
+        guard !suggestions.isEmpty else { return }
+        selected = (selected + by + suggestions.count) % suggestions.count
+        if Preview.isOpen, let path = selectedFile { Preview.shared.show(path) }
+    }
+
+    // MARK: History
+
+    /// The up and down arrows in an empty bar go through what was typed before. False if they are for the list.
+    func recall(_ by: Int) -> Bool {
+        guard asking == nil, !showingFiles, pastPlace != nil || by > 0 && text.isEmpty else { return false }
+        let n = (pastPlace ?? -1) + by
+        if n < 0 { pastPlace = nil; text = ""; return true }
+        guard past.items.indices.contains(n) else { return true }
+        pastPlace = n
+        text = past.items[n]
+        return true
+    }
+
+    private func remember(_ words: String, _ s: Suggestion) {
+        guard settings.keepsHistory, !words.isEmpty, CommandHistory.keeps(s.actions), CommandHistory.keeps(interpreter.parse(words) ?? []) else { return }
+        past.add(words)
+        savePast()
+    }
+    private func savePast() { try? Store.encode(past).write(to: pastFile, options: .atomic) }
+    func clearHistory() { past.clear(); pastPlace = nil; try? FileManager.default.removeItem(at: pastFile) }
+
+    func historyList() -> Outcome {
+        if !settings.keepsHistory { return .failed("Command history is off. Turn it on in Customize > General") }
+        if past.items.isEmpty { return .done("No commands yet") }
+        return .list("Return runs one again", past.items.prefix(9).map { t in
+            var s = interpreter.suggestions(t).first ?? interpreter.describe([.manage])
+            s.detail = s.title == t ? "" : s.title
+            s.title = t; s.symbol = "clock.arrow.circlepath"; s.key = "past:" + t
+            return s
+        } + [interpreter.describe([.tool(.clearHistory)])])
+    }
+
+    // MARK: Previews
+
+    private var selectedFile: String? {
+        guard showingFiles, suggestions.indices.contains(selected), suggestions[selected].actions.count == 1, case .openPath(let p) = suggestions[selected].actions[0], p.hasPrefix("/") else { return nil }
+        return p
+    }
+    /// Space on a found file. False if there is nothing to preview.
+    func preview() -> Bool {
+        guard text.isEmpty, let path = selectedFile else { return false }
+        if Preview.isOpen { Preview.close() } else { Preview.shared.show(path) }
+        return true
+    }
+
+    func submit() {
+        if listening { listener.finish(); return }
+        if asking != nil { answer(text); return }
+        guard !text.isEmpty || showingFiles, suggestions.indices.contains(selected) else { return }
+        run(suggestions[selected])
+    }
+
+    /// Runs one thing from the home screen without putting the interface away.
+    func runHere(_ action: Action) { run(interpreter.describe([action]), stay: true) }
+
+    func run(_ s: Suggestion, stay: Bool = false) {
+        guard !busy else { return }
+        // A command that needs words can't run without them, so put its phrase in the box to finish.
+        if case .runCommand(let c, let q)? = s.actions.first, q.isEmpty, !c.command.phrases.isEmpty,
+           c.command.phrases.allSatisfy({ $0.contains("{query}") }) {
+            text = c.command.phrases[0].components(separatedBy: "{query}")[0]
+            show("Type the rest, then press Return", error: false)
+            return
+        }
+        if !background { remember(text, s) }
+        unsure = nil
+        // Not on this Mac, but perhaps somewhere else.
+        if case .notFound? = s.actions.first, s.actions.count == 1, let name = interpreter.missingThing(text) {
+            text = ""
+            ask(name, "Nothing called \u{201C}\(name)\u{201D} is on this Mac. Where should I look for it?", interpreter.places(for: name))
+            return
+        }
+        if case .runCommand(let c, let q)? = s.actions.first, !c.command.asks.isEmpty {
+            if !active { reveal() }
+            asking = Asking(command: c, query: q, names: c.command.asks)
+            askNext()
+            return
+        }
+        Preview.close()
+        busy = true
+        show("Working\u{2026}", error: false)
+        Task {
+            let results = await Runner.run(s.actions, interpreter: interpreter)
+            busy = false
+            finish(results, stay: stay)
+        }
+    }
+
+    // MARK: Blanks
+
+    private func askNext() {
+        guard let a = asking else { return }
+        text = ""
+        suggestions = []
+        show("\(a.command.command.name) needs this first (\(a.values.count + 1) of \(a.names.count)). Return continues, Escape cancels", error: false)
+        focusBar()
+    }
+
+    private func answer(_ words: String) {
+        let t = words.trimmingCharacters(in: .whitespaces)
+        guard var a = asking, !t.isEmpty else { return }
+        a.values[a.name] = t
+        if a.values.count < a.names.count { asking = a; askNext(); return }
+        asking = nil
+        text = ""
+        run(interpreter.describe([.runFilled(a.command, query: a.query, values: a.values)]))
+    }
+
+    // MARK: Running by itself
+
+    var isOccupied: Bool { busy || listening || asking != nil || VoiceTrainer.shared.active }
+
+    /// Runs a command from a shortcut or a schedule. Returns why it couldn't.
+    func runInBackground(_ words: String, unattended: Bool, allowed: Bool = true) -> String? {
+        guard !isOccupied else { return "Something else was running" }
+        refresh()
+        guard let actions = interpreter.parse(words) else { return "It isn't a command any more" }
+        if unattended {
+            if !allowed, actions.contains(where: \.isPowerful) { return "It isn't allowed to run by itself" }
+            if case .runCommand(let c, _)? = actions.first, !c.command.asks.isEmpty { return "It needs answers first" }
+        }
+        let typed = text
+        background = true
+        Runner.unattended = unattended
+        busy = true
+        Task {
+            let results = await Runner.run(actions, interpreter: interpreter)
+            Runner.unattended = false
+            busy = false
+            let bad = results.compactMap { r -> String? in if case .failed(let t) = r { return t }; return nil }
+            if unattended, !bad.isEmpty { Scheduler.shared.miss(words, Date(), bad.joined(separator: ". ")) }
+            // Someone typing in the bar keeps what they typed.
+            if active, !typed.isEmpty || !text.isEmpty { if !bad.isEmpty { show(bad.joined(separator: ". "), error: true) } } else { finish(results, stay: active) }
+            background = false
+        }
+        return nil
+    }
+
+    func useShortcut(_ n: Int) {
+        guard settings.shortcuts.indices.contains(n) else { return }
+        let b = settings.shortcuts[n]
+        var words = b.command ?? ""
+        if let app = b.app {
+            guard let found = interpreter.apps.first(where: { $0.name == app }) ?? interpreter.matches(app, in: interpreter.apps).first?.0 else { reveal(); show("No app called \(app)", error: true); return }
+            NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: found.path), configuration: NSWorkspace.OpenConfiguration())
+            return
+        }
+        words = words.trimmingCharacters(in: .whitespaces)
+        if case .runCommand(let c, let q)? = interpreter.parse(words)?.first, !c.command.asks.isEmpty || q.isEmpty && !c.command.phrases.isEmpty && c.command.phrases.allSatisfy({ $0.contains("{query}") }) {
+            if !active { reveal() }
+            run(interpreter.describe([.runCommand(c, query: q)]))
+        } else if let why = runInBackground(words, unattended: false) { reveal(); show("\(words): \(why)", error: true) }
+    }
+
+    /// Returns a message about any that another app has taken.
+    @discardableResult
+    func registerShortcuts() -> String {
+        _ = Hotkey.shared.register(settings.hotkey, f4: settings.opensWithF4, talk: settings.talkShortcut)
+        let refused = Hotkey.shared.bind(settings.shortcuts)
+        return refused.isEmpty ? "" : "Another app already uses \(refused.map(\.label).joined(separator: " and "))"
+    }
+
+    func runStartup() {
+        let words = settings.startupCommand
+        guard !words.isEmpty else { return }
+        if let why = runInBackground(words, unattended: true, allowed: settings.startupUnattended) { show("Startup command not run. \(why)", error: true) }
+    }
+
+    private func finish(_ results: [Outcome], stay: Bool) {
+        var good: [String] = [], bad: [String] = []
+        var files: [String]?
+        var list: (String, [Suggestion])?
+        for r in results {
+            switch r {
+            case .done(let t): if !t.isEmpty { good.append(t) }
+            case .failed(let t): bad.append(t)
+            case .files(let f): files = f
+            case .list(let title, let l): list = (title, l)
+            }
+        }
+        text = ""
+        message = ""
+        let away = staysAway
+        Speaker.shared.say((bad.isEmpty ? good : bad).joined(separator: ". "))
+        staysAway = false
+        if !active {
+            // It was put away while working, for clicks for example. A problem is worth coming back for, and pinned it always does.
+            if bad.isEmpty, list == nil, files == nil, away || !settings.pinned || ClickPicker.isOpen || SettingsWindow.isOpen { return }
+            reveal()
+        }
+        if stay {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.refresh() }
+        }
+        if let files {
+            showingFiles = true
+            suggestions = files.map(Tools.file)
+            selected = 0
+            show(files.isEmpty ? "No files found with that name" : "Return opens one. Tab shows more to do with it", error: files.isEmpty)
+        } else if let (title, items) = list, bad.isEmpty {
+            pick(title, items)
+        } else if !bad.isEmpty {
+            show(bad.joined(separator: ". "), error: true)
+        } else if good.isEmpty {
+            message = ""
+            if panel == nil, !stay { putAway() }
+        } else {
+            show(good.joined(separator: ", "), error: false)
+            if panel != nil || stay { return }
+            let shown = message
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+                guard let self, self.message == shown, self.text.isEmpty, !self.busy, !self.listening, self.panel == nil else { return }
+                self.message = ""
+                self.putAway()
+            }
+        }
+    }
+
+    private func pick(_ title: String, _ items: [Suggestion]) {
+        showingFiles = true
+        suggestions = items
+        selected = 0
+        show(title, error: false)
+    }
+
+    /// Shows what else can be done with an entry. False if there is nothing.
+    @discardableResult
+    func more(_ s: Suggestion?) -> Bool {
+        guard !busy, let s, case let items = Tools.more(s), !items.isEmpty else { return false }
+        text = ""
+        pick(s.title, items)
+        return true
+    }
+    func moreForSelected() -> Bool { suggestions.indices.contains(selected) && (showingFiles || !text.isEmpty) && more(suggestions[selected]) }
+
+    /// Goes away once a command is done, unless pinned.
+    private func putAway() { if !settings.pinned { hide() } }
+
+    func show(_ t: String, error: Bool) { message = t; messageIsError = error }
+
+    /// Lists the places to look and remembers what for, so that "on Spotify" is enough of an answer.
+    private func ask(_ words: String, _ title: String, _ choices: [Suggestion]) {
+        pick(title, Array(choices.prefix(7)))
+        unsure = (words, Array(choices.prefix(7)))
+    }
+
+    // MARK: Learning the voice
+
+    /// Whether to offer learning it: once, and only where it is of use.
+    var offersVoice: Bool { !settings.voiceAsked && settings.welcomed && settings.micOn && settings.listensForName && !settings.names.isEmpty && !voice.covers(settings.names) && !listening && asking == nil }
+
+    func teachVoice() {
+        change { $0.voiceAsked = true }
+        SettingsWindow.show(tab: 7)
+        VoiceTrainer.shared.start(settings.names.map { $0.trimmingCharacters(in: .whitespaces) })
+    }
+
+    func learn(_ name: String, _ takes: [VoiceProfile.Take]) {
+        voice.names.removeAll { Interpreter.squash($0.name) == Interpreter.squash(name) }
+        voice.names.append(.init(name: name, takes: takes))
+        do { try Store.encode(voice).write(to: voiceFile, options: .atomic) } catch { show("Couldn't save your voice: \(error.localizedDescription)", error: true) }
+    }
+
+    func forgetVoice() {
+        guard ThemedQuestion.ask("Forget your voice?", "It goes back to listening for the name by its spelling alone. This can't be undone, but you can teach it again.", button: "Forget") else { return }
+        voice = VoiceProfile()
+        try? FileManager.default.removeItem(at: voiceFile)
+        waitForName()
+    }
+
+    // MARK: Deleting a command
+
+    /// Asks, then moves the command to the Trash and takes out the shortcuts and routines that ran it. Nil means it was kept.
+    func delete(_ c: StoredCommand) -> Outcome? {
+        func runs(_ words: String) -> Bool { !words.isEmpty && interpreter.customMatch(interpreter.prepare(words))?.0.file == c.file }
+        let keys = Set(settings.shortcuts.filter { runs($0.command ?? "") }.map(\.id)), times = Set(settings.routines.filter { runs($0.command) }.map(\.id)), first = runs(settings.startupCommand)
+        let also = (keys.isEmpty ? [] : ["its keyboard shortcut"]) + (times.isEmpty ? [] : ["its routine"]) + (first ? ["running it when Lily opens"] : [])
+        guard Runner.confirm("Delete \u{201C}\(c.command.name)\u{201D}?", "Its file goes to the Trash." + (also.isEmpty ? "" : " This also removes \(also.joined(separator: " and "))."), button: "Delete") else { return nil }
+        do { try store.delete(c.file) } catch { return .failed("Couldn't delete it: \(error.localizedDescription)") }
+        ScriptApproval.mark(c.file, imported: false)
+        if also.isEmpty { refresh() } else {
+            change { s in
+                s.shortcuts.removeAll { keys.contains($0.id) }
+                s.routines.removeAll { times.contains($0.id) }
+                if first { s.startupCommand = "" }
+            }
+        }
+        return .done("Deleted \(c.command.name). Its file is in the Trash")
+    }
+
+    // MARK: Voice
+
+    func toggleListening() {
+        if listening { listener.finish(); return }
+        guard !busy, !VoiceTrainer.shared.active else { return }
+        guard settings.micOn else { show("The microphone is off. Press Mic off to turn it on", error: false); return }
+        Speaker.shared.stop()
+        listener.cancel()
+        Mics.shared.use(settings.microphone, quietly: true)
+        waiting = false
+        guard Mics.shared.current != nil else { return } // The interface already says why.
+        cameFromName = false
+        text = ""
+        listening = true
+        show("Listening\u{2026}", error: false)
+        Task { await listener.start(hints: hints) }
+    }
+
+    private var hints: [String] {
+        settings.names + store.commands.flatMap { $0.command.phrases.map { $0.replacingOccurrences(of: "{query}", with: "") } }
+            + Array(settings.nicknames.keys) + interpreter.apps.map(\.name)
+    }
+
+    func stopListening() {
+        if listening { listener.cancel(); listening = false }
+        waitForName()
+    }
+
+    /// Starts or stops waiting for the assistant's name, to match the settings.
+    func waitForName() {
+        if listening || VoiceTrainer.shared.active { return }
+        listener.cancel()
+        Mics.shared.use(settings.microphone, quietly: true)
+        if Speaker.shared.isSpeaking { waiting = false; return }
+        // Without its microphone it waits for that to come back, and the interface says so.
+        waiting = settings.micOn && settings.listensForName && !settings.names.isEmpty && Mics.shared.current != nil
+        if waiting { Task { if waiting { await listener.start(hints: hints, waitingFor: settings.names, voice: voice) } } }
+    }
+
+    /// The chosen microphone went away, came back, or is now another one.
+    private func micChanged() {
+        if listening { listener.micChanged() }
+        else if waiting, Mics.shared.current != nil { listener.micChanged() }
+        else { waitForName() }
+    }
+
+    /// Stops waiting for the name for a moment. waitForName goes on.
+    func pauseName() { if !listening { listener.cancel(); waiting = false } }
+
+    /// Saves new settings and puts them to use. Returns a message if saving failed.
+    @discardableResult
+    func apply(_ s: Settings) -> String? {
+        let old = settings
+        do { try store.saveSettings(s) } catch { return "Couldn't save: \(error.localizedDescription)" }
+        refresh()
+        if !s.micOn, listening { listener.cancel(); listening = false; message = "" }
+        Clipboard.shared.update(on: s.clipboardOn)
+        if s.opensWithF4 != old.opensWithF4 || s.talkShortcut != old.talkShortcut || s.shortcuts != old.shortcuts { registerShortcuts() }
+        if !s.widgets.contains(where: { $0.kind == .spotify }) { SpotifyCenter.shared.free(.widget) }
+        if !s.keepsHistory, old.keepsHistory { clearHistory() }
+        if s.microphone != old.microphone { Mics.shared.use(s.microphone) }
+        if s.names != old.names || s.micOn != old.micOn || s.listensForName != old.listensForName { waitForName() }
+        stayAwake()
+        settingsChanged()
+        SettingsWindow.restyle()
+        return nil
+    }
+
+    func change(_ change: (inout Settings) -> Void) {
+        var s = settings
+        change(&s)
+        if let problem = apply(s) { show(problem, error: true) }
+    }
+
+    func setMic(_ on: Bool) { change { $0.micOn = on } }
+    func setPinned(_ on: Bool) { change { $0.pinned = on }; panelsMoved() }
+
+    /// A pinned interface steps aside for this app's windows, and comes back when they close.
+    func returnIfPinned() {
+        DispatchQueue.main.async { if self.settings.pinned, !self.active, !ClickPicker.isOpen, !SettingsWindow.isOpen { self.reveal() } }
+    }
+
+    // MARK: Widgets
+
+    func toggleWidget(_ kind: WidgetKind) {
+        if !kind.canRepeat, settings.widgets.contains(where: { $0.kind == kind }) {
+            change { $0.widgets.removeAll { $0.kind == kind } }
+            return
+        }
+        let left = settings.widgets.filter { !$0.right }.count
+        // The right column is shorter, because the assistant is below it.
+        let right = left > settings.widgets.count - left + 1
+        change { $0.widgets.append(WidgetItem(kind, right: right, id: UUID().uuidString)) }
+        if kind == .custom { choosingWidgets = false; SettingsWindow.show(tab: 4) }
+    }
+
+    /// Notes are saved as they are typed, so this skips looking for new apps and commands.
+    func setWidgetValue(_ id: String, _ value: String) {
+        var s = settings
+        guard let i = s.widgets.firstIndex(where: { $0.id == id }) else { return }
+        s.widgets[i].value = value
+        do { try store.saveSettings(s); settings = s } catch { show("Couldn't save: \(error.localizedDescription)", error: true) }
+    }
+
+    func startTimer(_ seconds: Double) {
+        timer?.invalidate()
+        timerEnd = Date().addingTimeInterval(seconds)
+        timer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.stopTimer()
+                if !self.active { self.reveal() }
+                self.show("Time's up", error: false)
+                Speaker.shared.say("Time's up")
+                NSSound(named: "Glass")?.play()
+            }
+        }
+    }
+
+    // MARK: Focus
+
+    @Published private(set) var focusEnd: Date?
+    private var focusTimer: Timer?
+    private var focusWatch: NSObjectProtocol?
+
+    /// Hides the chosen apps now, and again whenever one comes forward. They are never quit.
+    func startFocus(_ seconds: Double) {
+        endFocus()
+        focusEnd = Date().addingTimeInterval(seconds)
+        AppCatalog.runningApps.forEach(hideIfDistracting)
+        focusWatch = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+            MainActor.assumeIsolated { self?.hideIfDistracting(app) }
+        }
+        focusTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.endFocus()
+                if !self.active { self.reveal() }
+                self.show("Your focus session is over", error: false)
+                NSSound(named: "Glass")?.play()
+            }
+        }
+    }
+
+    @discardableResult
+    func endFocus() -> Bool {
+        focusTimer?.invalidate()
+        focusTimer = nil
+        if let focusWatch { NSWorkspace.shared.notificationCenter.removeObserver(focusWatch) }
+        focusWatch = nil
+        defer { focusEnd = nil }
+        return focusEnd != nil
+    }
+
+    private func hideIfDistracting(_ app: NSRunningApplication) {
+        guard app != .current, app.bundleIdentifier != "com.apple.finder", let name = app.localizedName else { return }
+        let entry = [AppEntry(name: name, path: app.bundleURL?.path ?? "")]
+        if settings.focusApps.contains(where: { !interpreter.matches($0, in: entry, atLeast: 75).isEmpty }) { app.hide() }
+    }
+
+    func stopTimer() { timer?.invalidate(); timer = nil; timerEnd = nil }
+
+    // MARK: The middle of the interface
+
+    func open(_ new: CenterPanel) {
+        choosingWidgets = false
+        if case .spotify = panel, case .spotify = new {} else { closePanel() }
+        panel = new
+        if !active { reveal() }
+    }
+    func showVideos(_ topic: String) { open(.videos(topic)) }
+    func closePanel() {
+        SignInNotes.shared.shown["videos"] = nil
+        SignInNotes.shared.shown["spotify"] = nil
+        if case .spotify = panel { SpotifyCenter.shared.free(.panel) }
+        panel = nil
+    }
+
+    /// Called as the interface goes away. Music and a running command go on.
+    func putPanelsAway() {
+        unsure = nil
+        Preview.close()
+        asking = nil
+        choosingWidgets = false
+        if case .terminal = panel { if !TerminalRun.shared.running { panel = nil } } else if panel?.keepsGoing != true, SignInNotes.shared.shown["videos"] == nil { panel = nil } // The browser taking over must not lose the note.
+        SpotifyCenter.shared.interfaceHidden()
+    }
+
+    /// Escape closes what is on top first, then the interface.
+    func escape() {
+        Speaker.shared.stop()
+        if Preview.isOpen { Preview.close() }
+        else if asking != nil { asking = nil; text = ""; message = "" }
+        else if choosingWidgets { choosingWidgets = false }
+        else if let p = panel, !p.keepsGoing { closePanel() }
+        else { hide() }
+    }
+
+    func heard(_ words: String) {
+        listening = false
+        defer { waitForName() }
+        guard !words.isEmpty else { show("I didn't hear anything", error: true); return }
+        if asking != nil { answer(words); return }
+        if let u = unsure {
+            if let place = interpreter.placeAnswer(words), let a = interpreter.search(u.words, in: place) { run(interpreter.describe([a])); return }
+            if let n = Interpreter.numberAnswer(words), u.choices.indices.contains(n - 1) { run(u.choices[n - 1]); return }
+        }
+        unsure = nil
+        text = words
+        // Overheard chatter shouldn't open searches by itself, and a search may belong in another place than Google, so an
+        // unclear sentence asks. The name of an app, said after pressing the button, is clear enough.
+        if interpreter.parse(words) == nil {
+            var clear = false
+            if !cameFromName, case .openApp? = suggestions.first?.actions.first { clear = true }
+            if !clear {
+                let spoken = interpreter.prepare(words)
+                ask(spoken, "I don't know how to do \u{201C}\(spoken)\u{201D}. Where should I look? Pick one, or say \u{201C}\(settings.names.first ?? "Lily"), YouTube\u{201D}", suggestions)
+                return
+            }
+        }
+        // Misheard words could do real harm in a terminal.
+        if let c = suggestions.first?.actions.compactMap({ a -> String? in if case .tool(.terminal(let c)) = a { return c }; return nil }).first {
+            show("I heard this command: \(c)\nClick it to run it, or press Return", error: false)
+            return
+        }
+        if let first = suggestions.first { run(first) }
+    }
+}

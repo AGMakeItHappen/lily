@@ -1,0 +1,39 @@
+name: Build and test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-14, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check what the words mean
+        run: Tests/run.sh
+  # The app needs the macOS 26 tools to build, and then runs on macOS 14 and later.
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh out universal && lipo -info out/Lily.app/Contents/MacOS/Lily
+      - run: ditto -c -k --keepParent out/Lily.app Lily.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lily
+          path: Lily.zip
+  start:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-14, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Lily
+      - name: Draw every window without showing it
+        run: ditto -x -k Lily.zip . && Lily.app/Contents/MacOS/Lily --check

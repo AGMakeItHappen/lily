@@ -1,0 +1,116 @@
+<p align="center"><img src="docs/icon.png" width="128" alt="Lily's icon"></p>
+
+# Lily
+
+Tell your Mac what to do, by typing or by saying "Lily". Lily is a see-through interface over your whole screen that opens and closes apps, searches
+the web, controls the Mac, clicks what you name, answers quick questions and runs commands you make yourself.
+
+![The interface](docs/interface.png)
+
+Nothing is switched on until you choose it. The first time Lily opens it asks whether to listen for its name, whether to open at login, and which
+keyboard shortcut you want, if any. It comes with common websites and search places, and with no commands or shortcuts of its own.
+
+## Install
+
+You need macOS 14 or later, on Apple silicon or Intel.
+
+**Download:** get `Lily-….zip` from [Releases](https://github.com/AGMakeItHappen/lily/releases), unzip it and move Lily to Applications.
+Lily isn't notarized by Apple, so macOS refuses to open it the first time. Try to open it once, then go to
+System Settings > Privacy & Security, scroll down and press **Open Anyway**.
+
+**Or build it yourself:** download the source and double-click `Install.command`. This needs Apple's free command line tools for macOS 26 or later
+(run `xcode-select --install`). `Uninstall.command` moves the app to the Trash and keeps your commands.
+
+After an update macOS may ask for Lily's permissions again, because each build is signed only for itself.
+
+**What was tested:** Lily was built and used on one Mac with Apple silicon and macOS 27. Each push is also tested by GitHub on
+macOS 14, 15 and 26 and on an Intel Mac: what commands mean, and that the app starts and draws its windows. The microphone, clicking and moving
+windows have **not** been tried on Intel or on versions before macOS 27. Please open an issue if something doesn't work on yours.
+
+## Using it
+
+- Open Lily from the Dock, from the flower in the menu bar, with your shortcut, or by saying "Lily".
+- Arrow keys choose, Return runs, and Escape or a click on empty space puts it away. The up arrow brings back what you typed before.
+- **Pin** keeps it on the screen while you use other apps.
+- **Mic on / Mic off** switches the microphone. Off, it isn't used at all.
+- **Settings** changes names, websites, themes, widgets, shortcuts and everything else.
+
+## What you can say or type
+
+By voice, put "Lily" in front: "Lily, open Safari". Typed, leave it out. Small typos are fine, and `and` joins commands: `open Mail and close Safari`.
+
+<!-- commands -->
+| Say or type | What happens |
+| --- | --- |
+| `open Safari` / `open Notes, Mail and Safari` | Opens any app on this Mac |
+| `close Safari` / `force quit Mail` / `close everything` | Quits apps. Normal quitting still lets them ask you to save |
+| `open youtube` / `go to github.com` | Opens a website |
+| `search cute cats` / `search wikipedia for foxes` / `cats on reddit` / `images of cats` | Searches there. Add your own places in Settings > Names |
+| `videos about origami` | Shows YouTube results inside the interface |
+| `fluffy cats` | Lists where it could look. Answer with "YouTube" or "number two" |
+| `directions to the airport` / `news about space` | Google Maps and Google News |
+| `play lofi` / `play lofi on Spotify` / `spotify next` | Finds music, or controls the Spotify app |
+| `volume up` / `volume 40` / `mute` / `next song` / `pause` | Sound and playback |
+| `brightness up` / `show desktop` / `lock` / `go to sleep` / `take a screenshot` / `wifi settings` | This Mac |
+| `hide Safari` / `minimize` / `scroll down` | Windows |
+| `left half` / `top right quarter` / `maximize` / `center the window` / `next display` | Moves the front window |
+| `windows` / `switch window notes` | Finds an open window |
+| `click Save` / `press the Play button` | Finds that word on the screen and clicks it. If several match, you pick |
+| `click in the middle 5 times every 0.5 seconds` | Clicks a place, with timing |
+| `find resume` | Lists files with that name. Space previews one, Tab shows more to do |
+| `12 km to miles` / `15% of 80` / `days until 1 March` / `9 pm EST to IST` | Answers. Return copies |
+| `define serendipity` / `translate good morning to Spanish` | Dictionary, and translation on this Mac (macOS 26 or later) |
+| `timer 5 minutes` / `focus for 25 minutes` / `remind me to call mum at 6pm tomorrow` | Time. Reminders go to Apple Reminders |
+| `events` / `briefing` / `battery` / `what time is it` | Your day and your Mac |
+| `emoji heart` / `snippets` / `clipboard` / `copy text from screen` | Finds something and copies it |
+| `terminal ls ~/Desktop` | Runs it and shows the output |
+| `flip a coin` / `roll a dice` / `pick a number between 1 and 10` | Chance |
+| `history` / `routines` / `spoken replies on` / `versions` | Lily itself |
+<!-- /commands -->
+
+## Make your own
+
+Type `new command`. Give it a name, the words that start it, and the steps it should do. Each command is one small file in
+`~/Library/Application Support/Lily/Commands`, so you can share it. Import shows what is inside before adding anything.
+
+```json
+{
+  "name": "Start work",
+  "phrases": ["start work", "work mode"],
+  "steps": [{ "do": "open-app", "value": "Calendar" }, { "do": "open-website", "value": "https://mail.google.com" }]
+}
+```
+
+Steps: `open-app`, `close-app`, `open-website`, `open-file`, `web-search`, `show-videos`, `click`, `click-text`, `run-shortcut` (Apple Shortcuts),
+`run-script` (anything Terminal can do; the extra words arrive as `$QUERY`), `say`, `copy-text`, `wait-seconds`.
+
+`{query}` in a phrase is whatever is said after it. Any other name in curly brackets in a step, such as `Hi {person}`, is asked for before running.
+Scripts get those as `$FILL_PERSON` and list them under `"blanks": ["person"]`.
+
+Settings > Automatic has keyboard shortcuts for commands, routines that run at a time of day while Lily is open, and one command for login.
+
+## Voice and privacy
+
+- While Lily waits for its name, your Mac turns speech into text by itself, and macOS shows its orange dot. If your Mac can't do that for your
+  language, Lily says so instead of sending sound away to wait for the name.
+- Settings > Voice can learn how you say the name, from five tries. It keeps measurements of the sound, never a recording.
+- Clipboard history is off until you turn it on, lives in memory only, and skips what password managers mark as private.
+- Lily never clicks or types in the apps under "Never click or type in" in Settings > General. Password managers are there from the start.
+- There is no account, no tracking and no server of ours. Searches and weather go to the sites that answer them.
+
+**Permissions** are asked for only when something needs them: Microphone and Speech Recognition for talking, Accessibility for clicking, scrolling and
+moving windows, Screen Recording for finding words on the screen, Calendar and Reminders for those. On macOS 27.3 and later, clicking uses
+System & App Protection Override instead, which is broader: macOS warns that it can reach data in other apps. Skip it if you don't use clicks.
+
+Typed terminal commands run on Return. Spoken ones only appear and wait for you. Lily asks first about sudo, rm, disk tools and downloads that run
+themselves. That catches the obvious cases, not every one.
+
+## For developers
+
+No Xcode project, only `swiftc`. `Sources/Core.swift` turns words into actions and has no user interface.
+
+- `Tests/run.sh` checks what the words mean, and opens nothing.
+- `Tests/app/run.sh` checks what needs the app itself, in a throwaway folder and without taking the keyboard.
+- `./build.sh folder universal` builds for both kinds of Mac. `Icon/make.sh` draws the icon again.
+
+What changed in each version is in [changes.md](changes.md).
