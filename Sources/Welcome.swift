@@ -75,7 +75,7 @@ struct WelcomeView: View {
             if !choices.problem.isEmpty { Text(choices.problem).foregroundStyle(look.theme.errorColor).fixedSize(horizontal: false, vertical: true) }
             Spacer(minLength: 0)
             HStack {
-                Text("Try \u{201C}open youtube\u{201D} first.").foregroundStyle(look.theme.quietColor)
+                Text("Not sure what to say? Ask \u{201C}what can I say\u{201D}.").foregroundStyle(look.theme.quietColor)
                 Spacer()
                 Button("Start") { start() }.buttonStyle(ThemedButton(main: true)).keyboardShortcut(.defaultAction)
             }

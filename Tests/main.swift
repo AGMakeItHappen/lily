@@ -80,7 +80,7 @@ expect("open", nil)
 expect("", nil)
 check(i.suggestions("obs").first?.actions == [.openApp(app("OBS"))], "bare obs")
 check(i.suggestions("open ste").first?.actions == [.openApp(app("Steam"))], "partial")
-check(i.suggestions("why is the sky blue").first?.actions == [url("https://www.google.com/search?q=why%20is%20the%20sky%20blue")], "fallback search")
+check(i.suggestions("why is the sky blue").first?.actions == [.tool(.ability(.ask("why is the sky blue")))] && i.suggestions("sky blue paint").first?.actions == [url("https://www.google.com/search?q=sky%20blue%20paint")], "fallback search")
 check(!i.suggestions("open qqqq").isEmpty, "not found still offers search")
 for junk in [",", " and ", "open ,", "open and", "open and and and", "{query}", "🎮", "open 🎮, 🎮", "close all,"] {
     _ = i.suggestions(junk)
@@ -447,6 +447,35 @@ check(Currency.show(1234.5, "USD") == "1,234.50 US dollars" && Currency.show(0.0
 for (t, w) in [("weather", WeatherQuestion()), ("what's the weather in Delhi", .init(city: "Delhi")), ("weather in New York tomorrow", .init(city: "New York", day: 1)), ("What's the weather like tomorrow in Paris?", .init(city: "Paris", day: 1)), ("will it rain tomorrow", .init(kind: .rain, day: 1)), ("do I need an umbrella today in London", .init(kind: .rain, city: "London")),
                ("how cold is it outside", .init()), ("tomorrow's forecast", .init(day: 1)), ("show me the forecast for Oslo", .init(city: "Oslo")), ("temperature in Rome", .init(city: "Rome"))] { expect(t, [.tool(.ability(.weather(w)))]) }
 able(.homeCity("Paris"), "my city is Paris", "I live in Paris"); check(WeatherQuestion.parse("weather app") == nil, "the app isn't the weather")
+// Said in other ways
+for (t, plain) in [("could you please open Safari for me", "open Safari"), ("I want to open Discord", "open Discord"), ("would you mind closing Discord", "close Discord"), ("fire up Blender", "open Blender"), ("get rid of Safari", "close Safari"), ("shut down Discord", "close Discord"), ("take me to github.com", "open github.com"), ("open the Notes app", "open Notes"),
+                   ("turn it up a bit", "volume up"), ("I can't hear anything", "volume up"), ("it\u{2019}s too loud", "volume down"), ("set volume to fifty percent", "volume 50"), ("turn the volume up to 80", "volume 80"), ("max volume", "volume 100"), ("turn off the sound", "mute"), ("skip this song", "next song"), ("go back a song", "previous song"),
+                   ("it's too dark", "brightness up"), ("make this window bigger", "maximize"), ("push this window to the right", "right half"), ("show me pictures of cats", "images of cats"), ("find information about whales", "search whales"), ("I'd like to listen to jazz", "play jazz"), ("what's 20 percent of 90", "20% of 90"), ("what's on my calendar today", "events"), ("okay so open Safari then", "open Safari")] {
+    check(i.parse(t) != nil && i.parse(t) == i.parse(plain), "\(t) -> \(String(describing: i.parse(t)))")
+}
+expect("volume up by 25", [.system(.changeVolume(25))]); expect("lower the volume by twenty", [.system(.changeVolume(-20))])
+for t in ["let's see what happens", "I need to go home now", "stop talking about it", "I want a sandwich"] { check(i.parse(t) == nil, "chatter: \(t) -> \(String(describing: i.parse(t)))") }
+expect("could you open blorptastic", [.notFound("blorptastic")])
+// This Mac
+for (m, says) in [(MacSwitch.dark(true), ["dark mode", "turn on dark mode", "switch to dark mode", "make my mac dark mode"]), (.dark(false), ["light mode", "turn off dark mode", "disable dark mode"]), (.dark(nil), ["toggle dark mode"]), (.awake(nil), ["keep my mac awake", "don't go to sleep", "stay awake"]), (.awake(7200), ["keep my mac awake for 2 hours"]), (.rest, ["you can sleep", "stop keeping my mac awake"]),
+                  (.emptyTrash, ["empty the trash", "take out the trash"]), (.restart, ["restart", "reboot my mac"]), (.shutDown, ["shut down", "turn off my computer"]), (.logOut, ["log out", "sign me out"]), (.screenSaver, ["screensaver", "start the screen saver"]), (.eject, ["eject", "eject the usb drive"]), (.wifi(false), ["turn off wifi", "wi-fi off"]), (.wifi(true), ["turn on the wi fi"])] as [(MacSwitch, [String])] {
+    for s in says { expect(s, [.tool(.ability(.mac(m)))]) }
+}
+check(MacSwitch.parse("restart the timer") == nil && MacSwitch.parse("turn off") == nil && i.parse("go to sleep") == [.system(.sleep)] && i.parse("turn off") == [.quitSelf], "not a switch")
+able(.again(1), "again", "do that again", "repeat that", "one more time"); able(.again(3), "again 3 times", "do that three more times"); able(.song, "what song is this", "what's playing"); able(.clock("tokyo"), "what's the time in tokyo", "time in tokyo")
+do {
+    var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!
+    let late = Date(timeIntervalSince1970: 1_798_200_000)
+    check(WorldClock.zone("New York")?.identifier == "America/New_York" && WorldClock.zone("delhi")?.identifier == "Asia/Kolkata" && WorldClock.zone("atlantis") == nil, "cities")
+    check(WorldClock.answer("tokyo", WorldClock.zone("tokyo")!, now: late, here: c).hasSuffix("in Tokyo, 9 hours ahead of you") && WorldClock.answer("delhi", WorldClock.zone("delhi")!, now: late, here: c).contains("5.5 hours"), WorldClock.answer("tokyo", WorldClock.zone("tokyo")!, now: late, here: c))
+}
+// What can be said
+able(.guide(""), "what can I say", "what can you do", "help me"); able(.guide("windows"), "what can I say about windows", "help with windows")
+for e in Guide.all { check(i.parse(e.say) != nil && !(i.parse(e.say) ?? []).contains(.notFound("")), "the guide's own example works: \(e.say)") }
+check(Guide.find("").count == 9 && Guide.find("windows").first?.about.contains("windows") == true && Guide.find("zebra").isEmpty && Guide.find("timers").count >= 3, "guide topics")
+// Questions
+able(.about("Ada Lovelace"), "who was Ada Lovelace", "tell me about Ada Lovelace"); able(.about("black hole"), "what is a black hole"); able(.ask("how tall is mount everest"), "how tall is mount everest"); able(.ask("what is the capital of france"), "what is the capital of france")
+for t in ["what is that", "who is he", "how are you", "what's up", "what's your name", "is it ok"] { check(i.parse(t) == nil, "not a question to look up: \(t) -> \(String(describing: i.parse(t)))") }
 // Timers
 for (t, r) in [("set a timer for 5 minutes", TimerRequest.start(300, name: "")), ("timer ten seconds", .start(10, name: "")), ("set a 10 minute pasta timer", .start(600, name: "pasta")), ("start a pasta timer for 1 hour and 20 minutes", .start(4800, name: "pasta")), ("set a timer for 10 minutes for the eggs", .start(600, name: "eggs")),
                ("timer for an hour and a half", .start(5400, name: "")), ("set a timer for half an hour", .start(1800, name: "")), ("set a timer for twenty five minutes", .start(1500, name: "")), ("25 minute timer", .start(1500, name: "")), ("set a timer called tea for 3 minutes", .start(180, name: "tea")),

@@ -224,6 +224,10 @@ final class BarModel: ObservableObject {
     func run(_ s: Suggestion, stay: Bool = false) {
         Timers.shared.quiet()
         guard !busy else { return }
+        if case .tool(.ability(.tryOut(let t)))? = s.actions.first { text = t; show("Change it if you like, then press Return", error: false); focusBar(); return }
+        var s = s
+        if case .tool(.ability(.again(let n)))? = s.actions.first, let last { s = last; s.actions = Array(repeating: last.actions, count: n).flatMap { $0 } }
+        else if !background, s.actions.contains(where: { if case .tool(.ability(.again)) = $0 { return false }; if case .tool(.ability(.guide)) = $0 { return false }; return true }) { last = s }
         // A command that needs words can't run without them, so put its phrase in the box to finish.
         if case .runCommand(let c, let q)? = s.actions.first, q.isEmpty, !c.command.phrases.isEmpty,
            c.command.phrases.allSatisfy({ $0.contains("{query}") }) {
@@ -274,6 +278,9 @@ final class BarModel: ObservableObject {
         text = ""
         run(interpreter.describe([.runFilled(a.command, query: a.query, values: a.values)]))
     }
+
+    /// For "again".
+    private var last: Suggestion?
 
     // MARK: Running by itself
 
@@ -759,7 +766,8 @@ final class BarModel: ObservableObject {
         if followed {
             // Nobody asked for this one by name, so only a clear instruction counts and the rest is forgotten.
             let actions = interpreter.parse(words)
-            guard actions != nil, !Ability.isGoodbye(words), !answersOverlay else { text = ""; message = ""; VoicePill.hide(); if active { putAway() }; return }
+            let opensSearch = actions?.contains { if case .tool(.ability(.ask)) = $0 { return true }; return false } ?? false
+            guard actions != nil, !opensSearch, !Ability.isGoodbye(words), !answersOverlay else { text = ""; message = ""; VoicePill.hide(); if active { putAway() }; return }
         }
         if answersOverlay {
             if words.isEmpty { return }

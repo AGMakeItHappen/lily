@@ -34,7 +34,7 @@ enum AppTests {
         pictures(model)
         if ProcessInfo.processInfo.environment["ONLINE"] != nil {
             func ask(_ a: Ability) -> String { var out: String?; Task { switch await Abilities.run(a) { case .done(let t), .failed(let t): out = t; default: out = "" } }; wait(25) { out != nil }; return out ?? "nothing" }
-            for a in [Ability.money(MoneyQuestion(amount: 100, from: "USD", to: "EUR")), .money(MoneyQuestion(amount: 5, from: "GBP", to: nil)), .weather(WeatherQuestion(city: "Paris")), .weather(WeatherQuestion(kind: .rain, city: "Oslo", day: 1)), .weather(WeatherQuestion()), .weather(WeatherQuestion(city: "Qwxzzz"))] { print("  ", ask(a)) }
+            for a in [Ability.money(MoneyQuestion(amount: 100, from: "USD", to: "EUR")), .money(MoneyQuestion(amount: 5, from: "GBP", to: nil)), .weather(WeatherQuestion(city: "Paris")), .weather(WeatherQuestion(kind: .rain, city: "Oslo", day: 1)), .weather(WeatherQuestion()), .weather(WeatherQuestion(city: "Qwxzzz")), .about("Ada Lovelace"), .about("black hole"), .about("mercury"), .about("qwxzzzz"), .clock("Timbuktu"), .clock("Pune")] { print("  ", ask(a)) }
         }
         check(Typist.knowsLetters, "every letter is on the keyboard in use")
         Hotkey.shared.pause()
@@ -152,6 +152,7 @@ enum AppTests {
         check(rung == ["quick"] && t.items.count == 1, "only the one that is over rings: \(rung)")
         check(ask(.pause("pasta")).hasPrefix("Paused") && ask(.add(60, name: "pasta")).hasPrefix("10 minutes and 5") && ask(.resume("")).hasPrefix("10 minutes"), "pause, add and continue")
         check(ask(.stop("rice")) == "No timer is called rice" && ask(.stop("")) == "Stopped the pasta timer" && ask(.left("")) == "No timer is running", "stop one")
+        check(MacSwitches.keepAwake(1) && MacSwitches.isAwake, "kept awake"); wait(4) { !MacSwitches.isAwake }; check(!MacSwitches.isAwake, "and allowed to sleep again")
         check(ask(.watch(.read)).contains("isn't") && ask(.watch(.start)) == "Stopwatch started" && ask(.watch(.stop)).hasPrefix("Stopped at"), "stopwatch")
     }
 
@@ -159,6 +160,10 @@ enum AppTests {
         func tell(_ t: String) -> String { model.active = true; model.text = t; model.submit(); wait { !model.busy }; let m = model.message; model.active = false; return m }
         let before = store.commands.count
         check(tell("when I say throwaway four, small mode").contains("Learned") && store.commands.count == before + 1, "taught by talking: \(model.message)")
+        _ = tell("volume up by banana"); model.active = true; model.text = "what can I say about timers"; model.submit(); wait { !model.busy }
+        check(model.suggestions.count >= 3 && model.active, "the guide shows a list: \(model.suggestions.map(\.title))")
+        model.submit(); check(!model.text.isEmpty && !model.busy, "an example goes in the box: \(model.text)"); model.active = false
+        _ = tell("small mode"); _ = tell("full mode"); _ = tell("follow up off"); _ = tell("follow up on"); model.change { $0.followsUp = false }; _ = tell("again"); check(model.settings.followsUp, "again does the last thing")
         _ = tell("throwaway four"); check(model.settings.smallWhenCalled, "a taught command runs")
         answer(false); _ = tell("when I say throwaway four, full mode"); _ = tell("throwaway four"); check(model.settings.smallWhenCalled, "kept when the answer is no")
         answer(true); _ = tell("when I say throwaway four, full mode"); _ = tell("throwaway four"); check(!model.settings.smallWhenCalled && store.commands.count == before + 1, "changed when the answer is yes")

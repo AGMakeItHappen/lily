@@ -2,6 +2,24 @@
 
 Every change to Lily, newest first.
 
+## 1.3 (26 December 2026)
+
+New:
+
+- **Say it your way.** Lily understands many ways to ask for the same thing: polite words, "I want to…", "for me", numbers as words and over a
+  hundred other phrasings. Names and search words are never changed.
+- **Switches for the Mac.** `dark mode`, `keep my mac awake for 2 hours`, `wifi off`, `screen saver`, `eject`. Emptying the Trash, restarting, shutting
+  down and logging out ask first.
+- **What can I say?** Lists examples, also by topic: `what can I say about music`. Choosing one puts it in the box.
+- **Again.** `again`, or `do that three more times`.
+- **Short answers.** `who is Ada Lovelace` is answered from Wikipedia. Other questions go straight to a web search.
+- Also: `what time is it in Tokyo`, `what song is this`, `volume up 20`, and the Focus settings.
+
+Changed:
+
+- "play the next song" skips instead of looking for a song with that name.
+- Chatter that no longer means anything is ignored instead of offering an app that doesn't exist.
+
 ## 1.2 (26 December 2026)
 
 New:

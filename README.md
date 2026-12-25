@@ -37,7 +37,10 @@ windows have **not** been tried on Intel or on versions before macOS 27, and not
 
 ## What you can say or type
 
+Not sure? Say "what can I say", or "what can I say about windows".
+
 By voice, put "Lily" in front: "Lily, open Safari". Typed, leave it out. Small typos are fine, and `and` joins commands: `open Mail and close Safari`.
+You don't need the exact words of this table: "could you turn it up a bit", "I want to listen to jazz" and "get rid of Safari for me" work too.
 
 <!-- commands -->
 | Say or type | What happens |
@@ -49,9 +52,12 @@ By voice, put "Lily" in front: "Lily, open Safari". Typed, leave it out. Small t
 | `videos about origami` | Shows YouTube results inside the interface |
 | `fluffy cats` | Lists where it could look. Answer with "YouTube" or "number two" |
 | `directions to the airport` / `news about space` | Google Maps and Google News |
-| `play lofi` / `play lofi on Spotify` / `spotify next` | Finds music, or controls the Spotify app |
+| `play lofi` / `play lofi on Spotify` / `spotify next` / `what song is this` | Finds music, or controls the Spotify app |
 | `volume up` / `volume 40` / `mute` / `next song` / `pause` | Sound and playback |
 | `brightness up` / `show desktop` / `lock` / `go to sleep` / `take a screenshot` / `wifi settings` | This Mac |
+| `dark mode` / `keep my mac awake for 2 hours` / `wifi off` / `screen saver` / `eject` | Switches of this Mac |
+| `empty the trash` / `restart` / `shut down` / `log out` | The same, but Lily asks first |
+| `again` / `do that three more times` | Repeats the last thing |
 | `hide Safari` / `minimize` / `scroll down` | Windows |
 | `left half` / `top right quarter` / `maximize` / `center the window` / `next display` | Moves the front window |
 | `windows` / `switch window notes` | Finds an open window |
@@ -65,6 +71,8 @@ By voice, put "Lily" in front: "Lily, open Safari". Typed, leave it out. Small t
 | `menu export as PDF` / `choose Save As from the File menu` | Finds a command in the menus of the app in front and chooses it |
 | `find resume` | Lists files with that name. Space previews one, Tab shows more to do |
 | `12 km to miles` / `15% of 80` / `days until 1 March` / `9 pm EST to IST` | Answers. Return copies |
+| `who is Ada Lovelace` / `what is a black hole` / `tell me about volcanoes` | A short answer from Wikipedia, shown and spoken. Other questions open a search |
+| `what time is it in Tokyo` | The time there, and how far ahead it is |
 | `define serendipity` / `translate good morning to Spanish` | Dictionary, and translation on this Mac (macOS 26 or later) |
 | `100 dollars in euros` / `how much is 20 pounds` | Today's exchange rate |
 | `weather in Paris tomorrow` / `will it rain` / `my city is Oslo` | The forecast, spoken or shown. Say your city once and Lily remembers it |
@@ -118,6 +126,7 @@ Settings > Automatic has keyboard shortcuts for commands, routines that run at a
 - Lily never clicks or types in the apps under "Never click or type in" in Settings > General. Password managers are there from the start.
 - There is no account, no tracking and no server of ours. Searches go to the sites you search. Weather comes from
   open-meteo.com, which is sent the city, and exchange rates from frankfurter.dev, which is sent the two currencies.
+  Short answers come from Wikipedia, which is sent the topic.
 
 **Permissions** are asked for only when something needs them: Microphone and Speech Recognition for talking, Accessibility for clicking, typing, scrolling and
 moving windows, Screen Recording for finding words on the screen, Calendar and Reminders for those. On macOS 27.3 and later, clicking uses

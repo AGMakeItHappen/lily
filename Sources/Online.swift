@@ -6,9 +6,62 @@ enum Online {
         var c = URLComponents()
         c.scheme = "https"; c.host = host; c.path = path
         c.queryItems = query.isEmpty ? nil : query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
-        let (data, answer) = try await URLSession.shared.data(for: URLRequest(url: c.url!, timeoutInterval: 12))
+        var request = URLRequest(url: c.url!, timeoutInterval: 12)
+        request.setValue("Lily (open source Mac app)", forHTTPHeaderField: "User-Agent")
+        let (data, answer) = try await URLSession.shared.data(for: request)
         guard (answer as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(T.self, from: data)
+    }
+}
+
+/// Short answers from Wikipedia.
+@MainActor
+enum Encyclopedia {
+    private struct Answer: Decodable {
+        struct Page: Decodable { var title: String; var extract: String?; var index: Int?; var pageprops: [String: String]? }
+        struct Query: Decodable { var pages: [String: Page]? }
+        var query: Query?
+    }
+
+    static func answer(_ topic: String) async -> Outcome {
+        let base = ["action": "query", "format": "json", "prop": "extracts|pageprops", "ppprop": "disambiguation", "exintro": "1", "explaintext": "1", "exsentences": "4", "redirects": "1"]
+        func ask(_ more: [String: String]) async throws -> Answer.Page? {
+            let a: Answer = try await Online.get("en.wikipedia.org", "/w/api.php", base.merging(more) { $1 })
+            return a.query?.pages?.values.filter { $0.extract?.isEmpty == false && $0.pageprops?["disambiguation"] == nil }.min { ($0.index ?? 0) < ($1.index ?? 0) }
+        }
+        do {
+            // The page with that name, or else what a search finds first. Only titles that share a word are close enough.
+            var page = try await ask(["titles": topic.prefix(1).uppercased() + topic.dropFirst()])
+            if page == nil { page = try await ask(["titles": topic.capitalized]) }
+            if page == nil, let found = try await ask(["generator": "search", "gsrsearch": topic, "gsrlimit": "3"]), Encyclopedia.fits(topic, found.title) { page = found }
+            guard let page, let text = page.extract else { return .failed("Wikipedia has nothing short about \u{201C}\(topic)\u{201D}. Try \u{201C}search \(topic)\u{201D}") }
+            let tidy = Encyclopedia.tidy(text), model = BarModel.shared
+            let first = Encyclopedia.firstSentence(tidy)
+            guard model.active else { return .done(first) }
+            model.open(.card(Card(title: page.title, text: tidy, rows: [.init(symbol: "text.book.closed", title: "From Wikipedia", detail: "Say \u{201C}search wikipedia for \(page.title)\u{201D} for the rest")])))
+            Speaker.shared.say(first)
+            return .done("")
+        } catch { return .failed("I couldn't reach Wikipedia. Is this Mac online?") }
+    }
+
+    nonisolated static func fits(_ topic: String, _ title: String) -> Bool {
+        let t = title.lowercased()
+        return topic.lowercased().split { !$0.isLetter && !$0.isNumber }.contains { $0.count > 3 && t.contains($0) }
+    }
+    /// Takes out how it is pronounced, which can't be read aloud.
+    nonisolated static func tidy(_ text: String) -> String {
+        var t = text.replacingOccurrences(of: #"\s*\((?:[^()]|\([^()]*\))*(?:/|\[|;|listen|pronounced|lit\.)(?:[^()]|\([^()]*\))*\)"#, with: "", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"\s*\(\s*\)"#, with: "", options: .regularExpression)
+        return t.replacingOccurrences(of: #"\s*\n+\s*"#, with: "\n", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    nonisolated static func firstSentence(_ t: String) -> String {
+        var first = ""
+        t.enumerateSubstrings(in: t.startIndex..., options: .bySentences) { s, _, _, stop in
+            first += s ?? ""
+            // "Augusta Ada King, Countess of Lovelace, b." isn't the end yet.
+            stop = first.count > 40
+        }
+        return first.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
@@ -34,7 +87,7 @@ enum Money {
 @MainActor
 enum Sky {
     private struct Places: Decodable {
-        struct Place: Decodable { var name: String; var country: String?; var latitude: Double; var longitude: Double }
+        struct Place: Decodable { var name: String; var country: String?; var latitude: Double; var longitude: Double; var timezone: String? }
         var results: [Place]?
     }
     private struct Forecast: Decodable {
@@ -42,6 +95,13 @@ enum Sky {
         struct Days: Decodable { var time: [String]; var weather_code: [Int]; var temperature_2m_max: [Double]; var temperature_2m_min: [Double]; var precipitation_probability_max: [Double?] }
         var current: Now
         var daily: Days
+    }
+
+    /// The time in a smaller place, by looking up where it is.
+    static func clock(_ place: String) async -> Outcome {
+        guard let found: Places = try? await Online.get("geocoding-api.open-meteo.com", "/v1/search", ["name": place, "count": "1"]) else { return .failed("I couldn't look up \(place). Is this Mac online?") }
+        guard let p = found.results?.first, let z = TimeZone(identifier: p.timezone ?? "") else { return .failed("No place called \(place) was found") }
+        return .done(WorldClock.answer(p.name, z))
     }
 
     static func answer(_ q: WeatherQuestion) async -> Outcome {

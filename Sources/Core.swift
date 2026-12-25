@@ -1363,7 +1363,19 @@ struct Interpreter {
     // MARK: Main entry points
 
     /// Turns a sentence into actions, or nil when it isn't an instruction.
+    /// The words as they are, and if they mean nothing, the plainest way to say the same.
     func parse(_ raw: String) -> [Action]? {
+        let first = parsePlainly(raw)
+        if let first, !first.contains(where: { if case .notFound = $0 { return true }; return false }) { return first }
+        for other in Phrasing.others(prepare(raw)) {
+            if let a = parsePlainly(other), !a.contains(where: { if case .notFound = $0 { return true }; return false }) { return a }
+        }
+        if let q = Ability.question(Phrasing.strip(prepare(raw))) { return [.tool(.ability(q))] }
+        // A guess that led nowhere isn't worth mentioning, but "could you open Blorp" is an order.
+        return first ?? parsePlainly(Phrasing.strip(prepare(raw)))
+    }
+
+    private func parsePlainly(_ raw: String) -> [Action]? {
         let text = prepare(raw)
         if text.isEmpty { return nil }
         if let (c, q) = customMatch(text) { return [.runCommand(c, query: q)] }
@@ -1408,6 +1420,7 @@ struct Interpreter {
                let next = parse(String(text[cut.upperBound...])) { return [.clickText(first, k)] + next }
             return [.clickText(words, kind)]
         }
+        if let g = Interpreter.groups("find (?:me )?(?:some )?(?:information|info|something|out) (?:about|on) (.+)", text), let a = search(g[1], in: settings.defaultSearch) { return [a] }
         guard let (verb, rest) = Interpreter.leadingVerb(text) else {
             let key = Interpreter.squash(text)
             return settings.snippets.first { !key.isEmpty && Interpreter.squash($0.keyword) == key }.map { [.tool(.copy($0.text, $0.keyword))] }
@@ -1441,9 +1454,12 @@ struct Interpreter {
         if let g = Interpreter.groups("(?:set |turn )?(?:the )?volume (?:to |at )?([0-9]{1,3}) ?(?:%|percent)?", text), let n = Int(g[1]) {
             return .system(.setVolume(min(n, 100)))
         }
+        if let g = Interpreter.groups("volume (up|down) (?:by )?([0-9]{1,3}) ?(?:%|percent)?", text), let n = Int(g[2]), n > 0 { return .system(.changeVolume((g[1].lowercased() == "up" ? 1 : -1) * min(n, 100))) }
         if said("mute(?: (?:the )?(?:sound|volume|mac))?") { return .system(.mute(true)) }
         if said("unmute(?: (?:the )?(?:sound|volume|mac))?") { return .system(.mute(false)) }
         let track = "(?: (?:the )?(?:song|track|music|video))?"
+        if said("play (?:the |my )?next(?: song| track| one| video)?") { return .system(.media(.next)) }
+        if said("play (?:the |my )?(?:previous|last)(?: song| track| one| video)") { return .system(.media(.previous)) }
         if said("(?:play ?/? ?pause|play|pause|resume|continue|stop)" + track + "|play some music") && !said("continue|stop") { return .system(.media(.playPause)) }
         if said("(?:next|skip)" + track) { return .system(.media(.next)) }
         if said("previous" + track) { return .system(.media(.previous)) }
@@ -1547,7 +1563,7 @@ struct Interpreter {
         (["keyboard"], "Keyboard", "com.apple.Keyboard-Settings.extension"), (["trackpad"], "Trackpad", "com.apple.Trackpad-Settings.extension"), (["mouse"], "Mouse", "com.apple.Mouse-Settings.extension"),
         (["appearance", "dark mode"], "Appearance", "com.apple.Appearance-Settings.extension"), (["dock"], "Dock", "com.apple.Desktop-Settings.extension"),
         (["privacy", "security", "permission", "permissions"], "Privacy & Security", "com.apple.settings.PrivacySecurity.extension"),
-        (["storage"], "Storage", "com.apple.settings.Storage"), (["update", "software update"], "Software Update", "com.apple.Software-Update-Settings.extension"),
+        (["focus", "do not disturb"], "Focus", "com.apple.Focus-Settings.extension"), (["storage"], "Storage", "com.apple.settings.Storage"), (["update", "software update"], "Software Update", "com.apple.Software-Update-Settings.extension"),
         (["accessibility"], "Accessibility", "com.apple.Accessibility-Settings.extension")]
 
     static func windowPlace(_ text: String) -> WindowPlace? {

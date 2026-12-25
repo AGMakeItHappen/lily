@@ -21,6 +21,18 @@ enum Ability: Hashable {
     case weather(WeatherQuestion)
     case homeCity(String)
     case timer(TimerRequest)
+    case mac(MacSwitch)
+    case clock(String)
+    case song
+    /// The last thing once more, this many times.
+    case again(Int)
+    case guide(String)
+    /// Puts an example in the box, to change or run.
+    case tryOut(String)
+    /// Looks it up in Wikipedia.
+    case about(String)
+    /// A question that needs more than an encyclopedia.
+    case ask(String)
 
     var title: String {
         switch self {
@@ -39,6 +51,14 @@ enum Ability: Hashable {
         case .weather(let w): return (w.kind == .rain ? "Check for rain" : "Show the weather") + (w.city.map { " in \($0)" } ?? "") + (w.day == 1 ? " tomorrow" : "")
         case .homeCity(let c): return "Remember that your city is \(c)"
         case .timer(let t): return t.title
+        case .mac(let m): return m.title
+        case .clock(let c): return "Tell the time in \(c)"
+        case .song: return "Name the song on Spotify"
+        case .again(let n): return n == 1 ? "Do the last thing again" : "Do the last thing \(n) more times"
+        case .guide(let t): return t.isEmpty ? "Show what I can do" : "Show what I can do with \u{201C}\(t)\u{201D}"
+        case .tryOut(let t): return t
+        case .about(let t): return "Look up \(t)"
+        case .ask(let t): return "Search for \u{201C}\(t)\u{201D}"
         case .teach(let t): return "Learn \u{201C}\(t.phrase)\u{201D}"
         }
     }
@@ -54,8 +74,13 @@ enum Ability: Hashable {
         case .money: return "From frankfurter.dev"
         case .weather: return "From open-meteo.com"
         case .homeCity: return "For the weather"
+        case .mac(let m): return m.asks ? "Asks first" : "This Mac"
         case .timer(let t): if case .alarm = t { return "This Mac has to be awake then" }; return ""
         case .dictate: return "Say \u{201C}stop dictating\u{201D} to end"
+        case .guide, .tryOut, .again: return "Lily"
+        case .clock, .song: return "Shows it here"
+        case .about: return "From Wikipedia"
+        case .ask: return "On the web"
         }
     }
 
@@ -75,6 +100,13 @@ enum Ability: Hashable {
         case .weather: return "cloud.sun.fill"
         case .homeCity: return "house.fill"
         case .timer(let t): return t.symbol
+        case .mac(let m): return m.symbol
+        case .clock: return "globe"
+        case .song: return "music.note"
+        case .about: return "text.book.closed.fill"
+        case .ask: return "magnifyingglass"
+        case .again: return "arrow.clockwise"
+        case .guide, .tryOut: return "lightbulb.fill"
         }
     }
 
@@ -97,6 +129,15 @@ enum Ability: Hashable {
         if said("(?:stop|end|finish) (?:dictating|dictation|typing)|dictation off") { return .dictate(false) }
         if let m = MoneyQuestion.parse(text) { return .money(m) }
         if let t = TimerRequest.parse(text) { return .timer(t) }
+        if let m = MacSwitch.parse(text) { return .mac(m) }
+        if let g = Interpreter.groups("(?:what(?:'s| is|s)? (?:the )?time (?:is it )?|(?:tell me )?(?:the )?time |what time is it )(?:right now )?in (.+)", text) { return .clock(g[1]) }
+        if said("(?:what(?:'s| is|s) (?:this song|this|that song|playing|this track|the song)|what song is (?:this|that|playing)|what(?:'s| is) playing(?: now)?|name (?:this|that) (?:song|tune)|who (?:sings|is singing) this|which song is this)(?: called)?") { return .song }
+        if let g = Interpreter.groups("(?:do (?:that|it|this) |once |and )?(?:again|one more time|once more)(?: (.+?) times?)?|repeat(?: (?:that|it|this|the last (?:one|command)))?(?: (.+?) times?)?|do (?:that|it|this) (.+?) (?:more )?times", text) {
+            let many = [g[1], g[2], g[3]].first { !$0.isEmpty }
+            guard let many else { return .again(1) }
+            if let n = many.lowercased() == "two more" ? 2 : SpokenNumber.parse(many.lowercased().replacingOccurrences(of: " more", with: "")), (1...20).contains(n) { return .again(n) }
+        }
+        if let g = Interpreter.groups("(?:what (?:can|could|should) (?:i|you) (?:say|do|ask)(?: (?:to )?you)?|what do you do|(?:show (?:me )?)?(?:the |all )?(?:guide|examples|(?:voice )?commands list|list of commands|things (?:i can say|you can do))|help me|how (?:do|can) i use (?:you|this))(?: (?:about|for|with|on) (?:the |my )?(.+))?|(?:guide|help|examples) (?:for|with|on|about) (?:the |my )?(.+)", text) { return .guide(g[1].isEmpty ? g[2] : g[1]) }
         if let c = Interpreter.groups("(?:my|set my|set the|remember my) (?:home )?(?:city|town|location) (?:is|to|as) (.+)|i live in (.+)", text)?.dropFirst().first(where: { !$0.isEmpty }) { return .homeCity(c) }
         if let w = WeatherQuestion.parse(text) { return .weather(w) }
         if let g = Interpreter.groups("(?:search |look in )?(?:the )?menus?(?: item| command| bar)? (?:for )?(.+)", text) { return .menu(g[1]) }
@@ -116,6 +157,21 @@ enum Ability: Hashable {
 
     private static let polite = "(?:no |ok |okay )?(?:thanks|thank you|thankyou|cheers)(?: (?:so much|very much|a lot|lily|you))?|(?:no,? )?that'?s (?:all|it|everything)(?: thanks| for now)?"
     /// Whether this ends a conversation, as an answer to "Anything else?".
+    /// Only for sentences that mean nothing else.
+    static func question(_ text: String) -> Ability? {
+        let t = text.replacingOccurrences(of: "\u{2019}", with: "'")
+        let empty: Set<String> = ["it", "this", "that", "he", "she", "they", "you", "your name", "up", "going on", "happening", "wrong", "wrong with you", "there", "next", "new", "here", "the matter", "the point", "the problem", "my name", "i"]
+        if let g = Interpreter.groups("(?:who|what)(?:'s| is| was| are| were) (?:an? |the )?(.+)|tell me (?:something |more )?about (?:the )?(.+)|(?:look up )?(.+) on wikipedia", t), let topic = g.dropFirst().first(where: { !$0.isEmpty }) {
+            let low = topic.lowercased(), first = low.split(separator: " ").first.map(String.init) ?? ""
+            if empty.contains(low) || ["my", "your", "his", "her", "their", "our", "that", "this", "he", "she", "it", "you", "they", "we"].contains(first) { return nil }
+            // "the capital of France" is about one fact, which a search answers better.
+            if !g[1].isEmpty, low.range(of: " (of|in|for|to|when|that|if|on|between|from|than|with) ", options: .regularExpression) != nil { return .ask(text) }
+            return .about(topic)
+        }
+        if Interpreter.groups("(?:how|why|when|where|which|who|whose|what|is|are|does|did|was|were|has|have|should) .+ .+", t) != nil, !["when i ", "whenever ", "how are you", "how do you", "what are you", "who are you", "are you", "where are you", "is it", "is that", "is this", "what do you", "why are you", "why do you", "why did you"].contains(where: { t.lowercased().hasPrefix($0) }) { return .ask(text) }
+        return nil
+    }
+
     static func isGoodbye(_ words: String) -> Bool { Interpreter.groups(polite + "|(?:no,? )?(?:nothing(?: else)?|nope|no)|stop(?: listening)?|(?:good ?)?bye|cancel|never ?mind", Interpreter.clean(words)) != nil }
 }
 
@@ -310,7 +366,7 @@ struct Teaching: Hashable {
         guard Interpreter.squash(phrase).count >= 2, phrase.count <= 60, !phrase.contains("{"), !phrase.lowercased().contains(" i say "), let actions = i.parse(work), !actions.isEmpty else { return nil }
         for a in actions {
             switch a {
-            case .notFound, .tool(.ability(.teach)), .tool(.ability(.thanks)): return nil
+            case .notFound, .tool(.ability(.teach)), .tool(.ability(.thanks)), .tool(.ability(.ask)): return nil
             case .runCommand(let c, _): if c.command.phrases.contains(where: { Interpreter.squash($0) == Interpreter.squash(phrase) }) { return nil }
             default: break
             }
@@ -508,5 +564,126 @@ enum TimerRequest: Hashable {
         case .watch: return "stopwatch.fill"
         default: return "timer"
         }
+    }
+}
+
+/// Things this Mac can switch.
+enum MacSwitch: Hashable {
+    /// nil turns it to the other one.
+    case dark(Bool?)
+    /// Seconds, or nothing for as long as Lily is open.
+    case awake(Double?), rest
+    case emptyTrash, restart, shutDown, logOut, screenSaver, eject
+    case wifi(Bool)
+
+    /// Whether it could lose something, so it asks first.
+    var asks: Bool { [.emptyTrash, .restart, .shutDown, .logOut].contains(self) }
+
+    static func parse(_ text: String) -> MacSwitch? {
+        func groups(_ p: String) -> [String]? { Interpreter.groups(p, text) }
+        let mac = "(?:the |my |this )?(?:mac(?:book)?|computer|laptop|screen|display|system)"
+        if let g = groups("(?:turn |switch )?(on|off) (?:the )?(dark|light|night) (?:mode|theme|appearance)|(?:turn |switch )?(?:the )?(dark|light) (?:mode|theme|appearance) (on|off)") {
+            let on = (g[1] + g[4]).lowercased() == "on", dark = (g[2] + g[3]).lowercased() != "light"
+            return .dark(on == dark)
+        }
+        if let g = groups("(?:(?:switch|change|go|set|turn)(?: it| \(mac))?(?: to| into)? |use |enable |make \(mac) )?(?:the )?(dark|light)(?: mode| theme| appearance)") { return .dark(g[1].lowercased() == "dark") }
+        if groups("(?:toggle|change|switch) (?:the )?(?:dark mode|light mode|appearance)|(?:disable|leave) dark mode") != nil { return text.lowercased().hasPrefix("disable") || text.lowercased().hasPrefix("leave") ? .dark(false) : .dark(nil) }
+        if let g = groups("(?:keep \(mac) (?:awake|on)|stay awake|keep awake|(?:do not|don't|dont|never)(?: let \(mac))? (?:go to )?(?:sleep|fall asleep)|(?:caffeinate|caffeine)(?: on)?|(?:do not|don't|dont) turn off \(mac))(?: for (\(Span.pattern)))?") {
+            if g[1].isEmpty { return .awake(nil) }
+            return Span.parse(g[1]).map { .awake($0) }
+        }
+        if groups("(?:stop keeping \(mac) (?:awake|on)|(?:you|\(mac)) (?:can|may) (?:go to )?sleep(?: again| now)?|(?:allow|let \(mac)) sleep|(?:caffeine|caffeinate|keep awake|stay awake) off|stop (?:staying|keeping) awake)") != nil { return .rest }
+        if groups("(?:empty|clear|clean(?: out)?|take out) (?:the |my )?(?:trash|bin|rubbish|recycle bin)(?: can| bin)?") != nil { return .emptyTrash }
+        if groups("(?:restart|reboot)(?: \(mac))?") != nil { return .restart }
+        if groups("(?:shut ?down|power (?:off|down)|turn off) (?:the |my |this )?(?:mac(?:book)?|computer|laptop|system)|shut ?down|power off") != nil { return .shutDown }
+        if groups("(?:log|sign) (?:me )?(?:out|off)(?: of (?:the |my |this )?(?:mac|computer|account))?") != nil { return .logOut }
+        if groups("(?:start|show|open|turn on|run)? ?(?:the |my )?screen ?saver(?: on)?") != nil { return .screenSaver }
+        if groups("(?:eject|unmount|disconnect)(?: (?:the |my |all |every )?(?:the )?(?:disks?|drives?|usb(?: drives?| sticks?)?|external drives?|everything|volumes?))?") != nil { return .eject }
+        if let g = groups("(?:turn|switch) (on|off) (?:the |my )?wi-?\\s?fi|(?:turn |switch )?(?:the |my )?wi-?\\s?fi (on|off)|(disable|disconnect|enable|connect)(?: from| to)? (?:the |my )?wi-?\\s?fi") { return .wifi(["on", "enable", "connect"].contains((g[1] + g[2] + g[3]).lowercased())) }
+        return nil
+    }
+
+    var title: String {
+        switch self {
+        case .dark(let d): return d == nil ? "Switch between light and dark" : d! ? "Switch to dark mode" : "Switch to light mode"
+        case .awake(let s): return "Keep this Mac awake" + (s.map { " for \(Span.words($0))" } ?? "")
+        case .rest: return "Let this Mac sleep again"
+        case .emptyTrash: return "Empty the Trash"
+        case .restart: return "Restart this Mac"
+        case .shutDown: return "Shut down this Mac"
+        case .logOut: return "Log out"
+        case .screenSaver: return "Start the screen saver"
+        case .eject: return "Eject all external disks"
+        case .wifi(let on): return "Turn Wi-Fi \(on ? "on" : "off")"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .dark: return "circle.lefthalf.filled"
+        case .awake: return "cup.and.saucer.fill"
+        case .rest: return "moon.zzz.fill"
+        case .emptyTrash: return "trash.fill"
+        case .restart: return "arrow.triangle.2.circlepath"
+        case .shutDown, .logOut: return "power"
+        case .screenSaver: return "sparkles.tv"
+        case .eject: return "eject.fill"
+        case .wifi(let on): return on ? "wifi" : "wifi.slash"
+        }
+    }
+}
+
+/// Cities by their time zone, without asking anyone.
+enum WorldClock {
+    private static let others = ["new delhi": "Asia/Kolkata", "delhi": "Asia/Kolkata", "mumbai": "Asia/Kolkata", "bangalore": "Asia/Kolkata", "india": "Asia/Kolkata", "chennai": "Asia/Kolkata", "san francisco": "America/Los_Angeles", "la": "America/Los_Angeles", "seattle": "America/Los_Angeles", "california": "America/Los_Angeles", "las vegas": "America/Los_Angeles",
+        "boston": "America/New_York", "washington": "America/New_York", "miami": "America/New_York", "nyc": "America/New_York", "texas": "America/Chicago", "houston": "America/Chicago", "dallas": "America/Chicago", "beijing": "Asia/Shanghai", "china": "Asia/Shanghai", "japan": "Asia/Tokyo", "osaka": "Asia/Tokyo", "korea": "Asia/Seoul",
+        "england": "Europe/London", "uk": "Europe/London", "the uk": "Europe/London", "manchester": "Europe/London", "scotland": "Europe/London", "germany": "Europe/Berlin", "munich": "Europe/Berlin", "france": "Europe/Paris", "spain": "Europe/Madrid", "barcelona": "Europe/Madrid", "italy": "Europe/Rome", "milan": "Europe/Rome", "abu dhabi": "Asia/Dubai", "pakistan": "Asia/Karachi", "utc": "UTC", "gmt": "GMT"]
+    static func zone(_ place: String) -> TimeZone? {
+        let p = place.lowercased().trimmingCharacters(in: .whitespaces)
+        if let id = others[p] { return TimeZone(identifier: id) }
+        let key = p.replacingOccurrences(of: " ", with: "_")
+        return TimeZone.knownTimeZoneIdentifiers.first { $0.lowercased().split(separator: "/").last.map(String.init) == key }.flatMap { TimeZone(identifier: $0) }
+    }
+    static func answer(_ place: String, _ zone: TimeZone, now: Date = Date(), here: Calendar = .current) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = zone; f.dateFormat = "h:mm a"
+        var there = here; there.timeZone = zone
+        let a = here.dateComponents([.year, .month, .day], from: now), b = there.dateComponents([.year, .month, .day], from: now)
+        var note = ""
+        if a != b { f.dateFormat = "h:mm a 'on' EEEE" }
+        let hours = Double(zone.secondsFromGMT(for: now) - here.timeZone.secondsFromGMT(for: now)) / 3600
+        if hours != 0 { note = ", \(abs(hours).formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US")))) hour\(abs(hours) == 1 ? "" : "s") \(hours > 0 ? "ahead of" : "behind") you" }
+        return "It's \(f.string(from: now)) in \(place.prefix(1).uppercased() + place.dropFirst())\(note)"
+    }
+}
+
+/// What can be said, by what it is about.
+enum Guide {
+    struct Example: Hashable { var say: String; var does: String; var about: String }
+    static let all: [Example] = [
+        ("open Safari", "Opens any app", "apps open launch"), ("close Safari", "Quits an app", "apps close quit"), ("close everything", "Quits every app", "apps close quit"),
+        ("open youtube", "Opens a website", "websites internet open"), ("search cute cats", "Searches the web", "search internet google"), ("search wikipedia for foxes", "Searches in one place", "search internet"), ("videos about origami", "Shows videos here", "search youtube videos"), ("images of cats", "Finds pictures", "search internet pictures"),
+        ("find resume", "Finds files by name", "search files documents"), ("open downloads", "Opens a folder", "files folders open"),
+        ("show numbers", "Numbers everything you can click", "clicking mouse hands free"), ("show grid", "Click anywhere without a mouse", "clicking mouse hands free"), ("click Save", "Clicks a word on the screen", "clicking mouse hands free"), ("scroll down", "Scrolls the app in front", "scrolling mouse hands free"),
+        ("menu export as PDF", "Finds a command in the menus", "menus hands free apps"), ("type Hello there", "Types in the app in front", "typing writing keyboard hands free"), ("start dictating", "Types all you say", "typing writing dictation hands free"), ("press command S", "Presses keys", "typing keyboard shortcuts hands free"), ("copy that", "Everyday shortcuts by name", "typing editing keyboard clipboard"), ("undo", "Takes back the last change", "typing editing"),
+        ("new tab", "In a browser or Finder", "tabs browser internet"), ("go back", "One page back", "tabs browser internet"),
+        ("volume 40", "Sets the volume", "sound volume music"), ("mute", "Silences the Mac", "sound volume music"), ("pause", "Pauses or plays", "sound music playing"), ("next song", "Skips", "sound music playing"), ("play lofi", "Finds music", "sound music spotify playing"), ("what song is this", "Names what Spotify plays", "sound music spotify"),
+        ("left half", "Moves the window", "windows screen layout"), ("maximize", "Fills the screen", "windows screen layout"), ("switch window notes", "Finds an open window", "windows"), ("show desktop", "Hides every app", "windows screen"),
+        ("brightness up", "Makes the screen brighter", "screen mac"), ("dark mode", "Changes the look of the Mac", "screen mac look theme"), ("keep my mac awake for 2 hours", "Stops it from sleeping", "mac sleep power battery"), ("lock", "Locks the screen", "mac sleep power"), ("take a screenshot", "Opens the screenshot tool", "screen pictures mac"), ("wifi off", "Switches Wi-Fi", "mac network internet"), ("empty the trash", "Asks first", "mac files"), ("restart", "Asks first", "mac power"), ("battery", "How much is left", "mac power battery"),
+        ("timer 10 minutes", "Counts down", "time timers alarms"), ("set a 10 minute pasta timer", "As many as you like, by name", "time timers alarms"), ("how much time is left", "Checks your timers", "time timers"), ("wake me up at 7", "Sets an alarm", "time timers alarms"), ("remind me to call mum at 6pm tomorrow", "Goes to Reminders", "time reminders calendar"), ("events", "What is on your calendar", "time calendar"), ("briefing", "Your day at a glance", "time calendar day"), ("focus for 25 minutes", "Hides distracting apps", "time work focus"), ("what time is it in Tokyo", "Clocks elsewhere", "time world travel"),
+        ("weather in Paris tomorrow", "The forecast", "weather travel"), ("will it rain", "For your city", "weather"), ("100 dollars in euros", "Today's rate", "money numbers travel"), ("15% of 80", "Works out sums", "numbers maths math"), ("12 km to miles", "Changes units", "numbers units travel"), ("define serendipity", "The dictionary", "words language"), ("translate good morning to Spanish", "On this Mac", "words language travel"), ("directions to the airport", "Google Maps", "travel maps"),
+        ("clipboard", "What you copied, once switched on", "clipboard editing"), ("emoji heart", "Finds an emoji", "typing words"), ("copy text from screen", "Reads text in pictures", "screen clipboard"), ("flip a coin", "Heads or tails", "fun chance"),
+        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("settings", "Names, looks, voice and more", "lily"),
+    ].map { Example(say: $0.0, does: $0.1, about: $0.2) }
+
+    /// The examples about something, the closest first. Without a topic, one of each kind.
+    static func find(_ topic: String) -> [Example] {
+        let words = topic.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { !["the", "my", "a", "and", "with", "this", "things"].contains($0) }
+        if words.isEmpty { return ["open Safari", "search cute cats", "show numbers", "type Hello there", "volume 40", "left half", "timer 10 minutes", "will it rain", "when I say study time, open Notes and Safari"].compactMap { t in all.first { $0.say == t } } }
+        func stem(_ w: String) -> String { var s = w; for end in ["ing", "es", "s"] where s.count > end.count + 2 && s.hasSuffix(end) { s = String(s.dropLast(end.count)); break }; return s }
+        let scored = all.map { e -> (Example, Int) in
+            let about = Set(e.about.split(separator: " ").map { stem(String($0)) }), said = (e.say + " " + e.does).lowercased()
+            return (e, words.reduce(0) { $0 + (about.contains(stem($1)) ? 2 : 0) + (said.contains(stem($1)) ? 1 : 0) })
+        }
+        return scored.enumerated().filter { $0.element.1 > 0 }.sorted { ($1.element.1, $0.offset) < ($0.element.1, $1.offset) }.map(\.element.0)
     }
 }

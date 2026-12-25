@@ -1,0 +1,111 @@
+import Foundation
+
+/// People say one thing in many ways. When a sentence means nothing as it is, these turn it into the plainest way to say it.
+/// Only words around the request and well-known synonyms are changed, never names or what to search for.
+enum Phrasing {
+    /// Other ways to say it, the closest first.
+    static func others(_ text: String) -> [String] {
+        var out: [String] = []
+        func add(_ t: String) { if !t.isEmpty, t != text, !out.contains(t) { out.append(t) } }
+        let bare = strip(text)
+        add(bare)
+        add(plain(bare) ?? "")
+        let counted = digits(bare)
+        add(counted)
+        add(plain(counted) ?? "")
+        return out
+    }
+
+    private static let leads = ["please", "kindly", "ok", "okay", "alright", "all right", "so", "um", "uh", "now", "then", "and", "just", "quickly", "go ahead and", "try to", "let's", "lets", "let us", "help me", "help me to",
+        "can you", "could you", "would you", "will you", "can we", "could we", "can i", "could i", "may i", "would you mind", "do you mind", "do me a favor and", "do me a favour and", "be a dear and", "i want you to", "i need you to", "i'd like you to", "i would like you to",
+        "i want to", "i wanna", "i need to", "i'd like to", "i would like to", "i'd love to", "i'm going to", "i want", "i need", "i'd like", "you can", "you should", "is it possible to", "it's time to", "time to", "how about", "how about you", "why don't you", "mind"]
+    private static let trails = ["please", "for me", "for us", "now", "right now", "right away", "immediately", "thanks", "thank you", "if you can", "if you could", "if possible", "real quick", "really quick", "quickly", "again please", "would you", "will you", "can you", "could you", "a bit", "a little", "a little bit", "slightly", "a tad", "then", "already", "ok", "okay", "on my mac", "on my computer", "on this mac"]
+
+    static func strip(_ raw: String) -> String {
+        var t = raw, changed = true
+        while changed {
+            changed = false
+            t = t.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?"))
+            let low = t.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+            guard low.count == t.count else { return t }
+            if let l = leads.filter({ low.hasPrefix($0 + " ") || low.hasPrefix($0 + ", ") }).max(by: { $0.count < $1.count }) { t = String(t.dropFirst(l.count)); changed = true; continue }
+            if let l = trails.filter({ low.hasSuffix(" " + $0) }).max(by: { $0.count < $1.count }) { t = String(t.dropLast(l.count)); changed = true }
+        }
+        return t
+    }
+
+    /// The first pattern that fits the whole sentence wins. $1 and $2 are what stood in the brackets.
+    private static let rules: [(String, String)] = {
+        let the = "(?:the |my |this |that )?", sound = "(?:volume|sound|audio|music|it)", more = "(?: up| down)?"
+        return [
+            // Sound
+            ("(?:turn|crank|pump|bring|put) \(the)\(sound) up|(?:turn|crank|pump) up \(the)\(sound)|(?:make|have) \(the)\(sound) (?:louder|higher)|(?:increase|raise|boost) \(the)(?:volume|sound|audio)|(?:i can't|i can not|can't) hear (?:it|that|this|anything|you)|(?:it's|that's|this is|it is) too quiet|speak up", "volume up"),
+            ("(?:turn|bring|put) \(the)\(sound) down|(?:turn|bring) down \(the)\(sound)|(?:make|have) \(the)\(sound) (?:quieter|softer|lower)|(?:decrease|lower|reduce) \(the)(?:volume|sound|audio)|(?:it's|that's|this is|it is) too loud|softer", "volume down"),
+            ("(?:turn|crank|bring) \(the)(?:volume|sound) (up|down) by ([0-9]+)(?: ?%| percent)?|turn (up|down) \(the)(?:volume|sound) by ([0-9]+)(?: ?%| percent)?", "volume $1$3 $2$4"),
+            ("(?:increase|raise|boost) \(the)(?:volume|sound) by ([0-9]+)(?: ?%| percent)?", "volume up $1"),
+            ("(?:decrease|lower|reduce) \(the)(?:volume|sound) by ([0-9]+)(?: ?%| percent)?", "volume down $1"),
+            ("(?:set|turn|put|bring|raise|lower|increase|decrease|change)?(?: up| down)? ?\(the)(?:volume|sound)\(more) (?:to|at) ([0-9]+)(?: ?%| percent)?", "volume $1"),
+            ("(?:set |turn |put )?\(the)(?:volume|sound)\(more)(?: to| at)? (?:the )?(?:max|maximum|full|all the way up|highest)|(?:full|max|maximum) volume", "volume 100"),
+            ("(?:set |turn |put )?\(the)(?:volume|sound)\(more)(?: to| at)? (?:half|the middle)|half volume", "volume 50"),
+            ("(?:set |turn |put )?\(the)(?:volume|sound)\(more)(?: to| at)? (?:min|minimum|the lowest)", "volume 5"),
+            ("turn \(the)(?:sound|volume|audio) off|turn off \(the)(?:sound|volume|audio)|(?:make it |be )?(?:silent|quiet)|silence(?: \(the)(?:mac|computer|sound))?|shush|no sound", "mute"),
+            ("turn \(the)(?:sound|volume|audio) (?:back )?on|turn on \(the)(?:sound|volume|audio)|sound on", "unmute"),
+            // Playing
+            ("(?:play|go to|skip to|put on) the next (?:song|track|video|one)|(?:skip|change) (?:this|the|that) (?:song|track|one|video)|i don't like this(?: song)?|next one", "next song"),
+            ("(?:play|go to|go back to) the (?:previous|last) (?:song|track|one)|go back (?:a|one) (?:song|track)|last song", "previous song"),
+            ("(?:start|resume|continue|unpause|keep) (?:playing|the music|the song|the video|music)|(?:pause|stop|halt) (?:playing|this|that|it|the playback)", "play pause"),
+            // Screen
+            ("(?:make|turn) \(the)(?:screen|display) (?:up|brighter)|(?:increase|raise|turn up) \(the)(?:screen )?brightness|it's too dark|(?:the screen is|it is) too dark", "brightness up"),
+            ("(?:make|turn) \(the)(?:screen|display) (?:down|darker|dimmer)|(?:decrease|lower|reduce|turn down) \(the)(?:screen )?brightness|(?:it's|the screen is|it is) too bright", "brightness down"),
+            ("(?:capture|grab|screenshot|snap) (?:the |my |this )?(?:screen|display)|(?:take|grab|get) a (?:picture|photo|capture) of (?:the |my )?screen", "screenshot"),
+            ("(?:clear|get out of) (?:the |my )?(?:way|screen)|minimi[sz]e (?:everything|all(?: windows)?)|show (?:me )?(?:the |my )?desktop", "show desktop"),
+            // Windows
+            ("(?:put|snap|send|push|move) (?:this|it|the window|this window)(?: over)? (?:to|on|onto) (?:the )?(left|right)(?: side| half)?", "$1 half"),
+            ("(?:make|get) (?:this|it|the window|this window) (?:bigger|as big as possible|fill the screen|full size)|fill the screen", "maximize"),
+            ("scroll (up|down) (?:some )?(?:more|further)|(?:go|move|page) (up|down)", "scroll $1$2"),
+            // This Mac
+            ("(?:turn|switch) (?:on|off) (?:the |my )?bluetooth|(?:the |my )?bluetooth (?:on|off)", "bluetooth settings"),
+            ("(?:turn|switch) (?:on|off) (?:the |my )?(?:do not disturb|dnd|focus mode)|do not disturb(?: on| off)?", "focus settings"),
+            // Asking
+            ("(?:tell me|do you know|give me|show me) (?:what )?(?:the )?time(?: is it| it is)?|what time do we have", "what time is it"),
+            ("(?:tell me|do you know) (?:what )?(?:the )?(?:date|day)(?: is it| it is)?", "what's the date"),
+            ("(?:what's|what is|do i have anything) (?:on )?(?:my )?(?:schedule|calendar|agenda)(?: today| for today| like)?|what do i have (?:on )?today|(?:what's|what is) happening today|do i have any (?:meetings|events)(?: today)?", "events"),
+            ("(?:show|find|get|give)(?: me)? (?:some )?(?:pictures|photos|images|pics) of (.+)|what does an? (.+) look like", "images of $1$2"),
+            ("(?:open|show)(?: me)? \(the)(downloads?|desktop|documents|pictures|movies)(?: folder)?", "open $1"),
+            // Apps
+            ("(?:fire|boot|load|start|bring|pull|pop) up (?:the |my )?(.+)|(?:bring|take|get) me (?:to )?(?:the |my )?(.+)|(?:jump|head|change|move) (?:over )?to (?:the |my )?(.+)|(?:use|see|check|view) (?:the |my )?(.+)|(?:open|launch|start) (?:the )?(.+?) (?:app|application|program|website|site)|show(?: me)? (?:the |my )?(.+)", "open $1$2$3$4$5$6"),
+            ("(?:kill|shut down|shut|end|terminate|get rid of|stop|turn off|exit out of|get out of|close out|close down|leave|be done with|i'm done with|i am done with) (?:the |my )?(.+)|(?:close|quit|exit) (?:the )?(.+?) (?:app|application|program)|(?:shut|close) (.+) (?:down|up)", "close $1$2$3"),
+            ("(?:opening|launching|starting) (.+)", "open $1"), ("(?:closing|quitting|exiting|killing) (.+)", "close $1"), ("(?:playing|hearing|to hear|hear) (.+)", "play $1"), ("searching (?:for )?(.+)", "search $1"), ("typing (.+)", "type $1"),
+            ("(?:look for|find me|look into|find out about|find information (?:on|about)|show me information about|get information (?:on|about)|browse for|look on the web for) (.+)", "search $1"),
+            ("(?:set|give me|put) (?:a |an )?reminder (.+)|don't let me forget (.+)", "remind me $1$2"),
+            ("([0-9.]+) (?:percent|per cent) of ([0-9.]+)|what(?:'s| is) ([0-9.]+) (?:percent|per cent) of ([0-9.]+)", "$1$3% of $2$4"),
+        ]
+    }()
+
+    static func plain(_ text: String) -> String? {
+        let t = text.replacingOccurrences(of: "\u{2019}", with: "'")
+        for (pattern, to) in rules {
+            guard let g = Interpreter.groups(pattern, t) else { continue }
+            var out = to
+            for n in stride(from: 6, through: 1, by: -1) { out = out.replacingOccurrences(of: "$\(n)", with: n < g.count ? g[n] : "") }
+            return out
+        }
+        return nil
+    }
+
+    /// "fifty percent" becomes "50 percent".
+    static func digits(_ text: String) -> String {
+        let words = text.split(separator: " ").map(String.init)
+        var out: [String] = [], at = 0
+        while at < words.count {
+            var took = 0
+            for n in stride(from: min(4, words.count - at), through: 1, by: -1) {
+                let w = words[at..<(at + n)].map { $0.lowercased() }
+                if w[0].first?.isLetter == true, !["a", "an", "and", "to", "for", "for"].contains(w[0]), let v = SpokenNumber.parse(w.joined(separator: " ")) { out.append(String(v)); took = n; break }
+            }
+            if took == 0 { out.append(words[at]); took = 1 }
+            at += took
+        }
+        return out.joined(separator: " ")
+    }
+}

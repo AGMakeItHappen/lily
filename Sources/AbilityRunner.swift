@@ -18,6 +18,30 @@ enum Abilities {
         case .money(let m): return await Money.convert(m)
         case .weather(let w): return await Sky.answer(w)
         case .timer(let t): return Timers.shared.run(t)
+        case .mac(let m): return await MacSwitches.run(m)
+        case .clock(let c):
+            if let z = WorldClock.zone(c) { return .done(WorldClock.answer(c, z)) }
+            return await Sky.clock(c)
+        case .song:
+            await SpotifyApp.shared.refresh()
+            switch SpotifyApp.shared.state {
+            case .playing(let n): return .done("\(n.title) by \(n.artist)")
+            case .closed: return .failed("Spotify isn't open. I can only name what plays there")
+            case .refused, .needsPermission: return .failed("I need permission to ask Spotify. Say \u{201C}spotify next\u{201D} once, and macOS will ask you")
+            default: return .failed("Nothing is playing on Spotify")
+            }
+        case .again: return .failed("There is nothing to do again yet")
+        case .guide(let topic):
+            let found = Guide.find(topic)
+            if found.isEmpty { return .failed("I don't know anything about \u{201C}\(topic)\u{201D}. Say \u{201C}what can I say\u{201D} for some ideas") }
+            return .list(topic.isEmpty ? "Some things to say. Add a topic for more, such as \u{201C}what can I say about windows\u{201D}" : "About \(topic). Return puts one in the box", found.prefix(9).map {
+                Suggestion(title: $0.say, detail: $0.does, symbol: "lightbulb.fill", actions: [.tool(.ability(.tryOut($0.say)))], key: "guide" + $0.say)
+            })
+        case .tryOut: return .done("")
+        case .about(let t): return await Encyclopedia.answer(t)
+        case .ask(let t):
+            guard let a = model.interpreter.search(t, in: model.settings.defaultSearch) else { return .failed("No search place is set") }
+            return await Runner.run([a], interpreter: model.interpreter).first ?? .done("")
         case .homeCity(let c):
             model.change { $0.homeCity = c }
             return await Sky.answer(WeatherQuestion())
