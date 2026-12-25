@@ -268,7 +268,9 @@ struct KeyChord: Hashable {
 
     /// "command shift T", "cmd+s", "enter". Nil if any word isn't a key.
     static func parse(_ raw: String) -> KeyChord? {
-        var words = raw.lowercased().replacingOccurrences(of: "+", with: " ").split(separator: " ").map(String.init).filter { $0 != "and" && $0 != "key" && $0 != "the" }
+        let filler: Set<String> = ["and", "key", "the"], spaced: String = raw.lowercased().replacingOccurrences(of: "+", with: " ")
+        var words: [String] = spaced.split(separator: " ").map(String.init)
+        words.removeAll { filler.contains($0) }
         var modifiers: Modifiers = []
         while let w = words.first, let m = held[w] { modifiers.insert(m); words.removeFirst() }
         let last = words.joined(separator: " ")
