@@ -19,4 +19,11 @@ else
   done
 fi
 wait
-CFFIXED_USER_HOME="$work/home" VOICES="$VOICES" "$work/tests"
+# Two parts at the same time, each in a folder of its own.
+cp -R "$work/home" "$work/home2"
+failed=0
+CFFIXED_USER_HOME="$work/home2" PART=voice VOICES="$VOICES" "$work/tests" > "$work/voice.txt" 2>&1 & part=$!
+CFFIXED_USER_HOME="$work/home" PART=rest VOICES="$VOICES" "$work/tests" || failed=1
+wait $part || failed=1
+cat "$work/voice.txt"
+exit $failed

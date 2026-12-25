@@ -55,8 +55,6 @@ final class BarModel: ObservableObject {
     /// Set by actions after which even a pinned interface shouldn't come back, such as a screenshot.
     var staysAway = false
     @Published var sum = ""
-    @Published private(set) var timerEnd: Date?
-    private var timer: Timer?
     /// Whether it is waiting for its name to be said.
     @Published private(set) var waiting = false
 
@@ -224,6 +222,7 @@ final class BarModel: ObservableObject {
     func runHere(_ action: Action) { run(interpreter.describe([action]), stay: true) }
 
     func run(_ s: Suggestion, stay: Bool = false) {
+        Timers.shared.quiet()
         guard !busy else { return }
         // A command that needs words can't run without them, so put its phrase in the box to finish.
         if case .runCommand(let c, let q)? = s.actions.first, q.isEmpty, !c.command.phrases.isEmpty,
@@ -380,7 +379,8 @@ final class BarModel: ObservableObject {
             show(good.joined(separator: ", "), error: false)
             if panel != nil || stay { return }
             let shown = message
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+            // Long enough to read it.
+            DispatchQueue.main.asyncAfter(deadline: .now() + min(max(Double(shown.count) / 14, 1.6), 9)) { [weak self] in
                 guard let self, self.message == shown, self.text.isEmpty, !self.busy, !self.listening, self.panel == nil else { return }
                 self.message = ""
                 self.putAway()
@@ -438,6 +438,21 @@ final class BarModel: ObservableObject {
         voice = VoiceProfile()
         try? FileManager.default.removeItem(at: voiceFile)
         waitForName()
+    }
+
+    // MARK: Learning a command
+
+    func learn(_ t: Teaching) -> Outcome {
+        let key = Interpreter.squash(t.phrase)
+        let old = store.commands.first { c in (c.command.phrases + [c.command.name]).contains { Interpreter.squash($0) == key } }
+        if let old {
+            guard Runner.confirm("Change what \u{201C}\(t.phrase)\u{201D} does?", "You already have a command for that, called \(old.command.name). It will do this instead: \(t.meaning).", button: "Change") else { return .done("Kept \(old.command.name)") }
+        }
+        var c = t.command
+        if let old { c.name = old.command.name; c.phrases = old.command.phrases }
+        do { _ = try store.save(c, file: old?.file) } catch { return .failed("Couldn't save it: \(error.localizedDescription)") }
+        refresh()
+        return .done("Learned \u{201C}\(t.phrase)\u{201D}: \(t.meaning)")
     }
 
     // MARK: Deleting a command
@@ -656,21 +671,6 @@ final class BarModel: ObservableObject {
         do { try store.saveSettings(s); settings = s } catch { show("Couldn't save: \(error.localizedDescription)", error: true) }
     }
 
-    func startTimer(_ seconds: Double) {
-        timer?.invalidate()
-        timerEnd = Date().addingTimeInterval(seconds)
-        timer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.stopTimer()
-                if !self.active { self.reveal() }
-                self.show("Time's up", error: false)
-                Speaker.shared.say("Time's up")
-                NSSound(named: "Glass")?.play()
-            }
-        }
-    }
-
     // MARK: Focus
 
     @Published private(set) var focusEnd: Date?
@@ -712,8 +712,6 @@ final class BarModel: ObservableObject {
         let entry = [AppEntry(name: name, path: app.bundleURL?.path ?? "")]
         if settings.focusApps.contains(where: { !interpreter.matches($0, in: entry, atLeast: 75).isEmpty }) { app.hide() }
     }
-
-    func stopTimer() { timer?.invalidate(); timer = nil; timerEnd = nil }
 
     // MARK: The middle of the interface
 

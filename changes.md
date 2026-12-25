@@ -2,6 +2,23 @@
 
 Every change to Lily, newest first.
 
+## 1.2 (26 December 2026)
+
+New:
+
+- **Menus by voice.** `menu export as PDF` or `choose Save As from the File menu` works in any app with a menu bar. If several fit, Lily lists them.
+- **Teach it by talking.** `when I say study time, open Notes and Safari` makes a command. Lily asks before changing one that exists.
+- **Money.** `100 dollars in euros`, with rates that central banks publish each day.
+- **Weather answers.** `will it rain tomorrow`, `weather in Paris`, `my city is Oslo`. Lily answers by itself instead of opening a search.
+- **Better timers.** Several at once, with names, that can be paused, extended and asked about. Also alarms and a stopwatch.
+  Timers are kept when Lily is closed and opened again.
+- A `tell-lily` step for commands: anything that could be typed in the box.
+
+Changed:
+
+- Understanding a sentence is faster, because patterns are kept ready.
+- Long answers over the screen stay until there was time to read them.
+
 ## 1.1 (26 December 2026)
 
 New:

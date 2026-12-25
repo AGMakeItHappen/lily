@@ -55,6 +55,7 @@ enum Outcome {
 enum Runner {
     /// Set while a schedule runs something. Nobody is there to answer, so every question counts as a no.
     static var unattended = false
+    private static var depth = 0
 
     static func run(_ actions: [Action], interpreter: Interpreter) async -> [Outcome] {
         var results: [Outcome] = []
@@ -142,7 +143,7 @@ enum Runner {
         var last = ""
         for step in command.steps {
             // Scripts get the words as $QUERY instead, so spoken or typed text can never become code.
-            let value = step.kind == .shell || step.kind == .openURL
+            let value = step.kind == .shell || step.kind == .openURL || step.kind == .lily
                 ? step.value : Blanks.fill(step.value, values.merging(["query": query]) { $1 })
             if step.kind == .click {
                 guard let plan = step.clicks else { return .failed("\(command.name): no places to click are set") }
@@ -187,6 +188,17 @@ enum Runner {
             let (code, text) = await process("/bin/zsh", ["-lc", value], environment: Blanks.environment(values).merging(["QUERY": query]) { $1 })
             let short = String(text.trimmingCharacters(in: .whitespacesAndNewlines).suffix(300))
             return code == 0 ? .done(short) : .failed(short.isEmpty ? "script failed (code \(code))" : short)
+        case .lily:
+            // A command can call another, but not without end.
+            guard depth < 5 else { return .failed("it goes round in circles") }
+            let words = Blanks.fill(value, values.merging(["query": query]) { $1 })
+            guard let actions = interpreter.parse(words) else { return .failed("\u{201C}\(words)\u{201D} isn't something Lily can do") }
+            // Words that were said must never become part of a terminal command.
+            if words != value, actions.contains(where: { if case .tool(.terminal) = $0 { return true }; return false }) { return .failed("use a Run script step to give a terminal command your words") }
+            depth += 1
+            defer { depth -= 1 }
+            for r in await run(actions, interpreter: interpreter) { if case .failed(let why) = r { return .failed(why) } }
+            return .done("")
         case .say:
             // Waiting for its name stops meanwhile, so it can't hear itself say it.
             BarModel.shared.pauseName()

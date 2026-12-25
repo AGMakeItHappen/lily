@@ -145,8 +145,6 @@ enum MacControl {
             return .done("Minimized \(app.localizedName ?? "it")")
         case .mic(let on): model.setMic(on); return .done(on ? "The microphone is on" : "The microphone is off")
         case .pin(let on): model.setPinned(on); return .done(on ? "Pinned" : "Unpinned")
-        case .timer(let seconds): model.startTimer(seconds); return .done("Timer set for \(Interpreter.clock(seconds))")
-        case .cancelTimer: model.stopTimer(); return .done("Timer stopped")
         }
     }
 

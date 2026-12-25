@@ -113,6 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         Clipboard.shared.update(on: BarModel.shared.settings.clipboardOn)
         _ = Hotkey.shared.bind(BarModel.shared.settings.shortcuts)
         Scheduler.shared.start()
+        Timers.shared.load()
         // A moment later, so that the desktop is there.
         if login { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { BarModel.shared.runStartup() } }
     }

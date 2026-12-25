@@ -146,7 +146,7 @@ sys("play", .media(.playPause)); sys("pause the music", .media(.playPause)); sys
 sys("take a screenshot", .screenshot); sys("lock my mac", .lock); sys("scroll down", .scroll(-1)); sys("scroll up", .scroll(1))
 sys("mic off", .mic(false)); sys("turn on the microphone", .mic(true)); sys("pin", .pin(true)); sys("unpin it", .pin(false))
 sys("hide safari", .hideApp(app("Safari"))); sys("minimize Discord", .minimize(app("Discord"))); sys("minimize this window", .minimize(nil))
-sys("set a timer for 5 minutes", .timer(300)); sys("timer ten seconds", .timer(10)); sys("cancel the timer", .cancelTimer)
+
 expect("timer 0 minutes", nil)
 expect("open obs and volume up", [.openApp(app("OBS")), .system(.changeVolume(10))])
 expect("search volume up", [url("https://www.google.com/search?q=volume%20up")])
@@ -360,7 +360,7 @@ for t in ["play redstone on youtube", "watch redstone on YouTube", "find redston
 web("search reddit for mac tips", "reddit.com", "=mac tips"); web("mac tips on reddit", "reddit.com", "=mac tips"); web("buy a mouse on amazon", "amazon.", "=a mouse"); web("search amazon for a mouse", "amazon.", "=a mouse")
 web("images of cats", "google.com", "q=cats"); web("google images of cats", "google.com", "q=cats"); web("show me cats on google images", "google.com", "q=cats"); web("news about space", "news.google.com", "=space")
 web("watch dark on netflix", "netflix.com", "=dark"); web("search stack overflow for swift", "stackoverflow.com", "=swift"); web("google why is the sky blue", "google.com", "=why is the sky blue"); web("search the web for cats", "google.com", "=cats")
-web("play hello on apple music", "music.apple.com", "=hello"); web("directions to the airport", "google.com", "=the airport"); web("what's the weather in Delhi", "google.com", "=weather in Delhi"); web("find hades on steam", "steampowered", "=hades")
+web("play hello on apple music", "music.apple.com", "=hello"); web("directions to the airport", "google.com", "=the airport"); web("find hades on steam", "steampowered", "=hades")
 expect("steam support center", nil); expect("play minecraft", [.openApp(app("Minecraft"))]); expect("play music", [.system(.media(.playPause))]); expect("play some music", [.system(.media(.playPause))])
 expect("open steam", [.openApp(app("Steam"))]); expect("search youtube", [url("https://www.youtube.com")]); expect("search spotify", [url("https://open.spotify.com")])
 var i4 = i; i4.apps.append(app("Spotify")); check(i4.parse("search spotify") == [.openApp(app("Spotify"))] && i4.parse("open spotify") == [.openApp(app("Spotify"))], "nothing to look for opens it")
@@ -425,6 +425,41 @@ expect("type my friend Lily is here", [.tool(.ability(.type("my friend Lily is h
 able(.scratch, "scratch that"); able(.dictate(true), "start dictating", "dictate", "type what I say"); able(.dictate(false), "stop dictating")
 check(Dictation.parse("Dear Sam, new line how are you?") == .text("Dear Sam\nhow are you? ") && Dictation.parse("Stop dictating.") == .stop && Dictation.parse("Scratch that") == .scratch && Dictation.parse(" ") == .nothing && Dictation.parse("Bye. New paragraph.") == .text("Bye\n\n"), "dictation \(Dictation.parse("Dear Sam, new line how are you?"))")
 check(Action.tool(.ability(.type("x"))).isPowerful && !Action.tool(.ability(.showNumbers)).isPowerful, "typing by itself needs a tick")
+// Menus
+let menus = [["File"], ["File", "New Window"], ["File", "Export", "PDF\u{2026}"], ["File", "Save As\u{2026}"], ["Edit", "Find", "Find\u{2026}"], ["Edit", "Find", "Find Next"], ["View", "Zoom In"], ["Window", "Zoom"]]
+able(.menu("export pdf"), "menu export pdf", "search the menus for export pdf"); able(.menu("file save as"), "choose save as from the file menu"); able(.menu("file"), "open the file menu", "file menu")
+check(MenuMatch.find("save as", in: menus).first.map { $0.path == menus[3] && $0.score >= MenuMatch.sure } == true && MenuMatch.find("export pdf", in: menus).first?.path == menus[2], "menu commands \(MenuMatch.find("export pdf", in: menus))")
+check(MenuMatch.find("zoom", in: menus).first?.path == menus[7] && MenuMatch.find("file save as", in: menus).first?.score == 98 && MenuMatch.find("banana", in: menus).isEmpty && MenuMatch.find("find", in: menus).first?.path == menus[4], "the right one first")
+// Teaching
+func taught(_ t: String) -> Teaching? { if case .tool(.ability(.teach(let x)))? = i.parse(t)?.first { return x }; return nil }
+check(taught("when I say study time, open Notes and Safari") == Teaching(phrase: "study time", steps: [Step(kind: .openApp, value: "Notes"), Step(kind: .openApp, value: "Safari")], meaning: "Open Notes, open Safari"), "taught \(String(describing: taught("when I say study time, open Notes and Safari")))")
+check(taught("whenever I say study time open Notes and Safari")?.phrase == "study time" && taught("when I say quiet please volume 10")?.phrase == "quiet", "without a comma \(String(describing: taught("when I say quiet please volume 10")))")
+check(taught("make a command called night that turns off")  == nil && taught("make a command called tiny that volume 10")?.steps == [Step(kind: .lily, value: "volume 10")] && taught("learn that quiet means mute and left half") == nil, "other ways to say it")
+check(taught("when I say hello open blorptastic") == nil && taught("when I say") == nil && taught("when I say loop, when I say x, open Notes") == nil, "nothing half understood")
+check(try! JSONDecoder().decode(Step.self, from: Store.encode(Step(kind: .lily, value: "mute"))).kind == .lily && taught("when I say calm, volume 20")!.command.isPowerful, "tell-lily step")
+// Money and weather
+for (t, a, f, to) in [("100 dollars in euros", 100.0, "USD", "EUR"), ("convert 2,500 INR to USD", 2500, "INR", "USD"), ("what's $20 in pounds", 20, "USD", "GBP"), ("\u{20AC}15.50 to yen", 15.5, "EUR", "JPY"), ("how much is a dollar in rupees", 1, "USD", "INR"), ("usd to inr", 1, "USD", "INR"), ("50 canadian dollars to us dollars", 50, "CAD", "USD")] {
+    expect(t, [.tool(.ability(.money(MoneyQuestion(amount: a, from: f, to: to))))])
+}
+expect("how much is 20 euros", [.tool(.ability(.money(MoneyQuestion(amount: 20, from: "EUR", to: nil))))])
+for t in ["5 inches in cm", "10 pounds in kg", "100 dollars", "dollars", "how much is that", "try to real"] { check(MoneyQuestion.parse(t) == nil, "not money: \(t)") }
+check(Currency.show(1234.5, "USD") == "1,234.50 US dollars" && Currency.show(0.0123, "EUR") == "0.0123 euros", "amounts")
+for (t, w) in [("weather", WeatherQuestion()), ("what's the weather in Delhi", .init(city: "Delhi")), ("weather in New York tomorrow", .init(city: "New York", day: 1)), ("What's the weather like tomorrow in Paris?", .init(city: "Paris", day: 1)), ("will it rain tomorrow", .init(kind: .rain, day: 1)), ("do I need an umbrella today in London", .init(kind: .rain, city: "London")),
+               ("how cold is it outside", .init()), ("tomorrow's forecast", .init(day: 1)), ("show me the forecast for Oslo", .init(city: "Oslo")), ("temperature in Rome", .init(city: "Rome"))] { expect(t, [.tool(.ability(.weather(w)))]) }
+able(.homeCity("Paris"), "my city is Paris", "I live in Paris"); check(WeatherQuestion.parse("weather app") == nil, "the app isn't the weather")
+// Timers
+for (t, r) in [("set a timer for 5 minutes", TimerRequest.start(300, name: "")), ("timer ten seconds", .start(10, name: "")), ("set a 10 minute pasta timer", .start(600, name: "pasta")), ("start a pasta timer for 1 hour and 20 minutes", .start(4800, name: "pasta")), ("set a timer for 10 minutes for the eggs", .start(600, name: "eggs")),
+               ("timer for an hour and a half", .start(5400, name: "")), ("set a timer for half an hour", .start(1800, name: "")), ("set a timer for twenty five minutes", .start(1500, name: "")), ("25 minute timer", .start(1500, name: "")), ("set a timer called tea for 3 minutes", .start(180, name: "tea")),
+               ("cancel the timer", .stop("")), ("stop the pasta timer", .stop("pasta")), ("cancel all timers", .stopAll), ("cancel all my alarms", .stopAll), ("how much time is left", .left("")), ("how long is left on the pasta timer", .left("pasta")), ("add 5 minutes to the pasta timer", .add(300, name: "pasta")), ("5 more minutes", .add(300, name: "")), ("two minutes longer", .add(120, name: "")),
+               ("pause the timer", .pause("")), ("resume the tea timer", .resume("tea")), ("set an alarm for 7 am", .alarm(7, 0, name: "")), ("wake me up at 6:30", .alarm(6, 30, name: "wake up")), ("set an alarm for 5", .alarm(29, 0, name: "")), ("set an alarm for 8 in the evening", .alarm(20, 0, name: "")), ("wake me up at seven", .alarm(7, 0, name: "wake up")),
+               ("start the stopwatch", .watch(.start)), ("stop the stopwatch", .watch(.stop)), ("how long has it been", .watch(.read))] { expect(t, [.tool(.ability(.timer(r)))]) }
+for t in ["set a timer for bananas", "set a timer for 3 days", "alarm clock", "5 minutes"] { check(TimerRequest.parse(t) == nil, "not a timer: \(t)") }
+check(Span.words(5400) == "1 hour and 30 minutes" && Span.words(3661) == "1 hour, 1 minute and 1 second" && Span.words(0) == "0 seconds", "time in words")
+do {
+    var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!
+    let noon = Date(timeIntervalSince1970: 1_800_014_400 - 1_800_014_400.truncatingRemainder(dividingBy: 86400) + 43200)
+    check(TimerRequest.next(29, 0, after: noon, calendar: c)?.timeIntervalSince(noon) == 5 * 3600 && TimerRequest.next(7, 0, after: noon, calendar: c)?.timeIntervalSince(noon) == 19 * 3600, "the next 5 o'clock")
+}
 for (t, n) in [("14", 14), ("fourteen", 14), ("twenty three", 23), ("Twenty-three", 23), ("one hundred and five", 105), ("two hundred", 200), ("for", 4), ("2 0", 20), ("three thousand two hundred", 3200), ("ninety", 90)] { check(SpokenNumber.parse(t) == n, "number \(t): \(String(describing: SpokenNumber.parse(t)))") }
 for t in ["", "cat", "twenty fourteen", "one two hundred hundred", "five twenty"] { check(SpokenNumber.parse(t) == nil, "not a number: \(t)") }
 for (t, a) in [("14", OverlayAnswer.pick(14, .left)), ("click fourteen", .pick(14, .left)), ("double click number 4", .pick(4, .double)), ("right-click on 12", .pick(12, .right)), ("press the button 3", .pick(3, .left)), ("click", .here(.left)),

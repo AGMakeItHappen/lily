@@ -242,22 +242,28 @@ struct NotesPanel: View {
 
 struct TimerPanel: View {
     @ObservedObject var model: BarModel
+    @ObservedObject var timers = Timers.shared
 
     var body: some View {
-        HUDPanel(model: model, title: "Timer") {
-            if let end = model.timerEnd {
-                HStack {
-                    TimelineView(.periodic(from: .now, by: 1)) { now in
-                        Text(Interpreter.clock(end.timeIntervalSince(now.date))).font(.system(size: 30, weight: .thin)).monospacedDigit()
+        HUDPanel(model: model, title: "Timers") {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(timers.items.prefix(4)) { t in
+                    HStack {
+                        TimelineView(.periodic(from: .now, by: 1)) { now in
+                            Text(Interpreter.clock(t.left(now.date))).font(.system(size: timers.items.count == 1 ? 30 : 20, weight: .thin)).monospacedDigit()
+                        }
+                        Text(t.paused != nil ? "Paused" : t.name).lineLimit(1).opacity(0.8)
+                        Spacer()
+                        Button("Stop") { timers.stop(t.id) }.accessibilityLabel("Stop the \(t.title)")
                     }
-                    Spacer()
-                    Button("Stop") { model.stopTimer() }
                 }
-            } else {
-                HStack {
-                    ForEach([1, 5, 10, 25], id: \.self) { m in
-                        Button("\(m) min") { model.startTimer(Double(m) * 60) }
-                        if m != 25 { Spacer(minLength: 2) }
+                if timers.items.count > 4 { Text("and \(timers.items.count - 4) more").opacity(0.8) }
+                if timers.items.isEmpty {
+                    HStack {
+                        ForEach([1, 5, 10, 25], id: \.self) { m in
+                            Button("\(m) min") { timers.start(Double(m) * 60, name: "") }
+                            if m != 25 { Spacer(minLength: 2) }
+                        }
                     }
                 }
             }

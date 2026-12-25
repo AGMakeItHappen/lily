@@ -19,6 +19,8 @@ enum StepKind: String, Codable, CaseIterable {
     case say = "say"
     case copy = "copy-text"
     case wait = "wait-seconds"
+    /// Anything that could be typed in the box.
+    case lily = "tell-lily"
 
     var label: String {
         switch self {
@@ -35,6 +37,7 @@ enum StepKind: String, Codable, CaseIterable {
         case .say: return "Say out loud"
         case .copy: return "Copy text"
         case .wait: return "Wait (seconds)"
+        case .lily: return "Tell Lily"
         }
     }
 }
@@ -325,7 +328,7 @@ struct Command: Codable, Hashable {
     }
 
     /// Whether it could do harm with nobody watching, because it runs scripts or presses things.
-    var isPowerful: Bool { steps.contains { [.shell, .shortcut, .click, .clickText].contains($0.kind) } }
+    var isPowerful: Bool { steps.contains { [.shell, .shortcut, .click, .clickText, .lily].contains($0.kind) } }
 }
 
 /// Blanks such as {name} in a command's text.
@@ -641,6 +644,8 @@ struct Settings: Codable, Equatable {
     var speaksReplies: Bool = false
     /// After a spoken command it listens on for a moment, so the next needs no name.
     var followsUp: Bool = true
+    /// For weather without a place.
+    var homeCity: String = ""
     /// Called by name, it shows a small bar instead of covering the screen.
     var smallWhenCalled: Bool = false
     /// A voice's identifier, or nothing for the Mac's own.
@@ -751,6 +756,7 @@ struct Settings: Codable, Equatable {
         startupCommand = try c.decodeIfPresent(String.self, forKey: .startupCommand) ?? d.startupCommand
         startupUnattended = try c.decodeIfPresent(Bool.self, forKey: .startupUnattended) ?? d.startupUnattended
         keepsHistory = try c.decodeIfPresent(Bool.self, forKey: .keepsHistory) ?? d.keepsHistory
+        homeCity = try c.decodeIfPresent(String.self, forKey: .homeCity) ?? d.homeCity
         followsUp = try c.decodeIfPresent(Bool.self, forKey: .followsUp) ?? d.followsUp
         smallWhenCalled = try c.decodeIfPresent(Bool.self, forKey: .smallWhenCalled) ?? d.smallWhenCalled
         speaksReplies = try c.decodeIfPresent(Bool.self, forKey: .speaksReplies) ?? d.speaksReplies
@@ -995,8 +1001,6 @@ enum SystemCommand: Hashable {
     case minimize(AppEntry?)
     case mic(Bool)
     case pin(Bool)
-    case timer(Double)
-    case cancelTimer
 }
 
 enum Action: Hashable {
@@ -1030,6 +1034,21 @@ struct Suggestion: Hashable, Identifiable {
     /// Tells apart entries that look the same, such as two windows with one title.
     var key = ""
     var id: String { title + "|" + detail + "|" + key }
+}
+
+/// Making a pattern takes far longer than using it, and the same ones are used at every key press.
+enum Patterns {
+    private static let lock = NSLock()
+    private static var made: [String: NSRegularExpression] = [:]
+    static func whole(_ pattern: String) -> NSRegularExpression? {
+        lock.lock(); defer { lock.unlock() }
+        if let re = made[pattern] { return re }
+        // Some patterns hold a name that was typed, so they can't be kept for ever.
+        if made.count > 2000 { made = [:] }
+        let re = try? NSRegularExpression(pattern: "^(?:" + pattern + ")$", options: .caseInsensitive)
+        made[pattern] = re
+        return re
+    }
 }
 
 struct Interpreter {
@@ -1348,6 +1367,7 @@ struct Interpreter {
         let text = prepare(raw)
         if text.isEmpty { return nil }
         if let (c, q) = customMatch(text) { return [.runCommand(c, query: q)] }
+        if let t = Teaching.parse(text, self) { return [.tool(.ability(.teach(t)))] }
         // These keep every character as it was typed.
         if let t = verbatim(raw) { return [.tool(t)] }
         switch text.lowercased() {
@@ -1366,7 +1386,6 @@ struct Interpreter {
         }
         if let q = Interpreter.groups("(?:get |show (?:me )?)?directions to (.+)|navigate (?:me )?to (.+)|how do i get to (.+)", text)?.dropFirst().first(where: { !$0.isEmpty }),
            let u = Interpreter.fill("https://www.google.com/maps/dir/?api=1&destination={query}", q) { return [.openURL(u)] }
-        if let q = Interpreter.groups("(?:show me |what(?:'s| is|s) |check )?(?:the )?(weather(?: (?:forecast )?(?:in|for|today|tomorrow)(?: .+)?)?|forecast)", text)?[1], let u = searchURL(q, engine: "google") { return [.openURL(u)] }
         if let action = systemAction(text) { return [action] }
         if let tool = toolAction(text) { return [.tool(tool)] }
         if let topic = Interpreter.videoTopic(text) { return [.showVideos(topic)] }
@@ -1409,7 +1428,7 @@ struct Interpreter {
     }
 
     static func groups(_ pattern: String, _ text: String) -> [String]? {
-        guard let re = try? NSRegularExpression(pattern: "^(?:" + pattern + ")$", options: .caseInsensitive),
+        guard let re = Patterns.whole(pattern),
               let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
         return (0..<m.numberOfRanges).map { Range(m.range(at: $0), in: text).map { String(text[$0]) } ?? "" }
     }
@@ -1442,12 +1461,6 @@ struct Interpreter {
         }
         if said("pin(?: (?:it|this|the interface))?") { return .system(.pin(true)) }
         if said("unpin(?: (?:it|this|the interface))?") { return .system(.pin(false)) }
-        if said("(?:cancel|stop)(?: the| my)? timer") { return .system(.cancelTimer) }
-        if let g = Interpreter.groups("(?:set |start )?(?:a |the )?timer (?:for )?([0-9.]+|[a-z]+) ?(seconds?|secs?|s|minutes?|mins?|m|hours?|h)", text),
-           let n = Double(g[1]) ?? ClickParser.numbers[g[1].lowercased()] {
-            let seconds = n * (g[2].lowercased().hasPrefix("s") ? 1 : g[2].lowercased().hasPrefix("m") ? 60 : 3600)
-            return seconds >= 1 && seconds <= 86400 ? .system(.timer(seconds)) : nil
-        }
         if let g = Interpreter.groups("(hide|minimi[sz]e)(?: (.+))?", text) {
             let hides = g[1].lowercased() == "hide", name = g[2]
             if ["", "this", "it", "window", "this window", "this app", "the window"].contains(name.lowercased()) {
@@ -1705,8 +1718,6 @@ struct Interpreter {
         case .minimize(let a): return "Minimize \(a?.name ?? "the window in front")"
         case .mic(let on): return on ? "Turn the microphone on" : "Turn the microphone off"
         case .pin(let on): return on ? "Pin the interface" : "Unpin the interface"
-        case .timer(let s): return "Start a timer for \(clock(s))"
-        case .cancelTimer: return "Stop the timer"
         }
     }
 
@@ -1729,7 +1740,6 @@ struct Interpreter {
         case .hideApp, .minimize: return "rectangle.bottomthird.inset.filled"
         case .mic(let on): return on ? "mic.fill" : "mic.slash.fill"
         case .pin(let on): return on ? "pin.fill" : "pin.slash.fill"
-        case .timer, .cancelTimer: return "timer"
         }
     }
 

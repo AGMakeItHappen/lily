@@ -14,6 +14,13 @@ enum Ability: Hashable {
     case press(KeyChord, Int, String)
     case scratch
     case dictate(Bool)
+    case menu(String)
+    case menuPath([String], Int32)
+    case teach(Teaching)
+    case money(MoneyQuestion)
+    case weather(WeatherQuestion)
+    case homeCity(String)
+    case timer(TimerRequest)
 
     var title: String {
         switch self {
@@ -26,6 +33,13 @@ enum Ability: Hashable {
         case .press(let k, let n, let name): return (name.isEmpty ? "Press \(k.label)" : name) + (n > 1 ? ", \(n) times" : "")
         case .scratch: return "Take back what was just typed"
         case .dictate(let on): return on ? "Type everything you say" : "Stop dictating"
+        case .menu(let q): return "Choose \u{201C}\(q)\u{201D} in the menus"
+        case .menuPath(let p, _): return p.last ?? ""
+        case .money(let m): return "Convert \(Currency.show(m.amount, m.from))\(m.to.map { " to \(Currency.name($0))" } ?? "")"
+        case .weather(let w): return (w.kind == .rain ? "Check for rain" : "Show the weather") + (w.city.map { " in \($0)" } ?? "") + (w.day == 1 ? " tomorrow" : "")
+        case .homeCity(let c): return "Remember that your city is \(c)"
+        case .timer(let t): return t.title
+        case .teach(let t): return "Learn \u{201C}\(t.phrase)\u{201D}"
         }
     }
 
@@ -35,7 +49,12 @@ enum Ability: Hashable {
         case .followUp: return "The next command needs no name"
         case .small, .thanks: return "Lily"
         case .press(let k, _, let name): return name.isEmpty ? "In the app in front" : k.label
-        case .type, .scratch: return "In the app in front"
+        case .type, .scratch, .menu, .menuPath: return "In the app in front"
+        case .teach(let t): return t.meaning
+        case .money: return "From frankfurter.dev"
+        case .weather: return "From open-meteo.com"
+        case .homeCity: return "For the weather"
+        case .timer(let t): if case .alarm = t { return "This Mac has to be awake then" }; return ""
         case .dictate: return "Say \u{201C}stop dictating\u{201D} to end"
         }
     }
@@ -50,12 +69,18 @@ enum Ability: Hashable {
         case .type, .dictate: return "character.cursor.ibeam"
         case .press: return "keyboard.fill"
         case .scratch: return "delete.left.fill"
+        case .menu, .menuPath: return "filemenu.and.selection"
+        case .teach: return "graduationcap.fill"
+        case .money: return "dollarsign.arrow.circlepath"
+        case .weather: return "cloud.sun.fill"
+        case .homeCity: return "house.fill"
+        case .timer(let t): return t.symbol
         }
     }
 
     /// Whether it may only run by itself when "Let it run scripts and clicks without me" is on.
     var isPowerful: Bool {
-        switch self { case .type, .press, .scratch, .dictate: return true; default: return false }
+        switch self { case .type, .press, .scratch, .dictate, .menu, .menuPath, .teach: return true; default: return false }
     }
 
     static func parse(_ text: String, _ i: Interpreter, now: Date) -> Ability? {
@@ -70,6 +95,13 @@ enum Ability: Hashable {
         if said("(?:go |be |stay )(?:big|full)|full mode") { return .small(false) }
         if said("(?:start |begin )?(?:dictating|dictation|dictate)(?: mode)?|take (?:a )?dictation|type (?:what|everything) i say") { return .dictate(true) }
         if said("(?:stop|end|finish) (?:dictating|dictation|typing)|dictation off") { return .dictate(false) }
+        if let m = MoneyQuestion.parse(text) { return .money(m) }
+        if let t = TimerRequest.parse(text) { return .timer(t) }
+        if let c = Interpreter.groups("(?:my|set my|set the|remember my) (?:home )?(?:city|town|location) (?:is|to|as) (.+)|i live in (.+)", text)?.dropFirst().first(where: { !$0.isEmpty }) { return .homeCity(c) }
+        if let w = WeatherQuestion.parse(text) { return .weather(w) }
+        if let g = Interpreter.groups("(?:search |look in )?(?:the )?menus?(?: item| command| bar)? (?:for )?(.+)", text) { return .menu(g[1]) }
+        if let g = Interpreter.groups("(?:choose|pick|select|click|press) (.+?) (?:from|in|on) (?:the )?(?:(.+?) )?menu(?: bar)?", text) { return .menu((g[2].isEmpty ? "" : g[2] + " ") + g[1]) }
+        if let g = Interpreter.groups("(?:open |show |click )?(?:the )?(file|edit|view|window|help|format|insert|tools|history|bookmarks|go|layout|arrange|image|select|filter|selection|terminal|run|develop) menu", text) { return .menu(g[1]) }
         if said("scratch that|delete that|take that back|erase that") { return .scratch }
         for e in KeyChord.everyday where said(e.said) { return .press(e.chord, 1, e.title) }
         if said("(?:insert |add )?(?:a )?new line") { return .press(KeyChord(key: .named(36, "Return")), 1, "New line") }
@@ -220,5 +252,261 @@ enum Dictation: Equatable {
         var out = t
         for (said, sign) in [("[,.]? *new paragraph[,.]? *", "\n\n"), ("[,.]? *new line[,.]? *", "\n")] { out = out.replacingOccurrences(of: said, with: sign, options: [.regularExpression, .caseInsensitive]) }
         return .text(out.hasSuffix("\n") ? out : out + " ")
+    }
+}
+
+/// How well words fit a menu command.
+enum MenuMatch {
+    /// From here on it is what was meant, and it is chosen without asking.
+    static let sure = 90
+
+    static func find(_ query: String, in all: [[String]]) -> [(path: [String], score: Int)] {
+        all.compactMap { p in let s = score(query, p); return s > 0 ? (p, s) : nil }.sorted { ($1.score, $0.path.count, $0.path.joined()) < ($0.score, $1.path.count, $1.path.joined()) }
+    }
+
+    static func score(_ query: String, _ path: [String]) -> Int {
+        guard let title = path.last else { return 0 }
+        let q = Interpreter.squash(query), t = Interpreter.squash(title), whole = Interpreter.squash(path.joined())
+        if q.isEmpty || t.isEmpty { return 0 }
+        if q == t { return 100 }
+        if q == whole || path.count > 1 && q == Interpreter.squash(path[0] + title) { return 98 }
+        // "zoom out" for "Zoom Out", and "export pdf" for "File > Export as PDF\u{2026}"
+        if t.hasPrefix(q) { return 80 }
+        let words = query.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init), last = title.lowercased(), all = path.joined(separator: " ").lowercased()
+        if words.allSatisfy({ last.contains($0) }) { return 70 }
+        if words.allSatisfy({ all.contains($0) }) { return 60 }
+        return q.count > 4 && Interpreter.distance(q, t) <= 1 ? 50 : 0
+    }
+}
+
+/// "When I say work mode, open Notes and Calendar"
+struct Teaching: Hashable {
+    var phrase: String
+    var steps: [Step]
+    /// What it will do, to show before it is learned.
+    var meaning: String
+
+    static func parse(_ text: String, _ i: Interpreter) -> Teaching? {
+        if let g = Interpreter.groups("(?:when(?:ever)?|if|every time) i say (.+)", text) { return cut(g[1], i) }
+        if let g = Interpreter.groups("(?:make|create|add|new) (?:me )?(?:a )?(?:new )?command (?:called |named |for )?(.+?) (?:that|which|to) (.+)", text) { return make(g[1], g[2], i) }
+        if let g = Interpreter.groups("(?:learn|remember) that (.+?) means (.+)", text) { return make(g[1], g[2], i) }
+        return nil
+    }
+
+    /// Speech has no comma to go by, so the first place after which the rest is an instruction is where the keyword ends.
+    private static func cut(_ t: String, _ i: Interpreter) -> Teaching? {
+        for mark in [", then ", ", you should ", ", please ", ", ", ": ", " then ", " you should ", " i want you to ", " do "] {
+            if let r = t.range(of: mark, options: .caseInsensitive), let made = make(String(t[..<r.lowerBound]), String(t[r.upperBound...]), i) { return made }
+        }
+        let words = t.split(separator: " ")
+        for n in 1..<max(words.count, 2) where n <= 6 && n < words.count {
+            if let made = make(words[..<n].joined(separator: " "), words[n...].joined(separator: " "), i) { return made }
+        }
+        return nil
+    }
+
+    private static func make(_ rawPhrase: String, _ rawWork: String, _ i: Interpreter) -> Teaching? {
+        let phrase = rawPhrase.trimmingCharacters(in: CharacterSet(charactersIn: " ,.:\"'\u{201C}\u{201D}\u{2018}\u{2019}")), work = Interpreter.clean(rawWork)
+        guard Interpreter.squash(phrase).count >= 2, phrase.count <= 60, !phrase.contains("{"), !phrase.lowercased().contains(" i say "), let actions = i.parse(work), !actions.isEmpty else { return nil }
+        for a in actions {
+            switch a {
+            case .notFound, .tool(.ability(.teach)), .tool(.ability(.thanks)): return nil
+            case .runCommand(let c, _): if c.command.phrases.contains(where: { Interpreter.squash($0) == Interpreter.squash(phrase) }) { return nil }
+            default: break
+            }
+        }
+        let simple = actions.compactMap(step)
+        return Teaching(phrase: phrase, steps: simple.count == actions.count ? simple : [Step(kind: .lily, value: work)], meaning: i.describe(actions).title)
+    }
+
+    private static func step(_ a: Action) -> Step? {
+        switch a {
+        case .openApp(let app): return Step(kind: .openApp, value: app.name)
+        case .closeApp(let app): return Step(kind: .closeApp, value: app.name)
+        case .openURL(let u): return Step(kind: .openURL, value: u.absoluteString)
+        case .openPath(let p): return Step(kind: .openPath, value: p)
+        case .showVideos(let q): return Step(kind: .showVideos, value: q)
+        default: return nil
+        }
+    }
+
+    var command: Command { Command(name: phrase.prefix(1).uppercased() + phrase.dropFirst(), phrases: [phrase], steps: steps) }
+}
+
+/// "100 dollars in euros"
+struct MoneyQuestion: Hashable {
+    var amount: Double
+    var from: String
+    /// Nothing means the money used where this Mac is.
+    var to: String?
+
+    static func parse(_ text: String) -> MoneyQuestion? {
+        let t = text.replacingOccurrences(of: ",", with: "")
+        guard let g = Interpreter.groups("(convert |change |exchange |what(?:'s| is|s) |how much (?:is|are) )?([$\u{20AC}\u{00A3}\u{00A5}\u{20B9}])? ?([0-9]*\\.?[0-9]+|an?|one)? ?((?!in |into |to |as )[a-z ]+?)??(?: (?:in|into|to|as|worth in) ([a-z ]+|[$\u{20AC}\u{00A3}\u{00A5}\u{20B9}]))?(?: worth)?", t) else { return nil }
+        let asked = g[1].lowercased(), sign = g[2], number = g[3], from = Currency.code(sign.isEmpty ? g[4] : sign)
+        guard let from, sign.isEmpty || g[4].isEmpty || Currency.code(g[4]) != nil, !number.isEmpty || !g[5].isEmpty else { return nil }
+        if g[5].isEmpty { return asked.hasPrefix("how much") && !number.isEmpty ? MoneyQuestion(amount: Double(number) ?? 1, from: from, to: nil) : nil }
+        guard let to = Currency.code(g[5]), to != from else { return nil }
+        return MoneyQuestion(amount: Double(number) ?? 1, from: from, to: to)
+    }
+}
+
+enum Currency {
+    private static let names: [(String, String, [String])] = [
+        ("USD", "US dollars", ["$", "dollar", "us dollar", "american dollar", "buck"]), ("EUR", "euros", ["\u{20AC}", "euro"]), ("GBP", "pounds", ["\u{00A3}", "pound", "british pound", "pound sterling", "quid"]),
+        ("INR", "rupees", ["\u{20B9}", "rupee", "indian rupee", "rs"]), ("JPY", "yen", ["\u{00A5}", "yen", "japanese yen"]), ("CNY", "yuan", ["yuan", "renminbi", "rmb", "chinese yuan"]), ("CHF", "Swiss francs", ["swiss franc", "franc"]),
+        ("CAD", "Canadian dollars", ["canadian dollar"]), ("AUD", "Australian dollars", ["australian dollar", "aussie dollar"]), ("NZD", "New Zealand dollars", ["new zealand dollar", "kiwi dollar"]), ("SGD", "Singapore dollars", ["singapore dollar"]),
+        ("HKD", "Hong Kong dollars", ["hong kong dollar"]), ("KRW", "Korean won", ["korean won", "south korean won"]), ("AED", "dirhams", ["dirham", "uae dirham"]), ("SAR", "Saudi riyals", ["riyal", "saudi riyal"]), ("SEK", "Swedish kronor", ["swedish krona", "swedish kronor"]),
+        ("NOK", "Norwegian kroner", ["norwegian krone", "norwegian kroner"]), ("DKK", "Danish kroner", ["danish krone", "danish kroner"]), ("PLN", "zloty", ["zloty", "polish zloty"]), ("MXN", "Mexican pesos", ["mexican peso", "peso"]), ("BRL", "Brazilian reais", ["real", "reais", "brazilian real"]),
+        ("ZAR", "rand", ["rand", "south african rand"]), ("TRY", "Turkish lira", ["lira", "turkish lira"]), ("THB", "baht", ["baht", "thai baht"]), ("IDR", "Indonesian rupiah", ["rupiah"]), ("MYR", "ringgit", ["ringgit"]), ("PHP", "Philippine pesos", ["philippine peso"]),
+        ("ILS", "shekels", ["shekel"]), ("CZK", "Czech koruna", ["czech koruna", "koruna"]), ("HUF", "forints", ["forint"]), ("PKR", "Pakistani rupees", ["pakistani rupee"]), ("BDT", "taka", ["taka"]), ("LKR", "Sri Lankan rupees", ["sri lankan rupee"]), ("NPR", "Nepalese rupees", ["nepalese rupee"]),
+        ("VND", "dong", ["dong", "vietnamese dong"]), ("EGP", "Egyptian pounds", ["egyptian pound"]), ("NGN", "naira", ["naira"]), ("KES", "Kenyan shillings", ["kenyan shilling"])]
+    static func code(_ raw: String) -> String? {
+        let t = raw.lowercased().trimmingCharacters(in: .whitespaces)
+        if t.isEmpty { return nil }
+        // "try" and "all" are words before they are money.
+        return names.first { c in (t == c.0.lowercased() && t != "try") || c.2.contains(t) || (t.hasSuffix("s") && c.2.contains(String(t.dropLast()))) }?.0
+    }
+    static func name(_ code: String) -> String { names.first { $0.0 == code }?.1 ?? code }
+    static func show(_ n: Double, _ code: String) -> String {
+        let places = n == n.rounded() && n < 1e12 ? 0 : abs(n) < 0.1 ? 4 : 2
+        return n.formatted(.number.precision(.fractionLength(places)).locale(Locale(identifier: "en_US"))) + " " + name(code)
+    }
+}
+
+/// "weather in Paris tomorrow", "will it rain", "how cold is it"
+struct WeatherQuestion: Hashable {
+    enum Kind: Hashable { case general, rain }
+    var kind = Kind.general
+    var city: String?
+    /// 0 is today.
+    var day = 0
+
+    static func parse(_ text: String) -> WeatherQuestion? {
+        var t = text, q = WeatherQuestion()
+        for (word, day) in [(" the day after tomorrow", 2), (" tomorrow", 1), (" today", 0), (" right now", 0), (" now", 0), (" tonight", 0), (" this week", 0), (" outside", 0)] {
+            if let r = t.range(of: word, options: .caseInsensitive), r.upperBound == t.endIndex || t[r.upperBound] == " " { t.removeSubrange(r); q.day = max(q.day, day) }
+        }
+        if t.lowercased().hasPrefix("tomorrow's ") { t = String(t.dropFirst(11)); q.day = 1 } else if t.lowercased().hasPrefix("today's ") { t = String(t.dropFirst(8)) }
+        let place = "(?: (?:in|for|at) (.+))?"
+        if let g = Interpreter.groups("(?:is it going to rain|is it raining|will it rain|will there be rain|do i need (?:an umbrella|a raincoat|a jacket)|should i (?:take|bring) an umbrella|(?:what(?:'s| is) the )?chance of rain)" + place, t) {
+            q.kind = .rain; q.city = g[1].isEmpty ? nil : g[1]; return q
+        }
+        if let g = Interpreter.groups("(?:show (?:me )?|check |tell me |get )?(?:the |my )?(?:(?:what(?:'s| is|s|ll| will) )?(?:the )?(?:weather|forecast|temperature)(?: forecast| report)?(?: (?:be )?like| be| going to be)?|how(?:'s| is) the weather|how (?:hot|cold|warm) (?:is it|will it be)|is it (?:hot|cold|warm|sunny))" + place, t) {
+            q.city = g[1].isEmpty ? nil : g[1]; return q
+        }
+        return nil
+    }
+}
+
+/// "an hour and 20 minutes", in seconds.
+enum Span {
+    static let one = "(?:[0-9]+(?:\\.[0-9]+)?|half an?|an?|[a-z]+(?:[ -][a-z]+)?)[ -]?(?:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?: and a half)?"
+    /// For use inside other patterns.
+    static let pattern = "\(one)(?:(?:,? and |, | )\(one))*"
+
+    static func parse(_ raw: String) -> Double? {
+        guard let re = try? NSRegularExpression(pattern: "([0-9]+(?:\\.[0-9]+)?|half an?|[a-z]+(?:[ -][a-z]+)??)[ -]?(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)( and a half)?(?![a-z])", options: .caseInsensitive) else { return nil }
+        let text = raw.replacingOccurrences(of: ", and ", with: ", ")
+        var total = 0.0, rest = text
+        for m in re.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            let g = (0...3).map { n in Range(m.range(at: n), in: text).map { String(text[$0]).lowercased() } ?? "" }
+            var word = g[1]
+            if word.hasPrefix("and ") { word = String(word.dropFirst(4)) }
+            guard let n = Double(word) ?? (word.hasPrefix("half a") ? 0.5 : word == "a" || word == "an" ? 1 : SpokenNumber.parse(word).map(Double.init)) else { return nil }
+            total += (n + (g[3].isEmpty ? 0 : 0.5)) * (g[2].hasPrefix("h") ? 3600 : g[2].hasPrefix("m") ? 60 : 1)
+            rest = rest.replacingOccurrences(of: g[0], with: "", options: .caseInsensitive)
+        }
+        let left = rest.lowercased().replacingOccurrences(of: "and", with: "").filter(\.isLetter)
+        return left.isEmpty && total >= 1 && total <= 86400 ? total : nil
+    }
+
+    static func words(_ seconds: Double) -> String {
+        let s = Int(seconds.rounded(.up)), parts = [(s / 3600, "hour"), (s / 60 % 60, "minute"), (s % 60, "second")].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }
+        return parts.isEmpty ? "0 seconds" : parts.count < 2 ? parts[0] : parts.dropLast().joined(separator: ", ") + " and " + parts.last!
+    }
+}
+
+/// Timers, alarms and the stopwatch.
+enum TimerRequest: Hashable {
+    case start(Double, name: String)
+    case alarm(Int, Int, name: String)
+    /// An empty name means whichever is running.
+    case left(String), add(Double, name: String), pause(String), resume(String), stop(String), stopAll
+    case watch(Watch)
+    enum Watch: Hashable { case start, stop, read }
+
+    static func parse(_ text: String) -> TimerRequest? {
+        func groups(_ p: String) -> [String]? { Interpreter.groups(p, text) }
+        func name(_ s: String) -> String {
+            var n = s.trimmingCharacters(in: CharacterSet(charactersIn: " ,.\"'\u{201C}\u{201D}")).lowercased()
+            for w in ["the ", "my ", "a ", "an ", "new "] where n.hasPrefix(w) { n = String(n.dropFirst(w.count)) }
+            return ["the", "my", "a", "an", "new", "another"].contains(n) ? "" : n
+        }
+        let span = "(\(Span.pattern))"
+        // "10 minute pasta timer", "pasta timer for 10 minutes", "timer for 10 minutes for the pasta"
+        if let g = groups("(?:(?:please )?(?:set|start|create|make|give me|begin|run) )?(?:up )?(?:a |an |the |another )?(?:new )?\(span) (?:(.+?) )?timer"), let s = Span.parse(g[1]) { return .start(s, name: name(g[2])) }
+        if let g = groups("(?:(?:set|start|create|make|give me|begin|run) )?(?:up )?(?:(.+?) )??timer (?:for |of |to )?\(span)(?:,? (?:for|called|named|to) (.+))?"), let s = Span.parse(g[2]) { return .start(s, name: name(g[3].isEmpty ? g[1] : g[3])) }
+        if let g = groups("(?:set |start )?(?:a |the )?timer (?:called|named|for) (.+?) (?:for|of) \(span)"), let s = Span.parse(g[2]) { return .start(s, name: name(g[1])) }
+        if let g = groups("(?:count down|countdown)(?: from| for)? \(span)"), let s = Span.parse(g[1]) { return .start(s, name: "") }
+
+        if let g = groups("(?:set|create|make|add)(?: up)? (?:an? |the |my )?(?:(.+?) )??alarm (?:for|at|to) (.+?)(?: (?:called|named|to) (.+))?"), let (h, m) = time(g[2], morning: false) { return .alarm(h, m, name: name(g[3].isEmpty ? g[1] : g[3])) }
+        if let g = groups("(wake me(?: up)?|alarm) (?:at |for )?(.+)"), let (h, m) = time(g[2], morning: g[1].lowercased() != "alarm") { return .alarm(h, m, name: g[1].lowercased() == "alarm" ? "" : "wake up") }
+
+        if groups("(?:cancel|stop|clear|delete|end|turn off|remove) (?:all|every)(?: (?:of )?(?:the|my))? (?:timers?|alarms?)(?: and (?:timers?|alarms?))?|(?:cancel|stop|clear) (?:the |my )?(?:timers|alarms)") != nil { return .stopAll }
+        if let g = groups("(?:how much (?:time|longer)|how long|what(?:'s| is))(?: is)? (?:left|remaining|to go)(?: (?:on|for|in|of) (?:the |my )?(?:(.+?) )??(?:timers?|alarms?))?") { return .left(name(g[1])) }
+        if let g = groups("(?:check|show(?: me)?|list|what are|how(?:'s| is| are)) (?:the |my )?(?:(.+?) )??(?:timers?|alarms?)(?: doing)?|(?:my |the )?timers") { return .left(name(g[1])) }
+        if let g = groups("(?:add|give me|put) (?:another )?\(span)(?: more)?(?: (?:to|on) (?:the |my )?(?:(.+?) )??timer)?"), let s = Span.parse(g[1]), text.lowercased().contains("timer") || text.lowercased().contains("more") || text.lowercased().contains("another") { return .add(s, name: name(g[2])) }
+        if let g = groups("(?:give me |add )?(.+?) (?:more|extra) (minutes?|mins?|seconds?|secs?|hours?)(?: please)?"), let s = Span.parse(g[1] + " " + g[2]) { return .add(s, name: "") }
+        if let g = groups("(\(Span.pattern)) (?:more|longer)"), let s = Span.parse(g[1]) { return .add(s, name: "") }
+        if let g = groups("pause (?:the |my )?(?:(.+?) )??timer") { return .pause(name(g[1])) }
+        if let g = groups("(?:resume|continue|unpause|restart) (?:the |my )?(?:(.+?) )??timer") { return .resume(name(g[1])) }
+        if let g = groups("(?:start|begin|run|reset|restart)(?: (?:the|a|my))? stop ?watch|(stop|end|pause)(?: the| my)? stop ?watch|(stop ?watch|(?:check|read|show(?: me)?|what does)(?: the| my)? stop ?watch(?: say)?|how long has it been)") {
+            return .watch(!g[1].isEmpty ? .stop : !g[2].isEmpty ? .read : .start)
+        }
+        if let g = groups("(?:cancel|stop|clear|delete|end|turn off|remove) (?:the |my )?(?:(.+?) )??(?:timer|alarm)") { return .stop(name(g[1])) }
+        return nil
+    }
+
+    private static func time(_ t: String, morning: Bool) -> (Int, Int)? {
+        let day = "(?: (?:in the )?(morning|afternoon|evening)| (?:tonight|tomorrow|today)| tomorrow morning)?"
+        if Interpreter.groups("(?:noon|midday)", t) != nil { return (12, 0) }
+        if Interpreter.groups("midnight", t) != nil { return (0, 0) }
+        guard let g = Interpreter.groups("([0-9]{1,2}|[a-z]+)(?:[:. ]([0-9]{2}))?(?: o'?clock)? ?(?:([ap])\\.?m\\.?)?" + day, t), let h = Int(g[1]) ?? SpokenNumber.parse(g[1]), h < 24, let m = g[2].isEmpty ? 0 : Int(g[2]), m < 60 else { return nil }
+        let half = !g[3].isEmpty ? g[3].lowercased() : g[4].isEmpty ? (t.lowercased().contains("morning") ? "a" : t.lowercased().contains("tonight") ? "p" : morning ? "a" : "") : g[4].lowercased() == "morning" ? "a" : "p"
+        if h > 12 || h == 0 { return (h, m) }
+        // 24 and more means the half of the day wasn't said.
+        return half.isEmpty ? (h % 12 + 24, m) : (h % 12 + (half == "p" ? 12 : 0), m)
+    }
+
+    /// The next time a clock shows this. An hour from 24 on fits either half of the day.
+    static func next(_ hour: Int, _ minute: Int, after now: Date, calendar: Calendar = .current) -> Date? {
+        (hour >= 24 ? [hour - 24, hour - 12] : [hour]).compactMap { calendar.nextDate(after: now, matching: DateComponents(hour: $0, minute: minute, second: 0), matchingPolicy: .nextTime) }.min()
+    }
+
+    var title: String {
+        func the(_ n: String, _ kind: String = "timer") -> String { n.isEmpty ? "the \(kind)" : "the \(n) \(kind)" }
+        switch self {
+        case .start(let s, let n): return "Start a \(n.isEmpty ? "" : n + " ")timer for \(Span.words(s))"
+        case .alarm(let h, let m, _):
+            let t = TimerRequest.next(h, m, after: Date()).map { Reminder(title: "", date: $0).when() } ?? ""
+            return "Set an alarm for \(t.prefix(1).lowercased() + t.dropFirst())"
+        case .left(let n): return n.isEmpty ? "Show the time left" : "Show the time left on \(the(n))"
+        case .add(let s, let n): return "Add \(Span.words(s)) to \(the(n))"
+        case .pause(let n): return "Pause \(the(n))"
+        case .resume(let n): return "Continue \(the(n))"
+        case .stop(let n): return "Stop \(the(n))"
+        case .stopAll: return "Stop all timers and alarms"
+        case .watch(.start): return "Start the stopwatch"
+        case .watch(.stop): return "Stop the stopwatch"
+        case .watch(.read): return "Check the stopwatch"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .alarm: return "alarm.fill"
+        case .watch: return "stopwatch.fill"
+        default: return "timer"
+        }
     }
 }

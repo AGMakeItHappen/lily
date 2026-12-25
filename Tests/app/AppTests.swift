@@ -22,10 +22,20 @@ enum AppTests {
         ThemedQuestion.stand = { t, more in asked.append(t + "|" + more); return answer }
         func saved() -> Settings { try! JSONDecoder().decode(Settings.self, from: Data(contentsOf: store.settingsFile)) }
 
+        if ProcessInfo.processInfo.environment["PART"] == "voice" {
+            voice(model, { answer = $0 })
+            print("voice: \(passed) passed, \(failed) failed")
+            exit(failed == 0 ? 0 : 1)
+        }
         deleting(model, store, saved, { answer = $0 }, { defer { asked = [] }; return asked }, { thrown })
         asking(model)
-        voice(model, { answer = $0 })
+        teaching(model, store, { answer = $0 })
+        timers()
         pictures(model)
+        if ProcessInfo.processInfo.environment["ONLINE"] != nil {
+            func ask(_ a: Ability) -> String { var out: String?; Task { switch await Abilities.run(a) { case .done(let t), .failed(let t): out = t; default: out = "" } }; wait(25) { out != nil }; return out ?? "nothing" }
+            for a in [Ability.money(MoneyQuestion(amount: 100, from: "USD", to: "EUR")), .money(MoneyQuestion(amount: 5, from: "GBP", to: nil)), .weather(WeatherQuestion(city: "Paris")), .weather(WeatherQuestion(kind: .rain, city: "Oslo", day: 1)), .weather(WeatherQuestion()), .weather(WeatherQuestion(city: "Qwxzzz"))] { print("  ", ask(a)) }
+        }
         check(Typist.knowsLetters, "every letter is on the keyboard in use")
         Hotkey.shared.pause()
         print("\(passed) passed, \(failed) failed")
@@ -129,6 +139,35 @@ enum AppTests {
             if tab == 4 { while let last = state.widgets.last { state.remove(last); settle() } } }
         check(saved().nicknames.isEmpty && saved().widgets.isEmpty && w.contentView != nil, "removing the last row again and again")
         model.change { $0 = Settings.standard; $0.micOn = false }
+    }
+
+    @MainActor static func timers() {
+        let t = Timers.shared
+        func ask(_ r: TimerRequest) -> String { switch t.run(r) { case .done(let s), .failed(let s): return s; case .list(let s, let all): return "\(all.count): \(s)"; default: return "" } }
+        var rung: [String] = []
+        let usual = t.ring; t.ring = { i, late in rung.append(i.name + (late ? " late" : "")) }; defer { t.ring = usual }
+        _ = t.run(.stopAll)
+        check(ask(.start(600, name: "pasta")) == "Pasta timer set for 10 minutes" && ask(.left("")) == "10 minutes left on the pasta timer", "a named timer: \(ask(.left("")))")
+        _ = ask(.start(1, name: "quick")); check(ask(.stop("")).hasPrefix("2:"), "asks which one"); wait(4) { !rung.isEmpty }
+        check(rung == ["quick"] && t.items.count == 1, "only the one that is over rings: \(rung)")
+        check(ask(.pause("pasta")).hasPrefix("Paused") && ask(.add(60, name: "pasta")).hasPrefix("10 minutes and 5") && ask(.resume("")).hasPrefix("10 minutes"), "pause, add and continue")
+        check(ask(.stop("rice")) == "No timer is called rice" && ask(.stop("")) == "Stopped the pasta timer" && ask(.left("")) == "No timer is running", "stop one")
+        check(ask(.watch(.read)).contains("isn't") && ask(.watch(.start)) == "Stopwatch started" && ask(.watch(.stop)).hasPrefix("Stopped at"), "stopwatch")
+    }
+
+    @MainActor static func teaching(_ model: BarModel, _ store: Store, _ answer: (Bool) -> Void) {
+        func tell(_ t: String) -> String { model.active = true; model.text = t; model.submit(); wait { !model.busy }; let m = model.message; model.active = false; return m }
+        let before = store.commands.count
+        check(tell("when I say throwaway four, small mode").contains("Learned") && store.commands.count == before + 1, "taught by talking: \(model.message)")
+        _ = tell("throwaway four"); check(model.settings.smallWhenCalled, "a taught command runs")
+        answer(false); _ = tell("when I say throwaway four, full mode"); _ = tell("throwaway four"); check(model.settings.smallWhenCalled, "kept when the answer is no")
+        answer(true); _ = tell("when I say throwaway four, full mode"); _ = tell("throwaway four"); check(!model.settings.smallWhenCalled && store.commands.count == before + 1, "changed when the answer is yes")
+        let circle = Command(name: "Circle", phrases: ["throwaway circle"], steps: [Step(kind: .lily, value: "throwaway circle")])
+        _ = try! store.save(circle, file: nil); model.refresh(); check(tell("throwaway circle").contains("circles"), "no endless circle: \(model.message)")
+        let sly = Command(name: "Sly", phrases: ["throwaway sly {query}"], steps: [Step(kind: .lily, value: "terminal echo {query}")])
+        _ = try! store.save(sly, file: nil); model.refresh(); check(tell("throwaway sly x").contains("Run script"), "spoken words don't reach the terminal: \(model.message)")
+        for c in store.commands where c.command.phrases[0].hasPrefix("throwaway") { try! store.delete(c.file) }
+        model.refresh()
     }
 
     @MainActor static func asking(_ model: BarModel) {

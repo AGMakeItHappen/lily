@@ -62,10 +62,16 @@ By voice, put "Lily" in front: "Lily, open Safari". Typed, leave it out. Small t
 | `type Hello, how are you?` / `start dictating` / `scratch that` | Types in the app in front. Dictating goes on until you say `stop dictating` |
 | `press command shift T` / `press down five times` / `press enter` | Presses keys |
 | `copy that` / `paste` / `undo` / `new tab` / `close tab` / `refresh` / `go back` / `full screen` / `zoom in` / `go to the top` | Everyday shortcuts, by name |
+| `menu export as PDF` / `choose Save As from the File menu` | Finds a command in the menus of the app in front and chooses it |
 | `find resume` | Lists files with that name. Space previews one, Tab shows more to do |
 | `12 km to miles` / `15% of 80` / `days until 1 March` / `9 pm EST to IST` | Answers. Return copies |
 | `define serendipity` / `translate good morning to Spanish` | Dictionary, and translation on this Mac (macOS 26 or later) |
-| `timer 5 minutes` / `focus for 25 minutes` / `remind me to call mum at 6pm tomorrow` | Time. Reminders go to Apple Reminders |
+| `100 dollars in euros` / `how much is 20 pounds` | Today's exchange rate |
+| `weather in Paris tomorrow` / `will it rain` / `my city is Oslo` | The forecast, spoken or shown. Say your city once and Lily remembers it |
+| `timer 5 minutes` / `set a 10 minute pasta timer` / `how much time is left` / `add 2 minutes to the pasta timer` / `cancel all timers` | As many timers as you like, by name |
+| `set an alarm for 7 am` / `wake me up at 6:30` / `start the stopwatch` | Rings while Lily is open and the Mac is awake |
+| `focus for 25 minutes` / `remind me to call mum at 6pm tomorrow` | Hides distracting apps. Reminders go to Apple Reminders |
+| `when I say study time, open Notes and Safari` | Teaches Lily a command of your own |
 | `events` / `briefing` / `battery` / `what time is it` | Your day and your Mac |
 | `emoji heart` / `snippets` / `clipboard` / `copy text from screen` | Finds something and copies it |
 | `terminal ls ~/Desktop` | Runs it and shows the output |
@@ -80,7 +86,10 @@ Only clear commands count then; anything else is ignored. "That's all" ends it, 
 
 ## Make your own
 
-Type `new command`. Give it a name, the words that start it, and the steps it should do. Each command is one small file in
+Say it: "When I say *movie night*, volume 60 and open Netflix." From then on "movie night" does that. Anything Lily understands can go in, and saying it
+again with something else changes it.
+
+Or type `new command`. Give it a name, the words that start it, and the steps it should do. Each command is one small file in
 `~/Library/Application Support/Lily/Commands`, so you can share it. Import shows what is inside before adding anything.
 
 ```json
@@ -92,7 +101,8 @@ Type `new command`. Give it a name, the words that start it, and the steps it sh
 ```
 
 Steps: `open-app`, `close-app`, `open-website`, `open-file`, `web-search`, `show-videos`, `click`, `click-text`, `run-shortcut` (Apple Shortcuts),
-`run-script` (anything Terminal can do; the extra words arrive as `$QUERY`), `say`, `copy-text`, `wait-seconds`.
+`run-script` (anything Terminal can do; the extra words arrive as `$QUERY`), `say`, `copy-text`, `wait-seconds`, `tell-lily` (anything
+you could type in the box).
 
 `{query}` in a phrase is whatever is said after it. Any other name in curly brackets in a step, such as `Hi {person}`, is asked for before running.
 Scripts get those as `$FILL_PERSON` and list them under `"blanks": ["person"]`.
@@ -106,7 +116,8 @@ Settings > Automatic has keyboard shortcuts for commands, routines that run at a
 - Settings > Voice can learn how you say the name, from five tries. It keeps measurements of the sound, never a recording.
 - Clipboard history is off until you turn it on, lives in memory only, and skips what password managers mark as private.
 - Lily never clicks or types in the apps under "Never click or type in" in Settings > General. Password managers are there from the start.
-- There is no account, no tracking and no server of ours. Searches and weather go to the sites that answer them.
+- There is no account, no tracking and no server of ours. Searches go to the sites you search. Weather comes from
+  open-meteo.com, which is sent the city, and exchange rates from frankfurter.dev, which is sent the two currencies.
 
 **Permissions** are asked for only when something needs them: Microphone and Speech Recognition for talking, Accessibility for clicking, typing, scrolling and
 moving windows, Screen Recording for finding words on the screen, Calendar and Reminders for those. On macOS 27.3 and later, clicking uses

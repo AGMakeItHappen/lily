@@ -548,6 +548,7 @@ struct SettingsView: View {
         case .say: return "All set"
         case .copy: return "Text to copy"
         case .wait: return "2"
+        case .lily: return "volume 30 and left half"
         case .click: return ""
         case .clickText: return "Save"
         }
