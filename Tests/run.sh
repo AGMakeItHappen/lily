@@ -3,5 +3,5 @@
 set -e
 cd "${0:A:h}/.."
 work=$(mktemp -d -t lily-core); trap 'rm -rf "$work"' EXIT
-xcrun swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" Sources/Core.swift Sources/Voice.swift Tests/main.swift -o "$work/tests"
+xcrun swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" Sources/Core.swift Sources/Abilities.swift Sources/Voice.swift Tests/main.swift -o "$work/tests"
 "$work/tests"

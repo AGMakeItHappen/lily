@@ -12,7 +12,9 @@ final class BarModel: ObservableObject {
     @Published private(set) var showingFiles = false
     @Published private(set) var message = ""
     @Published private(set) var messageIsError = false
-    @Published private(set) var listening = false { didSet { if listening, !oldValue { focusBar() } } }
+    @Published private(set) var listening = false { didSet { if listening, !oldValue, active, !following { focusBar() } } }
+    /// Listening on after a spoken command, without the name.
+    @Published private(set) var following = false
     @Published private(set) var busy = false
     @Published private(set) var focusRequest = 0
     @Published private(set) var settings = Settings.standard
@@ -65,6 +67,8 @@ final class BarModel: ObservableObject {
     var reveal: () -> Void = {}
     var settingsChanged: () -> Void = {}
     private var cameFromName = false
+    /// Whether the last command was said rather than typed.
+    private var spoke = false
 
     var theme: Theme { settings.theme() }
 
@@ -80,8 +84,11 @@ final class BarModel: ObservableObject {
         listener.onError = { [weak self] why in
             guard let self else { return }
             let wasWaiting = self.waiting
+            // Silence is no problem when nothing had to be said.
+            if self.listening, self.following || self.answersOverlay || self.dictating { self.heard(""); return }
             self.listening = false
             self.waiting = false
+            if VoicePill.isShowing { VoicePill.reply(why, problem: true) }
             self.show(why, error: true)
             if !wasWaiting { self.waitForName() }
         }
@@ -89,7 +96,10 @@ final class BarModel: ObservableObject {
             guard let self else { return }
             // The question it asked last may be what this answers.
             let kept = self.active ? self.unsure : nil
-            self.reveal()
+            // What lies over the screen has to stay visible while a number is said.
+            if !self.answersOverlay {
+                if self.settings.smallWhenCalled, !self.active { self.text = ""; VoicePill.show() } else { self.reveal() }
+            }
             self.unsure = kept
             self.waiting = false
             self.listening = true
@@ -204,6 +214,7 @@ final class BarModel: ObservableObject {
 
     func submit() {
         if listening { listener.finish(); return }
+        spoke = false
         if asking != nil { answer(text); return }
         guard !text.isEmpty || showingFiles, suggestions.indices.contains(selected) else { return }
         run(suggestions[selected])
@@ -342,6 +353,9 @@ final class BarModel: ObservableObject {
         let away = staysAway
         Speaker.shared.say((bad.isEmpty ? good : bad).joined(separator: ". "))
         staysAway = false
+        defer { if !away { followUp() } }
+        if !active, !settings.pinned, VoicePill.isShowing, list == nil, files == nil { VoicePill.reply((bad.isEmpty ? good : bad).joined(separator: ". "), problem: !bad.isEmpty); return }
+        VoicePill.hide()
         if !active {
             // It was put away while working, for clicks for example. A problem is worth coming back for, and pinned it always does.
             if bad.isEmpty, list == nil, files == nil, away || !settings.pinned || ClickPicker.isOpen || SettingsWindow.isOpen { return }
@@ -464,6 +478,97 @@ final class BarModel: ObservableObject {
         Task { await listener.start(hints: hints) }
     }
 
+    /// Whether answering these words takes more than a line: a choice, a warning or something to fill in.
+    private func needsInterface(_ words: String) -> Bool {
+        guard let actions = interpreter.parse(words) else { return true }
+        return actions.contains { a in
+            switch a {
+            case .notFound, .tool(.terminal): return true
+            case .runCommand(let c, let q): return !c.command.asks.isEmpty || q.isEmpty && !c.command.phrases.isEmpty && c.command.phrases.allSatisfy { $0.contains("{query}") }
+            default: return false
+            }
+        }
+    }
+
+    // MARK: Dictating
+
+    @Published private(set) var dictating = false
+    private var pauses = 0
+
+    /// Types every sentence into the app in front until told to stop, or until nothing was said twice.
+    func startDictating() -> Outcome {
+        guard settings.micOn else { return .failed("The microphone is off. Say or press Mic on first") }
+        guard Clicker.isAllowed else { return Clicker.askForPermission() }
+        dictating = true
+        spoke = true
+        pauses = 0
+        staysAway = true
+        if active { hide() }
+        Task { try? await Task.sleep(nanoseconds: 500_000_000); dictateOn() }
+        return .done("")
+    }
+
+    func stopDictating() {
+        guard dictating else { return }
+        dictating = false
+        VoicePill.reply("Stopped dictating", problem: false)
+    }
+
+    private func dictateOn() {
+        guard dictating, !listening, Mics.shared.current != nil else { return }
+        listener.cancel()
+        waiting = false
+        cameFromName = true
+        text = ""
+        listening = true
+        VoicePill.show()
+        Task { await listener.start(hints: hints) }
+    }
+
+    private func dictated(_ words: String) {
+        text = ""
+        let own = interpreter.prepare(words)
+        if words.isEmpty { pauses += 1; if pauses >= 2 { stopDictating(); return } } else { pauses = 0 }
+        let order = Dictation.parse(own)
+        if order == .stop { stopDictating(); return }
+        Task {
+            var problem: String?
+            switch order {
+            case .stop, .nothing: break
+            case .scratch: if case .failed(let why) = await Typist.scratch() { problem = why }
+            case .text(let t): if case .failed(let why) = await Typist.type(t) { problem = why }
+            }
+            staysAway = false
+            if let problem { dictating = false; VoicePill.reply(problem, problem: true); waitForName(); return }
+            dictateOn()
+        }
+    }
+
+    /// Listens for the next command for a few seconds, once this one is out of the way.
+    func followUp() {
+        guard spoke, settings.followsUp, settings.micOn, settings.listensForName, !background else { return }
+        Task {
+            try? await Task.sleep(nanoseconds: active && !settings.pinned ? 2_000_000_000 : 400_000_000)
+            for _ in 0..<60 where busy || Speaker.shared.isSpeaking { try? await Task.sleep(nanoseconds: 250_000_000) }
+            guard spoke, !busy, !listening, asking == nil, !answersOverlay, panel == nil, !ClickPicker.isOpen, !showingFiles, text.isEmpty else { return }
+            following = true
+            listenOn()
+            if !listening { following = false } else if !active { VoicePill.show() }
+        }
+    }
+
+    private var answersOverlay: Bool { NumberOverlay.isOpen || TargetChooser.isOpen }
+
+    /// Listens for an answer without the name being said again, if the microphone is in use anyway.
+    func listenOn() {
+        guard settings.micOn, settings.listensForName, spoke, !listening, !VoiceTrainer.shared.active, Mics.shared.current != nil else { return }
+        listener.cancel()
+        waiting = false
+        cameFromName = true
+        listening = true
+        Task { await listener.start(hints: hints) }
+    }
+
     private var hints: [String] {
         settings.names + store.commands.flatMap { $0.command.phrases.map { $0.replacingOccurrences(of: "{query}", with: "") } }
             + Array(settings.nicknames.keys) + interpreter.apps.map(\.name)
@@ -471,12 +576,13 @@ final class BarModel: ObservableObject {
 
     func stopListening() {
         if listening { listener.cancel(); listening = false }
+        if following { following = false; VoicePill.hide() }
         waitForName()
     }
 
     /// Starts or stops waiting for the assistant's name, to match the settings.
     func waitForName() {
-        if listening || VoiceTrainer.shared.active { return }
+        if listening || dictating || VoiceTrainer.shared.active { return }
         listener.cancel()
         Mics.shared.use(settings.microphone, quietly: true)
         if Speaker.shared.isSpeaking { waiting = false; return }
@@ -647,14 +753,33 @@ final class BarModel: ObservableObject {
 
     func heard(_ words: String) {
         listening = false
+        spoke = true
+        if dictating { dictated(words); return }
+        let followed = following
+        following = false
         defer { waitForName() }
-        guard !words.isEmpty else { show("I didn't hear anything", error: true); return }
+        if followed {
+            // Nobody asked for this one by name, so only a clear instruction counts and the rest is forgotten.
+            let actions = interpreter.parse(words)
+            guard actions != nil, !Ability.isGoodbye(words), !answersOverlay else { text = ""; message = ""; VoicePill.hide(); if active { putAway() }; return }
+        }
+        if answersOverlay {
+            if words.isEmpty { return }
+            if NumberOverlay.isOpen {
+                // Anything else said by name is an ordinary command.
+                if let why = NumberOverlay.heard(words) { if interpreter.parse(words) == nil { NumberOverlay.state.note = why; return }; NumberOverlay.close() } else { return }
+            } else if case .pick(let n, _)? = OverlayAnswer.parse(words) { TargetChooser.pick(n); return }
+            else if OverlayAnswer.parse(words) == .close { TargetChooser.finish(nil); return }
+            else { return }
+        }
+        guard !words.isEmpty else { if VoicePill.isShowing { VoicePill.hide() }; show("I didn't hear anything", error: true); return }
         if asking != nil { answer(words); return }
         if let u = unsure {
             if let place = interpreter.placeAnswer(words), let a = interpreter.search(u.words, in: place) { run(interpreter.describe([a])); return }
             if let n = Interpreter.numberAnswer(words), u.choices.indices.contains(n - 1) { run(u.choices[n - 1]); return }
         }
         unsure = nil
+        if !active, needsInterface(words) { reveal() }
         text = words
         // Overheard chatter shouldn't open searches by itself, and a search may belong in another place than Google, so an
         // unclear sentence asks. The name of an app, said after pressing the button, is clear enough.

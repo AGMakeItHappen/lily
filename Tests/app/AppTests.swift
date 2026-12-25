@@ -26,6 +26,7 @@ enum AppTests {
         asking(model)
         voice(model, { answer = $0 })
         pictures(model)
+        check(Typist.knowsLetters, "every letter is on the keyboard in use")
         Hotkey.shared.pause()
         print("\(passed) passed, \(failed) failed")
         exit(failed == 0 ? 0 : 1)
@@ -209,6 +210,11 @@ enum AppTests {
             model.text = ""; model.active = false
         }
         model.change { $0 = Settings.standard }
+        NumberOverlay.state.start(.numbers((0..<40).map { CGPoint(x: 80 + Double($0 % 8) * 130, y: 140 + Double($0 / 8) * 90) }), area: CGRect(x: 0, y: 0, width: 1200, height: 700))
+        save(offscreen(OverlayView(state: NumberOverlay.state, look: Look(model.settings)).background(Color.white), 1200, 700), "numbers")
+        var g = GridPlace(CGRect(x: 0, y: 0, width: 1200, height: 700)); g.zoom(5)
+        NumberOverlay.state.start(.grid(g), area: CGRect(x: 0, y: 0, width: 1200, height: 700))
+        save(offscreen(OverlayView(state: NumberOverlay.state, look: Look(model.settings)).background(Color.white), 1200, 700), "grid")
         save(offscreen(WelcomeView(model: model, finish: {}), 560, 560), "welcome")
     }
 }

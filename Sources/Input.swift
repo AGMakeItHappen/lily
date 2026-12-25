@@ -11,6 +11,8 @@ enum GuardedInput {
         case point(CGPoint)
         /// Media keys go to whatever is playing, never to a window.
         case player
+        /// Whatever has the keyboard.
+        case keyboard
     }
 
     static let refusal = "That app is on your protected list, so commands never click or type in it. Change the list in Customize > General"
@@ -19,6 +21,9 @@ enum GuardedInput {
     /// `letsGo` is for releasing a button that is already down, which has to happen wherever the pointer is.
     static func send(_ event: CGEvent?, to target: Target, letsGo: Bool = false) -> Bool {
         if case .point(let p) = target, !letsGo, isProtected(at: p) { return false }
+        if case .keyboard = target {
+            guard let app = NSWorkspace.shared.frontmostApplication, !isProtected(app.processIdentifier) else { return false }
+        }
         event?.post(tap: .cghidEventTap)
         return true
     }

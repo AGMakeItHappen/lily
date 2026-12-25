@@ -148,6 +148,8 @@ enum ScreenReader {
 enum TargetChooser {
     private static var panel: ChooserPanel?
     private static var answer: ((ScreenTarget?) -> Void)?
+    static var isOpen: Bool { panel != nil }
+    static func pick(_ n: Int) { panel?.pick(n - 1) }
 
     static func choose(from targets: [ScreenTarget], screen: CGRect, area: CGRect, title: String = "Which one? Click it or press its number. Escape cancels.") async -> ScreenTarget? {
         finish(nil)
@@ -169,6 +171,7 @@ enum TargetChooser {
             p.setFrame(screen, display: true)
             panel = p
             p.makeKeyAndOrderFront(nil)
+            BarModel.shared.listenOn()
         }
         // Give the app underneath a moment to get its focus back before the click.
         try? await Task.sleep(nanoseconds: 150_000_000)

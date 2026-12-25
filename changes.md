@@ -2,6 +2,23 @@
 
 Every change to Lily, newest first.
 
+## 1.1 (26 December 2026)
+
+New:
+
+- **Show numbers.** `show numbers` puts a number on everything that can be clicked in the app in front. Say or type the number.
+- **Show grid.** `show grid` cuts the screen into nine, again and again, to click where there is no button.
+- **Follow-ups.** After a spoken command Lily listens a few more seconds, so the next one needs no name. Only clear commands count.
+- **Small mode.** Called by name, Lily can answer in a small bar at the top instead of covering the screen.
+- **Typing and keys.** `type …`, `start dictating`, `scratch that`, `press command S`, and names for the everyday shortcuts such as `copy that`,
+  `new tab`, `undo` and `go back`. Lily never types while a password field is in use or in a protected app.
+
+Changed:
+
+- "Which one?" lists over the screen can be answered by saying the number.
+- What you have Lily type isn't kept in the command history.
+- `terminal` commands after the name keep a full stop at their end.
+
 ## 1.0 (26 December 2026)
 
 The first public version.

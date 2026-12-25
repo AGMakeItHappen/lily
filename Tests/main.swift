@@ -410,6 +410,29 @@ check(near("join", "Library") == nil && near("join", "Can't connect to server") 
 check((ScreenTarget.near("instal", in: "Installed")?.1 ?? 99) <= 50, "never as good as a match")
 check(ScreenTarget.closest((0..<20).map { ScreenTarget(text: "", x: Double($0) * 100, y: 0, score: $0) }).map(\.score) == Array((11...19).reversed()), "the closest nine")
 
+// Abilities added after 1.0
+func able(_ want: Ability, _ all: String...) { for t in all { expect(t, [.tool(.ability(want))]) } }
+able(.showNumbers, "show numbers", "Lily, show me the numbers.", "number everything", "what can I click"); able(.showGrid, "show grid", "mouse grid", "show me the grid")
+able(.followUp(true), "follow up on", "turn on follow-ups", "turn conversation mode on"); able(.followUp(false), "follow up mode off", "turn off follow ups"); able(.small(true), "small mode", "compact mode on", "stay small"); able(.small(false), "small mode off", "go big")
+able(.thanks, "thanks", "Thank you very much", "that's all", "no thanks", "thank you Lily"); sys("stop listening", .mic(false))
+for t in ["no", "Nothing else.", "that's it", "stop", "no thank you", "bye"] { check(Ability.isGoodbye(t), t) }; check(!Ability.isGoodbye("open safari") && !Ability.isGoodbye("stop the timer"), "not a goodbye")
+func keys(_ t: String, _ label: String, _ n: Int = 1) { if case .tool(.ability(.press(let k, let m, _)))? = i.parse(t)?.first { check(k.label == label && m == n, "\(t): \(k.label) \(m)") } else { check(false, "\(t) isn't keys: \(String(describing: i.parse(t)))") } }
+keys("press command S", "Command + S"); keys("press cmd+shift+t", "Shift + Command + T"); keys("press enter", "Return"); keys("hit the escape key", "Escape"); keys("press down arrow five times", "Down", 5); keys("press tab twice", "Tab", 2); keys("press F5", "F5"); keys("press space", "Space")
+keys("copy that", "Command + C"); keys("paste", "Command + V"); keys("undo", "Command + Z"); keys("select all", "Command + A"); keys("new tab", "Command + T"); keys("close this tab", "Command + W"); keys("close the window", "Command + W"); keys("go back", "Command + ["); keys("refresh the page", "Command + R"); keys("full screen", "Control + Command + F"); keys("new line", "Return"); keys("next tab", "Control + Tab"); keys("scroll to the bottom", "Command + Down")
+expect("press save", [.clickText("save", .left)]); expect("press the Play button", [.clickText("Play", .left)]); expect("click right arrow", [.clickText("right arrow", .left)])
+expect("type Hello, World!", [.tool(.ability(.type("Hello, World!")))]); expect("Lily, type See you at 5.", [.tool(.ability(.type("See you at 5.")))]); expect("write good morning", [.tool(.ability(.type("good morning")))])
+expect("type my friend Lily is here", [.tool(.ability(.type("my friend Lily is here")))])
+able(.scratch, "scratch that"); able(.dictate(true), "start dictating", "dictate", "type what I say"); able(.dictate(false), "stop dictating")
+check(Dictation.parse("Dear Sam, new line how are you?") == .text("Dear Sam\nhow are you? ") && Dictation.parse("Stop dictating.") == .stop && Dictation.parse("Scratch that") == .scratch && Dictation.parse(" ") == .nothing && Dictation.parse("Bye. New paragraph.") == .text("Bye\n\n"), "dictation \(Dictation.parse("Dear Sam, new line how are you?"))")
+check(Action.tool(.ability(.type("x"))).isPowerful && !Action.tool(.ability(.showNumbers)).isPowerful, "typing by itself needs a tick")
+for (t, n) in [("14", 14), ("fourteen", 14), ("twenty three", 23), ("Twenty-three", 23), ("one hundred and five", 105), ("two hundred", 200), ("for", 4), ("2 0", 20), ("three thousand two hundred", 3200), ("ninety", 90)] { check(SpokenNumber.parse(t) == n, "number \(t): \(String(describing: SpokenNumber.parse(t)))") }
+for t in ["", "cat", "twenty fourteen", "one two hundred hundred", "five twenty"] { check(SpokenNumber.parse(t) == nil, "not a number: \(t)") }
+for (t, a) in [("14", OverlayAnswer.pick(14, .left)), ("click fourteen", .pick(14, .left)), ("double click number 4", .pick(4, .double)), ("right-click on 12", .pick(12, .right)), ("press the button 3", .pick(3, .left)), ("click", .here(.left)),
+               ("double click here", .here(.double)), ("cancel", .close), ("hide numbers", .close), ("never mind.", .close), ("back", .back)] { check(OverlayAnswer.parse(t) == a, "overlay \(t): \(String(describing: OverlayAnswer.parse(t)))") }
+check(OverlayAnswer.parse("open safari") == nil && OverlayAnswer.parse("banana") == nil && OverlayAnswer.parse("") == nil, "not for the overlay")
+var gridded = GridPlace(CGRect(x: 0, y: 0, width: 900, height: 900)); gridded.zoom(6); check(gridded.area == CGRect(x: 600, y: 300, width: 300, height: 300), "sixth cell")
+gridded.zoom(1); check(gridded.area == CGRect(x: 600, y: 300, width: 100, height: 100) && gridded.back() && gridded.area.width == 300 && gridded.back() && !gridded.back(), "in and out")
+
 // The name, and how it sounds
 check(Interpreter.findName("lily is lily open OBS", names: ["Lily"], from: 1)?.at == 2, "a later name")
 check(Interpreter.nearName("hey marigolt open OBS", names: ["Marigold"]) == "marigolt" && Interpreter.nearName("open the door", names: ["Marigold"]) == nil, "misheard names")

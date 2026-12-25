@@ -23,9 +23,9 @@ System Settings > Privacy & Security, scroll down and press **Open Anyway**.
 
 After an update macOS may ask for Lily's permissions again, because each build is signed only for itself.
 
-**What was tested:** Lily was built and used on one Mac with Apple silicon and macOS 27. Each push is also tested by GitHub on
-macOS 14, 15 and 26 and on an Intel Mac: what commands mean, and that the app starts and draws its windows. The microphone, clicking and moving
-windows have **not** been tried on Intel or on versions before macOS 27. Please open an issue if something doesn't work on yours.
+**What was tested:** Lily was built on one Mac with Apple silicon and macOS 27. Each push is also tested by GitHub on
+macOS 15 and 26 and on an Intel Mac: what commands mean, and that the app starts and draws its windows. The microphone, clicking, typing and moving
+windows have **not** been tried on Intel or on versions before macOS 27, and nothing has been tried on macOS 14, which it is built for too. Please open an issue if something doesn't work on yours.
 
 ## Using it
 
@@ -57,6 +57,11 @@ By voice, put "Lily" in front: "Lily, open Safari". Typed, leave it out. Small t
 | `windows` / `switch window notes` | Finds an open window |
 | `click Save` / `press the Play button` | Finds that word on the screen and clicks it. If several match, you pick |
 | `click in the middle 5 times every 0.5 seconds` | Clicks a place, with timing |
+| `show numbers` | Numbers everything you can click in the app in front. Say or type a number, `double click 4` or `right click 4` |
+| `show grid` | A grid over the screen for places without a button. Each number looks closer, `click` clicks there |
+| `type Hello, how are you?` / `start dictating` / `scratch that` | Types in the app in front. Dictating goes on until you say `stop dictating` |
+| `press command shift T` / `press down five times` / `press enter` | Presses keys |
+| `copy that` / `paste` / `undo` / `new tab` / `close tab` / `refresh` / `go back` / `full screen` / `zoom in` / `go to the top` | Everyday shortcuts, by name |
 | `find resume` | Lists files with that name. Space previews one, Tab shows more to do |
 | `12 km to miles` / `15% of 80` / `days until 1 March` / `9 pm EST to IST` | Answers. Return copies |
 | `define serendipity` / `translate good morning to Spanish` | Dictionary, and translation on this Mac (macOS 26 or later) |
@@ -67,6 +72,11 @@ By voice, put "Lily" in front: "Lily, open Safari". Typed, leave it out. Small t
 | `flip a coin` / `roll a dice` / `pick a number between 1 and 10` | Chance |
 | `history` / `routines` / `spoken replies on` / `versions` | Lily itself |
 <!-- /commands -->
+
+**Talking without the name.** After a spoken command Lily listens a few more seconds, so "Lily, open Notes" can be followed by just "new window".
+Only clear commands count then; anything else is ignored. "That's all" ends it, and `follow up off` turns it off.
+
+**Staying small.** Say `small mode` and Lily answers in a little bar at the top when you call it, instead of covering the screen. `full mode` goes back.
 
 ## Make your own
 
@@ -98,7 +108,7 @@ Settings > Automatic has keyboard shortcuts for commands, routines that run at a
 - Lily never clicks or types in the apps under "Never click or type in" in Settings > General. Password managers are there from the start.
 - There is no account, no tracking and no server of ours. Searches and weather go to the sites that answer them.
 
-**Permissions** are asked for only when something needs them: Microphone and Speech Recognition for talking, Accessibility for clicking, scrolling and
+**Permissions** are asked for only when something needs them: Microphone and Speech Recognition for talking, Accessibility for clicking, typing, scrolling and
 moving windows, Screen Recording for finding words on the screen, Calendar and Reminders for those. On macOS 27.3 and later, clicking uses
 System & App Protection Override instead, which is broader: macOS warns that it can reach data in other apps. Skip it if you don't use clicks.
 

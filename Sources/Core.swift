@@ -639,6 +639,10 @@ struct Settings: Codable, Equatable {
     var startupUnattended: Bool = false
     var keepsHistory: Bool = true
     var speaksReplies: Bool = false
+    /// After a spoken command it listens on for a moment, so the next needs no name.
+    var followsUp: Bool = true
+    /// Called by name, it shows a small bar instead of covering the screen.
+    var smallWhenCalled: Bool = false
     /// A voice's identifier, or nothing for the Mac's own.
     var voice: String = ""
     /// From 0.3 (slow) to 0.7 (fast).
@@ -747,6 +751,8 @@ struct Settings: Codable, Equatable {
         startupCommand = try c.decodeIfPresent(String.self, forKey: .startupCommand) ?? d.startupCommand
         startupUnattended = try c.decodeIfPresent(Bool.self, forKey: .startupUnattended) ?? d.startupUnattended
         keepsHistory = try c.decodeIfPresent(Bool.self, forKey: .keepsHistory) ?? d.keepsHistory
+        followsUp = try c.decodeIfPresent(Bool.self, forKey: .followsUp) ?? d.followsUp
+        smallWhenCalled = try c.decodeIfPresent(Bool.self, forKey: .smallWhenCalled) ?? d.smallWhenCalled
         speaksReplies = try c.decodeIfPresent(Bool.self, forKey: .speaksReplies) ?? d.speaksReplies
         voice = try c.decodeIfPresent(String.self, forKey: .voice) ?? d.voice
         voiceSpeed = min(max(try c.decodeIfPresent(Double.self, forKey: .voiceSpeed) ?? d.voiceSpeed, 0.3), 0.7)
@@ -965,6 +971,7 @@ enum Tool: Hashable {
     case teachVoice
     case versions
     case deleteCommand(StoredCommand)
+    case ability(Ability)
 }
 
 enum Chance: Hashable { case coin, dice, number(Int, Int) }
@@ -1430,6 +1437,7 @@ struct Interpreter {
         if said("scroll up") { return .system(.scroll(1)) }
         if said("scroll(?: down)?") { return .system(.scroll(-1)) }
         for (word, on) in [("on", true), ("off", false)] {
+            if !on, said("stop listening(?: to me)?") { return .system(.mic(false)) }
             if said("(?:turn )?(?:the )?(?:mic|microphone) \(word)|turn \(word) (?:the |my )?(?:mic|microphone)") { return .system(.mic(on)) }
         }
         if said("pin(?: (?:it|this|the interface))?") { return .system(.pin(true)) }
@@ -1454,8 +1462,12 @@ struct Interpreter {
     /// "terminal ls ~/Desktop" and "large type Hello!", in which punctuation matters.
     func verbatim(_ raw: String) -> Tool? {
         var t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let rest = Interpreter.afterName(t, names: settings.names), t.hasSuffix(rest) { t = rest }
+        // Only a name at the very front is taken off. The rest may mention it.
+        if t.lowercased().hasPrefix("hey ") { t = String(t.dropFirst(4)) }
+        let parts = t.split(separator: " "), called = Interpreter.spellings(of: settings.names)
+        if let n = (1..<4).first(where: { $0 < parts.count && called.contains(Interpreter.squash(parts[..<$0].joined())) }) { t = String(t[parts[n].startIndex...]) }
         if let q = Interpreter.groups("terminal[:,]? (.+)", t)?[1] { return .terminal(q) }
+        if let q = Interpreter.groups("(?:type|write)(?: out)?[:,]? (.+)", t)?[1], !["what i say", "everything i say"].contains(Interpreter.clean(q).lowercased()) { return .ability(.type(q)) }
         if let q = Interpreter.groups("large type[:,]? (.+)", t)?[1] ?? Interpreter.groups("show (.+) in large type", t)?[1] { return .largeType(q) }
         return nil
     }
@@ -1465,6 +1477,7 @@ struct Interpreter {
         func said(_ pattern: String) -> Bool { Interpreter.groups(pattern, text) != nil }
         func rest(_ pattern: String) -> String? { Interpreter.groups(pattern, text)?[1] }
 
+        if let a = Ability.parse(text, self, now: now) { return .ability(a) }
         if said("(?:show |my )?snippets") { return .snippets }
         if said("clear (?:the |my )?clipboard(?: history)?") { return .clearClipboard }
         if said("(?:show |my )?(?:the )?clipboard(?: history)?") { return .clipboard("") }
@@ -1594,12 +1607,14 @@ struct Interpreter {
         case .teachVoice: return "Teach it how you say its name"
         case .versions: return "Show Lily's versions on GitHub"
         case .deleteCommand(let c): return "Delete the command \u{201C}\(c.command.name)\u{201D}"
+        case .ability(let a): return a.title
         }
     }
 
     static func detail(_ t: Tool) -> String {
         switch t {
         case .copy: return "Return copies it"
+        case .ability(let a): return a.detail
         case .focus: return "Hides the apps you chose"
         case .file(.trash, _), .deleteCommand: return "Asks first"
         case .pane: return "System Settings"
@@ -1653,6 +1668,7 @@ struct Interpreter {
         case .teachVoice: return "waveform"
         case .versions: return "clock.arrow.2.circlepath"
         case .deleteCommand: return "trash.fill"
+        case .ability(let a): return a.symbol
         }
     }
 
@@ -2481,7 +2497,7 @@ struct CommandHistory: Codable, Equatable {
         !actions.contains {
             guard case .tool(let t) = $0 else { return false }
             switch t {
-            case .terminal, .translate, .passwords, .history, .clearHistory: return true
+            case .terminal, .translate, .passwords, .history, .clearHistory, .ability(.type): return true
             default: return false
             }
         }
@@ -2493,6 +2509,7 @@ extension Action {
     var isPowerful: Bool {
         switch self {
         case .click, .clickText, .tool(.terminal), .tool(.deleteCommand): return true
+        case .tool(.ability(let a)): return a.isPowerful
         case .runCommand(let c, _), .runFilled(let c, _, _): return c.command.isPowerful
         default: return false
         }

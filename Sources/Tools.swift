@@ -86,6 +86,7 @@ enum Tools {
         case .teachVoice: model.teachVoice(); return .done("")
         case .versions:
             return NSWorkspace.shared.open(URL(string: "https://github.com/AGMakeItHappen/lily/releases")!) ? .done("") : .failed("GitHub didn't open")
+        case .ability(let a): return await Abilities.run(a)
         case .deleteCommand(let c): return model.delete(c) ?? .done("Kept \(c.command.name)")
         case .screenshots:
             let shots = await Screenshots.recent(10)
