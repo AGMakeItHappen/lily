@@ -108,6 +108,7 @@ enum Abilities {
         case .later(.stop(let c)): return Later.shared.stop(c)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .trigger(let j): return TriggerKeeper.shared.run(j)
         case .choice(let j): return .done(j.answer())
         case .focusWithout(let apps, let s):
             model.startFocus(s, without: apps.map(\.name))

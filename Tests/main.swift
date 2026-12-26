@@ -866,6 +866,29 @@ do {
     check(FinderJob.parse("email this") == nil && FinderJob.parse("text mum") == nil, "pages and people as before")
 }
 check(i.parse("where did I save my resume") == i.parse("find file resume") && i.parse("where did I save my resume") != nil, "where a file is: \(String(describing: i.parse("where did I save my resume")))")
+// Things that happen by themselves
+do {
+    func when(_ e: Trigger.Event, _ app: String, _ command: String, _ all: String...) { for s in all { expect(s, [.tool(.ability(.trigger(.add(Trigger(event: e, app: app, command: command)))))]) } }
+    when(.opens, "Notes", "mute", "when I open Notes, mute", "when I open notes mute", "whenever Notes opens, mute", "every time I start Notes then mute", "mute when I open Notes")
+    when(.closes, "Safari", "open Notes", "when I close Safari open Notes", "when Safari closes, open Notes"); when(.wakes, "", "open Notes", "when my Mac wakes up, open Notes", "open Notes when my mac wakes up")
+    when(.plugged, "", "brightness up", "when I plug in the charger, brightness up", "when I plug my mac in brightness up"); when(.unplugged, "", "brightness down", "when I unplug my mac brightness down", "when the charger is unplugged, brightness down")
+    when(.display, "", "open Notes", "when I connect a monitor open Notes"); when(.opens, "Notes", "mute and open Safari", "when I open Notes, mute and open Safari")
+    func none(_ s: String) { if case .tool(.ability(.trigger))? = i.parse(s)?.first { check(false, "not an automation: \(s)") } else { check(true, s) } }
+    for s in ["when I say done, mute", "when I open Notes, close Notes", "when is my meeting", "when I open Notes, type hello", "when I open Notes, restart my mac", "when I open the door, mute", "open Notes", "when I open Notes I feel sad"] { none(s) }
+    able(.trigger(.list), "show my automations"); able(.trigger(.remove("Notes")), "delete the automation for Notes")
+    let a = Trigger(event: .opens, app: "Notes", command: "mute"), b = Trigger(event: .wakes, command: "open Safari")
+    check(TriggerJob.about("I open Notes", [a, b]) == [a] && TriggerJob.about("safari", [a, b]) == [b] && TriggerJob.about("", [a, b]).count == 2 && TriggerJob.about("mail", [a, b]).isEmpty, "finding one")
+    check((try? JSONDecoder().decode([Trigger].self, from: JSONEncoder().encode([a, b]))) == [a, b], "kept in a file")
+}
+// Any command at a time
+do {
+    let c = Calendar.current, now = c.date(from: DateComponents(year: 2026, month: 3, day: 10, hour: 14, minute: 30))!
+    func at(_ s: String, _ command: String, _ hours: Double) { let j = LaterJob.parse(s, i, now: now); check(j == .add(command, hours * 3600), "\(s): \(String(describing: j))") }
+    at("mute at 10 pm", "mute", 7.5); at("at 5 pm open Notes", "open Notes", 2.5); at("at 9 mute", "mute", 6.5); at("mute at 2", "mute", 11.5); at("at 8 in the morning open Notes", "open Notes", 17.5); at("open Notes at noon", "open Notes", 21.5)
+    check(LaterJob.parse("at 5 pm type hello", i, now: now) == nil && LaterJob.parse("look at 5", i, now: now) == nil, "not planned")
+    if case .tool(.ability(.later(.add("mute", _))))? = i.parse("mute at 10 pm")?.first {} else { check(false, "in the app: \(String(describing: i.parse("mute at 10 pm")))") }
+}
+check(i.parse("skip two songs")?.count == 2 && i.parse("much louder")?.count == 3 && i.parse("a little louder") == i.parse("make it louder"), "skipping, and how much louder")
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")

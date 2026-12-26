@@ -1509,7 +1509,7 @@ struct Interpreter {
     /// Two things in one sentence, if both halves mean something by themselves.
     private func compound(_ raw: String, _ joins: [String]) -> [Action]? {
         let text = prepare(raw), low = text.lowercased()
-        guard text.count < 300, joins.contains(where: { low.contains($0) }), verbatim(raw) == nil, Teaching.parse(text, self) == nil, RoutineJob.parse(text, self) == nil, customMatch(text) == nil else { return nil }
+        guard text.count < 300, joins.contains(where: { low.contains($0) }), verbatim(raw) == nil, Teaching.parse(text, self) == nil, RoutineJob.parse(text, self) == nil, TriggerJob.parse(text, self) == nil, customMatch(text) == nil else { return nil }
         func clear(_ a: [Action]?) -> [Action]? {
             guard let a, !a.contains(where: {
                 switch $0 {
@@ -1557,6 +1557,7 @@ struct Interpreter {
         if let j = WordJob.parse(text) { return [.tool(.ability(.words(j)))] }
         if let j = RoutineJob.parse(text, self) { return [.tool(.ability(.routine(j)))] }
         if let t = Teaching.parse(text, self) { return [.tool(.ability(.teach(t)))] }
+        if let j = TriggerJob.parse(text, self) { return [.tool(.ability(.trigger(j)))] }
         // These keep every character as it was typed.
         if let e = SpokenEmoji.parse(text) { return [.tool(.ability(.type(e)))] }
         if let t = verbatim(raw) { return [.tool(t)] }

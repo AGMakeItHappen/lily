@@ -126,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         BarModel.shared.waitForName()
         Clipboard.shared.update(on: BarModel.shared.settings.clipboardOn)
         TimeKeeper.shared.update()
+        TriggerKeeper.shared.load()
         _ = Hotkey.shared.bind(BarModel.shared.settings.shortcuts)
         Scheduler.shared.start()
         Timers.shared.load()

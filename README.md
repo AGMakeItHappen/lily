@@ -210,6 +210,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `airdrop this` / `email this file` / `text this picture` | Hands the files selected in the Finder to AirDrop, Mail or Messages. You choose who gets them |
 | `copy my last screenshot` / `delete my last screenshot` | Without looking for it first |
 | `open budget 2026` / `where did I save my resume` | When no app has that name, Lily looks through your files |
+| `when I open Notes, mute the sound` / `when my Mac wakes up, open Notes` / `when I unplug my Mac, turn the brightness down` | Does it by itself from then on, while Lily is open. Also when an app closes or a screen is connected |
+| `show my automations` / `delete the automation for Notes` | What happens by itself |
+| `mute at 10 pm` / `at noon open Notes` | Any command that needs nobody watching, once, at a time |
 | `choose between pizza and pasta` / `pick two from Anna, Ben and Carl` / `roll two dice` / `tell me a joke` | Leaves it to chance |
 | `which macOS do I have` / `which Mac is this` / `what's my screen resolution` | About this Mac |
 | `turn off wifi and bluetooth` | The verb only has to be said once |

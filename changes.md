@@ -10,6 +10,9 @@ New:
 - **Sending files.** Select files in the Finder and say `airdrop this`, `email this file` or `text this picture`. The Mac's own window opens and you choose who gets them.
 - **Your last screenshot.** `copy my last screenshot`, `delete my last screenshot`, `where is my last screenshot`.
 - **Open anything.** When no app or website is called what you said after "open", Lily now looks for files with that name before asking where to look.
+- **Things that happen by themselves.** `when I open Notes, mute the sound`. It works for apps that open or close, the Mac waking up, the charger, and a screen being connected. `show my automations` lists them and `delete the automation for Notes` ends one. Scripts, clicks and typing can't be used this way.
+- **Commands at a time.** `mute at 10 pm`, `at noon open Notes`.
+- `skip two songs`, `a little louder`, `much quieter`.
 - **Leaving it to chance.** `choose between pizza and pasta`, `pick two from Anna, Ben and Carl`, `roll two dice`, `roll a d20`, `shuffle Anna, Ben and Carl`, `tell me a joke`.
 - **About this Mac.** `which macOS do I have`, `which Mac is this`, `what's my screen resolution`, `what's my Mac's name`.
 - **One verb for two things.** `turn off wifi and bluetooth` works without saying "turn off" twice.

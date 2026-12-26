@@ -27,10 +27,18 @@ enum LaterJob: Hashable {
         return .every(s, command: c, says: "")
     }
 
-    static func parse(_ text: String, _ i: Interpreter) -> LaterJob? {
+    static func parse(_ text: String, _ i: Interpreter, now: Date = Date()) -> LaterJob? {
         if Interpreter.groups("(?:what(?:'s| is| do you have) |show (?:me )?(?:what(?:'s| is) )?)planned|planned commands", text) != nil { return .list }
         if let g = Interpreter.groups("(?:cancel|stop|forget) (?:what(?:'s| is) |everything |all |the )?planned(?: commands?)?(?: (.+))?", text) { return .cancel(g[1]) }
         let span = "(\(Span.pattern))"
+        // "at 5 pm close Mail": the next time the clock says so.
+        let clock = "((?:[0-9]{1,2}(?:[:. ][0-9]{2})?|noon|midday|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: o'?clock)?(?: ?[ap]\\.?m\\.?)?(?: (?:in the (?:morning|afternoon|evening)|tonight))?)"
+        if let g = Interpreter.groups("at \(clock),? (?:please )?(.+)|(.+?),? at \(clock)", text), let t = TimerRequest.time(g[1] + g[4], morning: false) {
+            let c = Calendar.current
+            // Without am or pm, whichever comes first.
+            let next = (t.0 >= 24 ? [t.0 - 24, t.0 - 12] : [t.0]).compactMap { c.nextDate(after: now, matching: DateComponents(hour: $0, minute: t.1, second: 0), matchingPolicy: .nextTime) }.min()
+            if let next { return plan(Interpreter.clean(g[2] + g[3]), next.timeIntervalSince(now).rounded(), i) }
+        }
         guard let g = Interpreter.groups("in \(span)(?: from now)?,? (?:please )?(.+)|(.+) in \(span)(?: from now)?|(.+) after \(span)|(?:after|wait) \(span),? (?:and |then )*(.+)", text) else { return nil }
         let time = g[1] + g[4] + g[6] + g[7], work = Interpreter.clean(g[2] + g[3] + g[5] + g[8])
         guard let s = Span.parse(time) else { return nil }
@@ -38,9 +46,14 @@ enum LaterJob: Hashable {
     }
 
     private static func plan(_ work: String, _ s: Double, _ i: Interpreter) -> LaterJob? {
-        guard (5...43200).contains(s), !work.isEmpty, let actions = i.parse(work) else { return nil }
+        guard (5...86400).contains(s), !work.isEmpty, let actions = i.parse(work) else { return nil }
+        return fits(actions) ? .add(work, s) : nil
+    }
+
+    /// Whether these can be done with nobody watching.
+    static func fits(_ actions: [Action]) -> Bool {
         // Typing and clicking would land in whatever is in front by then, and a question would find nobody there.
-        let fits = !actions.isEmpty && !actions.contains { a in
+        return !actions.isEmpty && !actions.contains { a in
             switch a {
             case .notFound, .closeAll, .forceQuit, .quitSelf, .tool(.remind), .tool(.translate), .findFiles, .openURL, .tool(.define): return true
             case .tool(.ability(let b)):
@@ -49,7 +62,6 @@ enum LaterJob: Hashable {
             }
             return a.isPowerful
         }
-        return fits ? .add(work, s) : nil
     }
 
     var title: String {
