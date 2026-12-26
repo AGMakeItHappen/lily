@@ -795,7 +795,8 @@ enum WorldClock {
 /// What can be said, by what it is about.
 enum Guide {
     struct Example: Hashable { var say: String; var does: String; var about: String }
-    static let all: [Example] = [
+    static let all: [Example] = rows.map { Example(say: $0.0, does: $0.1, about: $0.2) }
+    private static let rows: [(String, String, String)] = [
         ("open Safari", "Opens any app", "apps open launch"), ("close Safari", "Quits an app", "apps close quit"), ("close everything", "Quits every app", "apps close quit"),
         ("open youtube", "Opens a website", "websites internet open"), ("search cute cats", "Searches the web", "search internet google"), ("search wikipedia for foxes", "Searches in one place", "search internet"), ("videos about origami", "Shows videos here", "search youtube videos"), ("images of cats", "Finds pictures", "search internet pictures"),
         ("find resume", "Finds files by name", "search files documents"), ("open downloads", "Opens a folder", "files folders open"),
@@ -813,7 +814,7 @@ enum Guide {
         ("note call the bank on Monday", "Keeps a note", "notes writing lists remember"), ("add milk and eggs to my shopping list", "Any list you like", "lists shopping notes remember"), ("what's on my shopping list", "Shows or reads it", "lists shopping"),
         ("clipboard", "What you copied, once switched on", "clipboard editing"), ("emoji heart", "Finds an emoji", "typing words"), ("copy text from screen", "Reads text in pictures", "screen clipboard"), ("flip a coin", "Heads or tails", "fun chance"),
         ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("when you hear motion, I mean Notion", "Corrects a word I hear wrong", "lily voice words hearing teach"), ("learn the word Kubernetes", "So that I listen for it", "lily voice words hearing teach"), ("run my good night shortcut", "Anything from Apple's Shortcuts app", "apple shortcuts home lights commands apps"), ("show my shortcuts", "The ones you have", "apple shortcuts commands"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
-    ].map { Example(say: $0.0, does: $0.1, about: $0.2) }
+    ]
 
     /// The examples about something, the closest first. Without a topic, one of each kind.
     static func find(_ topic: String) -> [Example] {
