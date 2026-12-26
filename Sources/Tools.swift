@@ -185,6 +185,8 @@ final class Clipboard {
     }
 
     func clear() { clips.clear() }
+    /// 1 is the last thing copied.
+    func recent(_ n: Int) -> String? { look(first: false); return clips.items.indices.contains(n - 1) ? clips.items[n - 1] : nil }
     func forget(_ text: String) { clips.remove(text) }
 
     func list(_ query: String) -> Outcome {

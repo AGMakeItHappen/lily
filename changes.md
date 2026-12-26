@@ -2,6 +2,14 @@
 
 Every change to Lily, newest first.
 
+## 2.4 (26 December 2026)
+
+New:
+
+- **"Tell me when..."** `tell me when the battery is at 80`, `warn me when the battery is low`, `tell me when my download is finished`.
+- **Emoji by name.** `heart emoji`, `insert a thumbs up emoji`, and "see you soon heart emoji" while you dictate. It works on Intel Macs too.
+- **More ways to paste.** `paste without formatting` and `paste the second last thing`.
+
 ## 2.3 (26 December 2026)
 
 New:

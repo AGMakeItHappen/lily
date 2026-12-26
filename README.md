@@ -96,6 +96,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `what are my reminders` / `mark call mum as done` | Shows them and ticks them off |
 | `when is sunset` / `weather on Friday` | For your city or any other |
 | `what did you say` | Says the last answer again |
+| `tell me when the battery is at 80` / `warn me when the battery is low` / `tell me when my download is finished` | Speaks up when it happens |
+| `heart emoji` / `insert a thumbs up emoji` | Any emoji by name, also in the middle of dictation, on Intel Macs too |
+| `paste without formatting` / `paste the second last thing` | Pastes something other than the last thing as it is |
 | `why is my mac slow` / `what's using my memory` / `how much storage is left` / `what's my ip address` / `uptime` | How the Mac is doing |
 | `scan the qr code` / `make a qr code for example.com` | Reads one on the screen and shows where it leads before opening it, or makes one for your phone |
 | `make a strong password` / `make a password with 32 characters` | Copied, never shown, and left out of the clipboard history |

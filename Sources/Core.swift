@@ -1498,6 +1498,7 @@ struct Interpreter {
         if let j = RoutineJob.parse(text, self) { return [.tool(.ability(.routine(j)))] }
         if let t = Teaching.parse(text, self) { return [.tool(.ability(.teach(t)))] }
         // These keep every character as it was typed.
+        if let e = SpokenEmoji.parse(text) { return [.tool(.ability(.type(e)))] }
         if let t = verbatim(raw) { return [.tool(t)] }
         switch text.lowercased() {
         case "help", "commands", "edit commands", "manage commands", "settings", "your settings", "open your settings", "lily settings", "open lily settings", "customize", "open customize": return [.manage]

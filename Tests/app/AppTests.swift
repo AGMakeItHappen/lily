@@ -85,6 +85,7 @@ enum AppTests {
         }
         let heard = Sound.devices(input: false); check(heard.isEmpty || heard.contains { $0.id == Sound.current(input: false) }, "the speaker in use is on the list: \(heard.count)")
         if case .failed(let t) = Sound.run(.use("throwaway blorp", input: false)) { check(t.contains("isn't connected"), t) } else { check(false, "no such speaker") }
+        if SystemStats.readBattery() != nil, case .done = Watcher.shared.run(.battery(1, rising: false)) { check(Watcher.shared.isWatching, "watching"); _ = Watcher.shared.run(.stop); check(!Watcher.shared.isWatching, "and not any more") }
         check(CheckRunner.make(String(repeating: "x", count: 5000)) == nil, "too long for a code")
         for j in [CheckJob.storage, .busy(memory: true), .busy(memory: false), .uptime] {
             var said: String?

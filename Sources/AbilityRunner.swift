@@ -76,6 +76,8 @@ enum Abilities {
         case .later(.add(let c, let s)): return Later.shared.add(c, s)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .watch(let j): return Watcher.shared.run(j)
+        case .paste(let j): return await Clipboard.shared.paste(j)
         case .reminders(.list): return await Reminders.list()
         case .reminders(.done(let t)): return await Reminders.finish(t)
         case .sayAgain:

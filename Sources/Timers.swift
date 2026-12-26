@@ -55,13 +55,17 @@ final class Timers: ObservableObject {
     }
 
     private static func announce(_ t: Item, late: Bool) {
-        let model = BarModel.shared
         let when = t.end.formatted(date: .omitted, time: .shortened)
         let words = late ? "Your \(t.title) ended at \(when), while this Mac was asleep or Lily was closed" : t.isAlarm ? "It's \(when)\(t.name.isEmpty ? "" : ", \(t.name)")" : t.name.isEmpty ? "Time's up" : "Your \(t.name) timer is done"
+        tell(words, times: late ? 1 : t.isAlarm ? 30 : 4)
+    }
+    /// Comes up by itself with some news.
+    static func tell(_ words: String, times: Int = 2) {
+        let model = BarModel.shared
         if !model.active { model.reveal() }
         model.show(words, error: false)
         Speaker.shared.say(words)
-        shared.sound(late ? 1 : t.isAlarm ? 30 : 4)
+        shared.sound(times)
     }
     private func sound(_ times: Int) {
         rings += 1
