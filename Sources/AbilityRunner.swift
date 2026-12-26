@@ -87,8 +87,12 @@ enum Abilities {
             return await Typist.type(t)
         case .file(let j): return await FileRunner.run(j)
         case .later(.add(let c, let s)): return Later.shared.add(c, s)
+        case .later(.every(let s, let c, let t)): return Later.shared.every(s, c, says: t)
+        case .later(.stop(let c)): return Later.shared.stop(c)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .speech(let j): return Speech.run(j)
+        case .time(let j): return TimeKeeper.shared.run(j)
         case .holdToTalk(let on):
             guard on else { model.change { $0.talkShortcut = false }; return .done("That shortcut is off") }
             guard model.settings.talkShortcut || Hotkey.shared.isFree(49, 0x0800 | 0x0200) else { return .failed("Another app already uses Option + Shift + Space") }

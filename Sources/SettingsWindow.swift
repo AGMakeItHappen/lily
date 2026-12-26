@@ -831,6 +831,7 @@ struct SettingsView: View {
                 Text("Never click or type in")
                 TextField("1Password, Passwords", text: $state.protectedApps).frame(width: 300).help("Apps that commands must not touch, separated by commas")
             }
+            Toggle("Count how long each app is in front, on this Mac only", isOn: set(\.tracksTime))
             Toggle("Clipboard history: the last 200 texts you copy, in memory only", isOn: Binding(get: { state.look.clipboardOn }, set: { v in state.changeLook { $0.clipboardOn = v } }))
             HStack(spacing: 16) {
                 Toggle("Command history: the last 200, kept on this Mac", isOn: set(\.keepsHistory))

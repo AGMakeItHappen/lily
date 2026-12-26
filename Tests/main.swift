@@ -696,6 +696,20 @@ do {
     }
     for q in ["half of my songs", "open 3 dozen", "double click", "sum of us", "date night", "time"] { check(Sums.answer(q, now: at) == nil, "not a sum: \(q)") }
 }
+// Again and again
+func laters(_ j: LaterJob, _ says: String...) { for s in says { able(.later(j), s) } }
+laters(.every(1200, command: "", says: "Look away"), "every 20 minutes remind me to look away", "remind me to look away every 20 minutes"); laters(.every(3600, command: "", says: "Drink water"), "every hour say drink water", "remind me to drink water every hour"); laters(.every(600, command: "next song", says: ""), "every 10 minutes next song")
+laters(.every(1200, command: "", says: LaterJob.eyes), "eye breaks"); laters(.stop(""), "stop reminding me", "stop the breaks"); laters(.stop("drink water"), "stop reminding me to drink water")
+check(i.parse("every 10 minutes empty the trash").map { !String(describing: $0).contains("every(") } ?? true, "nothing that asks repeats"); check(i.parse("every 5 seconds next song").map { !String(describing: $0).contains("every(") } ?? true, "not that often"); check(i.parse("click in the middle 5 times every 0.5 seconds").map { !String(describing: $0).contains("every(") } ?? false, "clicks keep their own timing")
+able(.speech(.faster), "speak faster", "talk a bit faster"); able(.speech(.slower), "speak slower", "speak more slowly"); able(.speech(.next), "change your voice", "use a different voice"); able(.speech(.named("Samantha")), "change your voice to Samantha", "use the Samantha voice")
+able(.time(.track(true)), "keep track of my time", "track my screen time"); able(.time(.track(false)), "stop tracking my time"); able(.time(.app("safari", .today)), "how much time did I spend in safari", "how long was I in safari today"); able(.time(.app("notes", .week)), "how much time have I spent in notes this week"); able(.time(.top(.today)), "which apps did I use today", "what did I do today", "how long have I been working"); able(.time(.top(.yesterday)), "what did I do yesterday")
+do {
+    var t = AppTimes(); let now = Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 4, hour: 12))!
+    t.add("Safari", 3600, at: now); t.add("Notes", 5400, at: now); t.add("Safari", 7200, at: now.addingTimeInterval(-86400)); t.add("Old", 60, at: now.addingTimeInterval(-86400 * 8))
+    check(t.total(.today, now: now).map(\.app) == ["Notes", "Safari"] && t.total(.week, now: now).first?.seconds == 10800 && t.total(.week, now: now).count == 2, "app time")
+    for n in 0..<30 { t.add("x", 1, at: now.addingTimeInterval(86400 * Double(n))) }
+    check(t.days.count == AppTimes.kept && AppTimes.words(5400) == "1 hour 30 minutes", "two weeks are kept")
+}
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")

@@ -2,6 +2,14 @@
 
 Every change to Lily, newest first.
 
+## 3.3 (26 December 2026)
+
+New:
+
+- **Again and again.** `every 20 minutes remind me to look away`, `every hour say drink water`, or just `eye breaks`. It waits while you're away, and `stop reminding me` ends it.
+- **Where the time went.** `keep track of my time`, and later `how much time did I spend in Safari` or `which apps did I use today`. It is off until you ask, and stays on your Mac.
+- **How Lily speaks.** `speak slower`, `speak faster`, `change your voice`.
+
 ## 3.2 (26 December 2026)
 
 New:
@@ -31,7 +39,7 @@ Fixed:
 
 - Rewriting several selected lines in a chat pressed Return between them, which could send half a message. They are pasted in one piece now, and what you had copied
   comes back.
-- Understanding long sentences takes about half as long.
+- Understanding long sentences takes about 25 to 40% less time.
 
 ## 2.9 (26 December 2026)
 

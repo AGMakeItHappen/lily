@@ -79,6 +79,7 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `brightness up` / `show desktop` / `lock` / `go to sleep` / `take a screenshot` / `wifi settings` | This Mac |
 | `dark mode` / `keep my mac awake for 2 hours` / `wifi off` / `screen saver` / `eject` | Switches of this Mac |
 | `empty the trash` / `restart` / `shut down` / `log out` | The same, but Lily asks first |
+| `keep track of my time` / `how much time did I spend in Safari` / `which apps did I use today` | Counts how long each app is in front, once you ask for it. It stays on your Mac for two weeks |
 | `why is my mac slow` / `what's using my memory` / `how much storage is left` / `what's my ip address` / `uptime` | How the Mac is doing |
 | `tell me when the battery is at 80` / `warn me when the battery is low` / `tell me when my download is finished` | Speaks up when it happens |
 | `check permissions` | What works, what doesn't, and where to switch it on |
@@ -188,6 +189,7 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | Say or type | What happens |
 | --- | --- |
 | `when I say study time, open Notes and Safari` | Teaches Lily a command of your own |
+| `every 20 minutes remind me to look away` / `every hour say drink water` / `eye breaks` | Again and again while Lily is open, and only while you're at the Mac. `stop reminding me` ends it |
 | `every weekday at 9 open Notes` / `every day at 3 remind me to drink water` / `routines` | Does it by itself while Lily is open |
 | `go to sleep in 30 minutes` / `mute in 10 minutes` / `what's planned` | Any command, later |
 | `next song 3 times` / `mute, wait 5 seconds and unmute` | Repeats, or waits in between |
@@ -206,6 +208,7 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `push to talk on` | Hold Option + Shift + Space while you speak, and let go when you're done. No name needed, and Lily doesn't have to listen for one |
 | `keep listening` | No name needed for the next commands, until you say `that's all` or say nothing useful for ten minutes |
 | `call yourself Jasmine` | One more name to listen for |
+| `speak slower` / `change your voice` / `use the Samantha voice` | How Lily sounds |
 | `sounds on` | A soft sound when Lily hears its name, and another when something didn't work |
 | `what can I say here` / `what can I say in Safari` | What fits that app, with your own commands for it first |
 | `start the lesson` / `skip this step` / `stop the lesson` | Seven things to try, each once the last one worked |

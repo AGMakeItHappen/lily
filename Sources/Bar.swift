@@ -717,6 +717,7 @@ final class BarModel: ObservableObject {
         refresh()
         if !s.micOn, listening { listener.cancel(); listening = false; message = "" }
         Clipboard.shared.update(on: s.clipboardOn)
+        if s.tracksTime != old.tracksTime { TimeKeeper.shared.update() }
         if s.opensWithF4 != old.opensWithF4 || s.talkShortcut != old.talkShortcut || s.shortcuts != old.shortcuts { registerShortcuts() }
         if !s.widgets.contains(where: { $0.kind == .spotify }) { SpotifyCenter.shared.free(.widget) }
         if !s.keepsHistory, old.keepsHistory { clearHistory() }

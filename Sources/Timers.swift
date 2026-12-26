@@ -67,6 +67,12 @@ final class Timers: ObservableObject {
         Speaker.shared.say(words)
         shared.sound(times)
     }
+    /// The same, but small and out of the way.
+    static func nudge(_ words: String) {
+        if BarModel.shared.active { BarModel.shared.show(words, error: false) } else { VoicePill.show(); VoicePill.reply(words, problem: false) }
+        Speaker.shared.say(words)
+        shared.sound(1)
+    }
     private func sound(_ times: Int) {
         rings += 1
         let mine = rings

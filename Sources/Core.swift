@@ -658,6 +658,8 @@ struct Settings: Codable, Equatable {
     var polishes: Bool = false
     /// A soft sound when its name was heard, and another when something didn't work.
     var sounds: Bool = false
+    /// Counts how long each app is in front.
+    var tracksTime: Bool = false
     /// For weather without a place.
     var homeCity: String = ""
     /// Called by name, it shows a small bar instead of covering the screen.
@@ -773,6 +775,7 @@ struct Settings: Codable, Equatable {
         guesses = try c.decodeIfPresent(Bool.self, forKey: .guesses) ?? d.guesses
         words = try c.decodeIfPresent([String: String].self, forKey: .words) ?? d.words
         usesAppleMusic = try c.decodeIfPresent(Bool.self, forKey: .usesAppleMusic) ?? d.usesAppleMusic
+        tracksTime = try c.decodeIfPresent(Bool.self, forKey: .tracksTime) ?? d.tracksTime
         sounds = try c.decodeIfPresent(Bool.self, forKey: .sounds) ?? d.sounds
         polishes = try c.decodeIfPresent(Bool.self, forKey: .polishes) ?? d.polishes
         homeCity = try c.decodeIfPresent(String.self, forKey: .homeCity) ?? d.homeCity
@@ -1440,6 +1443,7 @@ struct Interpreter {
         // "In 10 minutes open Notes and mute" waits with both, instead of muting at once.
         let whole = prepare(raw)
         if Interpreter.groups("(?:in|after) (?:\(Span.pattern))(?: from now)?,? .+", whole) != nil, let j = LaterJob.parse(whole, self) { return [.tool(.ability(.later(j)))] }
+        if let j = LaterJob.repeated(whole, self) ?? LaterJob.repeated(Phrasing.strip(whole), self) { return [.tool(.ability(.later(j)))] }
         // "open Notes then set a timer": what comes after "then" is another thing to do.
         if let two = compound(raw, [", and then ", " and then ", ", then ", " then "]) { return two }
         // "Open YouTube and search for cats": the search belongs on the site that was just opened.
