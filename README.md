@@ -171,6 +171,8 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 
 | Say or type | What happens |
 | --- | --- |
+| `20 percent off 80` / `average of 4, 8 and 15` / `what percent is 20 of 80` / `roman numerals for 2026` | Sums in words |
+| `what time will it be in 3 hours` / `what's the date in 6 weeks` / `how many days in February` | Counting with time |
 | `15 percent tip on 80 dollars` / `split 90 between 4` / `what day is Christmas` | Everyday sums and dates |
 | `12 km to miles` / `15% of 80` / `days until 1 March` / `9 pm EST to IST` | Answers. Return copies |
 | `100 dollars in euros` / `how much is 20 pounds` | Today's exchange rate |
@@ -201,6 +203,7 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `stop listening for 30 minutes` / `mic off` | Rests the microphone |
 | `what did you say` | Says the last answer again |
 | `say dinner is ready` | Says it out loud |
+| `push to talk on` | Hold Option + Shift + Space while you speak, and let go when you're done. No name needed, and Lily doesn't have to listen for one |
 | `keep listening` | No name needed for the next commands, until you say `that's all` or say nothing useful for ten minutes |
 | `call yourself Jasmine` | One more name to listen for |
 | `sounds on` | A soft sound when Lily hears its name, and another when something didn't work |

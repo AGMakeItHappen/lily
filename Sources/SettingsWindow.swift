@@ -826,7 +826,7 @@ struct SettingsView: View {
                 ThemedPicker(title: "Shortcut to show the bar", options: Hotkey.choices.map { ($0.id, $0.label) }, selection: $state.hotkey, width: 210)
             }
             Toggle("F4 by itself shows it too", isOn: Binding(get: { state.look.opensWithF4 }, set: { v in state.changeLook { $0.opensWithF4 = v } }))
-            Toggle("Option + Shift + Space starts listening", isOn: set(\.talkShortcut))
+            Toggle("Option + Shift + Space starts listening. Hold it down to talk for as long as you like", isOn: set(\.talkShortcut))
             HStack {
                 Text("Never click or type in")
                 TextField("1Password, Passwords", text: $state.protectedApps).frame(width: 300).help("Apps that commands must not touch, separated by commas")

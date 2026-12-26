@@ -14,6 +14,8 @@ final class Listener {
     /// Called when the assistant's name is heard.
     var onName: (() -> Void)?
     private(set) var isListening = false
+    /// While the shortcut is held down a pause doesn't end the sentence. Letting go does.
+    private var heldUntil: Date?
     /// The names being waited for, or none when taking a sentence straight away.
     private(set) var waitingFor: [String] = []
 
@@ -181,10 +183,20 @@ final class Listener {
 
     func cancel() { if isListening { stop() } }
 
+    func hold() { if isListening { heldUntil = Date().addingTimeInterval(90) } }
+    /// The last word is still on its way when the key goes up.
+    func letGo(after held: TimeInterval) {
+        guard isListening, heldUntil != nil else { return }
+        heldUntil = nil
+        // A short press is a tap: then the pause after the sentence ends it, as usual.
+        if held >= 0.5 { waitForSilence(0.5) } else { waitForSilence(text.isEmpty ? 7 : 1.4) }
+    }
+
     private func fail(_ why: String) { stop(); onError?(why) }
 
     private func stop() {
         isListening = false
+        heldUntil = nil
         waitingFor = []
         called = false
         capture.sound.use(false)
@@ -204,7 +216,11 @@ final class Listener {
     private func waitForSilence(_ seconds: TimeInterval) {
         silence?.invalidate()
         silence = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.finish() }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                // Letting go could be missed, so it doesn't wait for ever.
+                if let until = self.heldUntil, Date() < until { self.waitForSilence(1) } else { self.finish() }
+            }
         }
     }
 

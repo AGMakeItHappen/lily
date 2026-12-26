@@ -338,6 +338,7 @@ final class Hotkey {
 
     static let shared = Hotkey()
     var pressed: ((UInt32) -> Void)?
+    var released: ((UInt32) -> Void)?
     private var refs: [EventHotKeyRef] = []
     private var installed = false
     private var escapeRef: EventHotKeyRef?
@@ -421,14 +422,14 @@ final class Hotkey {
     private func installHandler() {
         if installed { return }
         installed = true
-        var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let types = [kEventHotKeyPressed, kEventHotKeyReleased].map { EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0)) }
         InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
             var id = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
                               MemoryLayout<EventHotKeyID>.size, nil, &id)
-            let number = id.id
-            DispatchQueue.main.async { MainActor.assumeIsolated { Hotkey.shared.received(number) } }
+            let number = id.id, up = GetEventKind(event) == UInt32(kEventHotKeyReleased)
+            DispatchQueue.main.async { MainActor.assumeIsolated { if up { Hotkey.shared.released?(number) } else { Hotkey.shared.received(number) } } }
             return noErr
-        }, 1, &type, nil, nil)
+        }, types.count, types, nil, nil)
     }
 }

@@ -89,6 +89,11 @@ enum Abilities {
         case .later(.add(let c, let s)): return Later.shared.add(c, s)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .holdToTalk(let on):
+            guard on else { model.change { $0.talkShortcut = false }; return .done("That shortcut is off") }
+            guard model.settings.talkShortcut || Hotkey.shared.isFree(49, 0x0800 | 0x0200) else { return .failed("Another app already uses Option + Shift + Space") }
+            model.change { $0.talkShortcut = true }
+            return .done("Hold Option + Shift + Space while you speak, and let go when you're done" + (model.settings.micOn ? "" : ". Turn the microphone on first"))
         case .keep(let j): return await KeepRunner.run(j)
         case .lines(let j): return await Selection.run(j)
         case .stay: return BarModel.shared.stay()

@@ -683,6 +683,19 @@ do {
     var j = i; j.settings.snippets = [Snippet(keyword: "address", text: "12 Main Street")]
     check(j.parse("type my address") == [.tool(.ability(.type("12 Main Street")))] && j.parse("type address book") == [.tool(.ability(.type("address book")))], "typing a snippet \(String(describing: j.parse("type my address")))")
 }
+able(.holdToTalk(true), "push to talk on", "turn on hold to talk"); able(.holdToTalk(false), "turn off push to talk")
+// Sums in words
+do {
+    let at = Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 4, hour: 14, minute: 30))!
+    for (q, a) in [("half of 250", "125"), ("double 45", "90"), ("a third of 90", "30"), ("what's 3 dozen", "36"), ("20 percent off 80", "64"), ("80 plus 20 percent", "96"), ("what percent is 20 of 80", "25%"), ("20 is what percent of 80", "25%"), ("percent change from 80 to 100", "+25%"),
+                   ("average of 4, 8 and 15", "9"), ("median of 9 1 5", "5"), ("largest of 3, 12 and 7", "12"), ("12 factorial", "479,001,600"), ("roman numerals for 2026", "MMXXVI"), ("MCMXCIX in numbers", "1999"), ("binary of 42", "101010"), ("255 in hex", "0xFF"), ("hex ff in decimal", "255"),
+                   ("what time will it be in 3 hours", "5:30 PM"), ("what's the date in 6 weeks", "Wednesday, 15 April 2026"), ("what date was it 100 days ago", "Monday, 24 November 2025"), ("how many days in february", "28 days"), ("is it a leap year", "No, 2026 isn't a leap year"), ("how old is someone born on 3 May 1990", "35 years"), ("3 days from now", "Saturday, 7 March 2026")] {
+        let got = Answers.answer(q, now: at)
+        check(got == a, "\(q) = \(got ?? "nothing")")
+        check(i.parse(q)?.contains { if case .tool(.copy) = $0 { return true }; return false } == true, "\(q) is answered: \(String(describing: i.parse(q)))")
+    }
+    for q in ["half of my songs", "open 3 dozen", "double click", "sum of us", "date night", "time"] { check(Sums.answer(q, now: at) == nil, "not a sum: \(q)") }
+}
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")

@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// At startup other apps are opening and taking focus, so the bar stays until it has been used.
     private var staysOpen = true
     private var screenOff = false, locked = false
+    private var talkDown: Date?
     /// The app to go back to when the interface is put away.
     private var previousApp: NSRunningApplication?
 
@@ -95,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(systemSymbolName: "camera.macro", accessibilityDescription: "Lily")
         let menu = NSMenu()
-        for (title, action) in [("Show Lily", #selector(showFromMenu)), ("Speak a Command", #selector(speak)),
+        for (title, action) in [("Show Lily", #selector(showFromMenu)), ("Speak a Command", #selector(speakFromMenu)),
                                 ("Commands and Settings\u{2026}", #selector(openSettings))] {
             menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
         }
@@ -109,7 +110,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         Hotkey.shared.pressed = { [weak self] number in
             guard let self else { return }
             if number >= 100 { BarModel.shared.useShortcut(Int(number) - 100); return }
-            if number == 2 { self.speak() } else if self.panel.isKeyWindow { self.hideBar() } else { self.showBar() }
+            if number == 2 { self.speak(small: true); self.talkDown = Date(); BarModel.shared.listener.hold() } else if self.panel.isKeyWindow { self.hideBar() } else { self.showBar() }
+        }
+        Hotkey.shared.released = { [weak self] number in
+            guard number == 2, let down = self?.talkDown else { return }
+            self?.talkDown = nil
+            BarModel.shared.listener.letGo(after: Date().timeIntervalSince(down))
         }
         if BarModel.shared.settings.welcomed { showBar() } else { WelcomeWindow.show() }
         let hotkey = BarModel.shared.settings.hotkey
@@ -203,9 +209,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc private func showFromMenu() { showBar() }
     @objc private func openSettings() { SettingsWindow.show() }
-    @objc private func speak() {
-        if !BarModel.shared.active { showBar() }
-        BarModel.shared.toggleListening()
+    @objc private func speakFromMenu() { speak(small: false) }
+    private func speak(small: Bool) {
+        let model = BarModel.shared
+        // The shortcut is for talking while something else is in front, so it needn't cover the screen.
+        if !model.active { if small, model.settings.smallWhenCalled, model.settings.micOn { VoicePill.show() } else { showBar() } }
+        model.toggleListening()
     }
 
     /// An app without an Edit menu doesn't get copy, paste and undo in its text boxes.

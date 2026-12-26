@@ -60,7 +60,7 @@ final class BarModel: ObservableObject {
 
     let store: Store
     private(set) var interpreter: Interpreter
-    private let listener = Listener()
+    let listener = Listener()
     var hide: () -> Void = {}
     var reveal: () -> Void = {}
     var settingsChanged: () -> Void = {}

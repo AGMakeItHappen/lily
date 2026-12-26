@@ -2,6 +2,14 @@
 
 Every change to Lily, newest first.
 
+## 3.2 (26 December 2026)
+
+New:
+
+- **Push to talk.** `push to talk on`, then hold Option + Shift + Space while you speak. Pauses don't cut you off, and Lily needn't listen for its name.
+- **Sums in words.** `20 percent off 80`, `average of 4, 8 and 15`, `what percent is 20 of 80`, `half of 250`, `12 factorial`, roman numerals, binary and hexadecimal.
+- **Counting with time.** `what time will it be in 3 hours`, `what's the date in 6 weeks`, `how many days in February`.
+
 ## 3.1 (26 December 2026)
 
 New:
