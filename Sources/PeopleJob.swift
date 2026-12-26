@@ -104,7 +104,7 @@ enum PeopleJob: Hashable {
         var plain = CharacterSet.alphanumerics; plain.insert(charactersIn: "-._~")
         func safe(_ s: String, _ more: String = "") -> String { s.addingPercentEncoding(withAllowedCharacters: plain.union(CharacterSet(charactersIn: more))) ?? "" }
         let number = to.filter { $0.isASCII && $0.isNumber || $0 == "+" }
-        let text = message.isEmpty ? "" : message.prefix(1).uppercased() + message.dropFirst()
+        let text = message.contains("://") || message.isEmpty ? message : message.prefix(1).uppercased() + message.dropFirst()
         switch way {
         case .text: return URL(string: "sms:\(to.contains("@") ? safe(to, "@") : number)" + (text.isEmpty ? "" : "&body=\(safe(text))"))
         case .email: return URL(string: "mailto:\(safe(to, "@"))" + (text.isEmpty ? "" : Interpreter.groups("about (.+)", message).map { "?subject=\(safe($0[1].prefix(1).uppercased() + $0[1].dropFirst()))" } ?? "?body=\(safe(text))"))

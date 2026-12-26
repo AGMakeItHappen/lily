@@ -2,7 +2,7 @@ import Foundation
 
 /// How the Mac is doing.
 enum CheckJob: Hashable {
-    case storage, busy(memory: Bool), address, uptime
+    case storage, busy(memory: Bool), address, uptime, online, speed
 
     static func parse(_ text: String) -> CheckJob? {
         func said(_ p: String) -> Bool { Interpreter.groups(p, text) != nil }
@@ -11,6 +11,9 @@ enum CheckJob: Hashable {
         if let g = Interpreter.groups("(?:what(?:'s| is)|which apps? (?:is|are)|what apps? (?:is|are)|who(?:'s| is)) (?:using|eating|hogging|taking|slowing)(?: up| down)?(?: all| most of| so much| the most)?(?: of)?(?: (?:my|the|this))? (cpu|processor|power|memory|ram|mac|computer|laptop)|why is (?:my |this |the )?(mac|computer|laptop|fan)(?: so| being| running)* (?:slow|hot|loud|on)|(?:show )?(?:the )?(?:top|busiest|heaviest) (?:apps|processes)(?: by (cpu|memory|ram))?", text) {
             return .busy(memory: ["memory", "ram"].contains((g[1] + g[3]).lowercased()))
         }
+        let net = "(?:internet|wi-?fi|connection|network|internet connection)"
+        if said("how (?:fast|quick|slow|good) is (?:my |the |this )?\(net)(?: speed)?(?: right now)?|(?:(?:run|do|start) )?(?:an? )?(?:internet )?speed ?test|(?:test|check|measure|what(?:'s| is)) (?:my |the )?\(net) speed|why is (?:my |the )?\(net) (?:so )?slow") { return .speed }
+        if said("(?:is|are) (?:my |the |this )?\(net) (?:working|down|up|on|ok|okay|connected|broken)(?: right now)?|am i (?:online|connected|offline)(?: to (?:the internet|wi-?fi))?|(?:check|test) (?:my |the )?\(net)|do i have (?:internet|wi-?fi|a connection)") { return .online }
         if said("(?:what(?:'s| is) |show |check )?(?:my |the |this mac's )?(?:local )?ip(?: address)?") { return .address }
         if said("(?:how long (?:has|have) (?:my |this |the )?(?:mac|computer|laptop) been (?:on|running|up|awake)|(?:what(?:'s| is) (?:my |the )?)?uptime|when did i (?:last )?restart(?: (?:my |this |the )?(?:mac|computer|laptop))?(?: last)?)") { return .uptime }
         return nil
@@ -21,8 +24,19 @@ enum CheckJob: Hashable {
         case .storage: return "See how much space is left"
         case .busy(let m): return m ? "See what uses the most memory" : "See what keeps the Mac busy"
         case .address: return "Show this Mac's address on the network"
+        case .online: return "Check the internet connection"
+        case .speed: return "Measure how fast the internet is"
         case .uptime: return "See how long the Mac has been on"
         }
+    }
+
+    /// What the Mac's own speed test printed, in everyday words.
+    static func speed(_ json: String) -> String? {
+        guard let o = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any], let down = o["dl_throughput"] as? Double, down > 0 else { return nil }
+        func size(_ v: Double) -> String { let m = v / 1e6; return m >= 1000 ? String(format: "%.1f gigabits", m / 1000) : m >= 10 ? "\(Int(m.rounded())) megabits" : String(format: "%.1f megabits", m) }
+        let up = o["ul_throughput"] as? Double ?? 0, wait = o["base_rtt"] as? Double ?? 0
+        let good = down >= 25e6 ? "Fine for films in 4K" : down >= 5e6 ? "Fine for films in HD" : down >= 1.5e6 ? "Enough for pages and music, but films may stop now and then" : "That is slow"
+        return "\(size(down)) a second down" + (up > 0 ? ", \(size(up)) up" : "") + (wait > 0 ? ", \(Int(wait.rounded())) ms to answer" : "") + ". " + good
     }
 
     /// The heaviest programs in what `ps` printed. An app's helpers count as the app.

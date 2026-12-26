@@ -2,6 +2,14 @@
 
 Every change to Lily, newest first.
 
+## 3.4 (26 December 2026)
+
+New:
+
+- **Videos by voice.** `skip ahead 30 seconds`, `go back 10 seconds`, `turn on captions`, `make the video full screen`, `play at double speed`, on YouTube, Netflix and in QuickTime Player. Skipping works for songs too. Lily presses nothing while you are in a search box or a comment.
+- **The page in front.** `send this page to mum`, `email this page to Anna`, `copy the link` and `translate this page`.
+- **The internet.** `how fast is my internet` measures it and says what it is good for. `is my wifi working` tells a missing network from a network that leads nowhere.
+
 ## 3.3 (26 December 2026)
 
 New:

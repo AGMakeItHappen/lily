@@ -710,6 +710,24 @@ do {
     for n in 0..<30 { t.add("x", 1, at: now.addingTimeInterval(86400 * Double(n))) }
     check(t.days.count == AppTimes.kept && AppTimes.words(5400) == "1 hour 30 minutes", "two weeks are kept")
 }
+// Videos
+func video(_ j: VideoJob, _ says: String...) { for s in says { able(.video(j), s) } }
+video(.skip(30), "skip ahead 30 seconds", "skip 30 seconds", "fast forward thirty seconds", "jump forward 30 seconds in the video"); video(.skip(60), "fast forward a minute"); video(.skip(-10), "go back 10 seconds", "rewind 10 seconds", "rewind", "skip back"); video(.skip(10), "skip forward")
+video(.start, "restart the video", "play the song from the beginning"); video(.part(50), "jump to the middle of the video"); video(.part(30), "go to 30 percent of the video"); video(.fullScreen, "make the video full screen", "full screen the video"); video(.captions, "turn on captions", "subtitles on", "hide the subtitles")
+video(.mute, "mute the video"); video(.faster, "play faster", "speed up the video"); video(.slower, "slow the video down"); video(.speed(2), "play at double speed", "play the video at 2x speed"); video(.speed(1.5), "watch it at 1.5x"); video(.speed(1), "play it at normal speed")
+expect("next video", [.system(.media(.next))]); expect("skip this song", [.system(.media(.next))])
+for s in ["go back", "skip", "play faster by manafest", "slow down", "go home"] { check(i.parse(s).map { !String(describing: $0).contains(".video") } ?? true, "not a video: \(s)") }
+check(VideoJob.skip(25).keys(.youtube) == [.letter("l"), .letter("l"), .right] && VideoJob.skip(-30).keys(.netflix) == [.left, .left, .left] && VideoJob.captions.keys(.netflix) == nil, "video keys")
+check(VideoJob.speed(1).keys(.youtube)?.count == 10 && VideoJob.speed(3).keys(.youtube) == nil && VideoJob.part(95).keys(.youtube) == [.letter("9")], "video speed")
+check(VideoJob.Site.of(URL(string: "https://www.youtube.com/watch?v=x")!) == .youtube && VideoJob.Site.of(URL(string: "https://www.youtube.com/results?search_query=x")!) == nil && VideoJob.Site.of(URL(string: "https://youtube.com.example.org/watch")!) == nil, "video pages")
+// The page in front, and the internet
+func link(_ j: LinkJob, _ says: String...) { for s in says { able(.link(j), s) } }
+link(.copy, "copy the link", "copy the address of this page", "copy this page's link", "share this page"); link(.send(.text, "mum"), "send this page to mum", "text this page to mum", "send mum this page", "share this link with my mum"); link(.send(.email, "Anna Smith"), "email this page to Anna Smith", "email Anna Smith the link")
+link(.translate(""), "translate this page"); link(.translate("spanish"), "translate this page to Spanish"); check(LinkJob.parse("send this page to the printer") == nil && LinkJob.parse("send this page to myself") == nil, "not a person")
+check(LinkJob.translator(URL(string: "https://example.org/a?b=1&c=2")!, into: "es")?.absoluteString.contains("u=https://example.org/a?b%3D1%26c%3D2") == true && LinkJob.translator(URL(string: "http://localhost:3000/")!, into: "es") == nil && LinkJob.translator(URL(string: "http://192.168.1.1/")!, into: "es") == nil, "translator: \(String(describing: LinkJob.translator(URL(string: "https://example.org/a?b=1&c=2")!, into: "es")))")
+check(PeopleJob.link(.text, "+4512345678", "https://a.org/x?y=1&body=2")?.absoluteString == "sms:+4512345678&body=https%3A%2F%2Fa.org%2Fx%3Fy%3D1%26body%3D2", "a link stays as it is")
+able(.check(.speed), "how fast is my internet", "run a speed test", "why is my wifi so slow", "test my internet speed"); able(.check(.online), "is my wifi working", "am I online", "is the internet down")
+check(CheckJob.speed(#"{"dl_throughput":94500000,"ul_throughput":8250000,"base_rtt":21.4}"#) == "94 megabits a second down, 8.2 megabits up, 21 ms to answer. Fine for films in 4K" || CheckJob.speed(#"{"dl_throughput":94500000,"ul_throughput":8250000,"base_rtt":21.4}"#) == "95 megabits a second down, 8.2 megabits up, 21 ms to answer. Fine for films in 4K", "speed in words"); check(CheckJob.speed("{}") == nil && CheckJob.speed("") == nil, "no speed")
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")

@@ -80,6 +80,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `dark mode` / `keep my mac awake for 2 hours` / `wifi off` / `screen saver` / `eject` | Switches of this Mac |
 | `empty the trash` / `restart` / `shut down` / `log out` | The same, but Lily asks first |
 | `keep track of my time` / `how much time did I spend in Safari` / `which apps did I use today` | Counts how long each app is in front, once you ask for it. It stays on your Mac for two weeks |
+| `skip ahead 30 seconds` / `go back 10 seconds` / `turn on captions` / `make the video full screen` / `play at double speed` | Steers YouTube, Netflix (skipping, full screen, muting) and QuickTime Player. Skipping also works for songs in Spotify and Music. YouTube's speed keys need a keyboard where Shift and the full stop make `>` |
+| `send this page to mum` / `email this page to Anna` / `copy the link` / `translate this page to Spanish` | The page in front. You press Send yourself, and translating opens it in Google Translate |
+| `how fast is my internet` / `is my wifi working` | The Mac's own speed test, which uses data like any other |
 | `why is my mac slow` / `what's using my memory` / `how much storage is left` / `what's my ip address` / `uptime` | How the Mac is doing |
 | `tell me when the battery is at 80` / `warn me when the battery is low` / `tell me when my download is finished` | Speaks up when it happens |
 | `check permissions` | What works, what doesn't, and where to switch it on |

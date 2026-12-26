@@ -91,6 +91,8 @@ enum Abilities {
         case .later(.stop(let c)): return Later.shared.stop(c)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .link(let j): return await LinkRunner.run(j)
+        case .video(let j): return await VideoRunner.run(j)
         case .speech(let j): return Speech.run(j)
         case .time(let j): return TimeKeeper.shared.run(j)
         case .holdToTalk(let on):

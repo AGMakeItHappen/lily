@@ -9,7 +9,7 @@ enum Typist {
     static var canScratch: Bool { last > 0 }
 
     /// Puts Lily away and says why nothing can be typed, if so.
-    private static func ready() async -> String? {
+    static func ready() async -> String? {
         guard Clicker.isAllowed else { if case .failed(let why) = Clicker.askForPermission() { return why }; return "" }
         if BarModel.shared.active {
             BarModel.shared.hide()

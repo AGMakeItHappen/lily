@@ -25,6 +25,21 @@ enum CheckRunner {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(a, forType: .string)
             return .done("\(a) on your own network. It's copied")
+        case .online:
+            guard address() != nil else { return .failed("This Mac isn't on a network. Is Wi-Fi switched on?") }
+            // The page macOS itself asks for to see whether a network leads anywhere.
+            var r = URLRequest(url: URL(string: "https://captive.apple.com/hotspot-detect.html")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
+            r.httpMethod = "GET"
+            let from = Date()
+            guard let (d, _) = try? await URLSession(configuration: .ephemeral).data(for: r) else { return .failed("You're on a network, but the internet doesn't answer") }
+            guard String(decoding: d.prefix(500), as: UTF8.self).contains("Success") else { return .failed("This network wants you to sign in first. Open any page in your browser") }
+            let ms = Int(Date().timeIntervalSince(from) * 1000)
+            return .done("The internet works" + (ms > 1500 ? ", but it answers slowly" : "") + ". Say \u{201C}how fast is my internet\u{201D} to measure it")
+        case .speed:
+            BarModel.shared.show("Measuring for up to half a minute\u{2026}", error: false)
+            let (code, text) = await Runner.process("/usr/bin/networkQuality", ["-c"], limit: 60)
+            guard code == 0, let said = CheckJob.speed(text) else { return .failed("It couldn't be measured. Is the internet working?") }
+            return .done(said)
         case .uptime:
             var t = timeval(), n = MemoryLayout<timeval>.size
             guard sysctlbyname("kern.boottime", &t, &n, nil, 0) == 0 else { return .failed("I can't tell") }
