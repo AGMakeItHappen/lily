@@ -203,6 +203,10 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | Say or type | What happens |
 | --- | --- |
 | `when I say study time, open Notes and Safari` | Teaches Lily a command of your own |
+| `when I say watch something, search YouTube for something` | Teaches a command with a gap. Then `watch cooking videos` works. `someone`, `somewhere` and `anything` are gaps too |
+| `show my commands` / `what happens when I say study time` / `rename the command study time to work time` / `delete the command study time` | Looks after your own commands |
+| `type hello world and press return` | Types, then presses the key |
+| `swap the windows` | The two you used last change places |
 | `every 20 minutes remind me to look away` / `every hour say drink water` / `eye breaks` | Again and again while Lily is open, and only while you're at the Mac. `stop reminding me` ends it |
 | `every weekday at 9 open Notes` / `every day at 3 remind me to drink water` / `routines` | Does it by itself while Lily is open |
 | `go to sleep in 30 minutes` / `mute in 10 minutes` / `what's planned` | Any command, later |

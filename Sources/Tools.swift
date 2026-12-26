@@ -429,6 +429,22 @@ enum Windows {
         return .list("Return switches to one", Array(found.prefix(12)))
     }
 
+    /// The window in front and the one used before it change places. Two of the same app count as well.
+    static func swap() -> Outcome {
+        guard AXIsProcessTrusted() else { return Clicker.askForPermission() }
+        guard let app = GuardedInput.frontApp() else { return .failed("No window is in front") }
+        let mine = standing(app.processIdentifier)
+        guard let one = mine.first, let a = frame(one) else { return .failed("No window is in front") }
+        // From front to back, as they lie on the screen.
+        let order = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []).filter { $0[kCGWindowLayer as String] as? Int == 0 }.compactMap { $0[kCGWindowOwnerPID as String] as? pid_t }
+        var two: AXUIElement?
+        for pid in order where pid != ProcessInfo.processInfo.processIdentifier && pid != app.processIdentifier { if let w = standing(pid).first { two = w; break } }
+        // Beside each other in one app, that is the pair that is meant.
+        if mine.count > 1, let f = frame(mine[1]), f.intersection(a).width < 20 || two == nil { two = mine[1] }
+        guard let two, let b = frame(two) else { return .failed("There is only one window") }
+        return set(one, b) && set(two, a) ? .done("") : .failed("They couldn't be moved")
+    }
+
     static func raise(_ pid: pid_t, _ index: Int, _ wanted: String) -> Outcome {
         guard AXIsProcessTrusted() else { return Clicker.askForPermission() }
         let all = windows(of: pid)

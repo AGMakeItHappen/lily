@@ -1443,6 +1443,9 @@ struct Interpreter {
         // "In 10 minutes open Notes and mute" waits with both, instead of muting at once.
         let whole = prepare(raw)
         if Interpreter.groups("(?:in|after) (?:\(Span.pattern))(?: from now)?,? .+", whole) != nil, let j = LaterJob.parse(whole, self) { return [.tool(.ability(.later(j)))] }
+        // "type hello and press return": the key is pressed, not written.
+        if let g = Interpreter.groups("((?:type|write|enter|insert) .+?),? (?:and |then |and then )((?:press|hit) (?:the )?(?:return|enter|tab|space|escape|send)(?: key)?(?: twice)?|send(?: it)?)", whole), let a = parsePlainly(g[1]), a.count == 1, case .tool(.ability(.type)) = a[0],
+           let b = parsePlainly(g[2].lowercased().hasPrefix("send") ? "press return" : g[2].replacingOccurrences(of: "hit ", with: "press ")) { return a + b }
         if let a = elsewhere(whole) ?? elsewhere(Phrasing.strip(whole)) { return [.tool(.ability(a))] }
         if let j = LaterJob.repeated(whole, self) ?? LaterJob.repeated(Phrasing.strip(whole), self) { return [.tool(.ability(.later(j)))] }
         // "open Notes then set a timer": what comes after "then" is another thing to do.

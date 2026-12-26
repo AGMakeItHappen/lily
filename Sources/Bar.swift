@@ -481,7 +481,7 @@ final class BarModel: ObservableObject {
         if let old { c.name = old.command.name; c.phrases = old.command.phrases }
         do { _ = try store.save(c, file: old?.file) } catch { return .failed("Couldn't save it: \(error.localizedDescription)") }
         refresh()
-        return .done("Learned \u{201C}\(t.phrase)\u{201D}\(t.app.map { " for \($0)" } ?? ""): \(t.meaning)")
+        return .done("Learned \u{201C}\(Teaching.plain(t.phrase))\u{201D}\(t.app.map { " for \($0)" } ?? ""): \(t.meaning)")
     }
 
     // MARK: Deleting a command

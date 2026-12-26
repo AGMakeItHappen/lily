@@ -108,6 +108,28 @@ enum Abilities {
         case .later(.stop(let c)): return Later.shared.stop(c)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .own(let j):
+            let all = model.store.commands
+            switch j {
+            case .list:
+                guard !all.isEmpty else { return .done("You have no commands of your own yet. Say \u{201C}when I say study time, open Notes and Safari\u{201D}") }
+                return .list("Your own commands. Return runs one", all.prefix(20).map { c in
+                    Suggestion(title: c.command.name, detail: OwnJob.words(c.command), symbol: "text.badge.star", actions: [c.command.phrases.contains { $0.contains("{query}") } ? .tool(.ability(.tryOut(Teaching.plain(c.command.phrases[0]).replacingOccurrences(of: "\u{2026}", with: "")))) : .runCommand(c, query: "")], key: "own" + c.file)
+                })
+            case .explain(let name):
+                if let c = OwnJob.find(name, all) { return .done("\(c.command.name): \(OwnJob.words(c.command))") }
+                guard let a = model.interpreter.parse(name), !a.contains(where: { if case .notFound = $0 { return true }; return false }) else { return .failed("\u{201C}\(name)\u{201D} means nothing to me yet. Say \u{201C}when I say \(name), \u{2026}\u{201D} to teach me") }
+                return .done("\u{201C}\(name)\u{201D}: \(model.interpreter.describe(a).title)")
+            case .rename(let old, let new):
+                guard let c = OwnJob.find(old, all) else { return .failed("You have no command called \(old)") }
+                guard Interpreter.squash(new).count >= 2 else { return .failed("That name is too short") }
+                if let other = OwnJob.find(new, all), other.file != c.file, Interpreter.squash(other.command.name) == Interpreter.squash(new) { return .failed("You already have a command called \(other.command.name)") }
+                let next = OwnJob.renamed(c.command, to: new)
+                do { _ = try model.store.save(next, file: c.file) } catch { return .failed("Couldn't save it: \(error.localizedDescription)") }
+                model.refresh()
+                return .done("It is called \(next.name) now")
+            }
+        case .swap: return Windows.swap()
         case .greeting(let t): return .done(t)
         case .openIn(let url, let app):
             var to = url

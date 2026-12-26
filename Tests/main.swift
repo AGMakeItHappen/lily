@@ -781,6 +781,32 @@ do {
     check(Answers.answer("when is easter", now: at) == "Sunday, 28 March 2027, in 92 days" && Answers.answer("when is Christmas", now: at) == "Saturday, 25 December 2027, in 364 days" && Answers.answer("when is lunch", now: at) == nil, "when is: \(Answers.answer("when is easter", now: at) ?? "")")
 }
 for s in ["hi fi", "great wall of china", "test my internet speed"] { check(i.parse(s).map { !String(describing: $0).contains("greeting") } ?? true, "not a greeting: \(s)") }
+// Teaching with a gap
+do {
+    let t = Teaching.parse("when I say watch something, search YouTube for something", i)
+    check(t?.phrase == "watch {query}" && t?.steps.first?.value.contains("{query}") == true && t?.command.name == "Watch \u{2026}", "a gap: \(String(describing: t))")
+    check(Teaching.parse("when I say shop for something, go to amazon.com", i)?.phrase.contains("{query}") != true, "no gap without a use for it")
+    let l = Teaching.parse("when I say tell the world something, type something", i)
+    check(l?.phrase == "tell the world {query}" && l?.steps.first?.value.contains("{query}") == true && !String(describing: l).contains("qzblank"), "a gap for typing: \(String(describing: l))")
+    if let t {
+        var mine = i; mine.commands = i.commands + [StoredCommand(file: "gap.json", command: t.command)]
+        check(mine.parse("watch cooking videos").map { String(describing: $0).contains("cooking") } == true, "the gap is filled: \(String(describing: mine.parse("watch cooking videos")))")
+    }
+}
+// Your own commands
+able(.own(.list), "show my commands", "what commands did I make", "what have I taught you"); able(.own(.rename("study time", "work time")), "rename the command study time to work time"); able(.own(.explain("study time")), "what does the command study time do", "what happens when I say study time"); able(.swap, "swap the windows", "swap these two windows")
+do {
+    let c = Command(name: "Study time", phrases: ["study time", "let's study"], steps: [Step(kind: .openApp, value: "Notes"), Step(kind: .lily, value: "mute")]), g = Command(name: "Watch \u{2026}", phrases: ["watch {query}"], steps: [Step(kind: .showVideos, value: "{query}")])
+    let r = OwnJob.renamed(c, to: "work time"), h = OwnJob.renamed(g, to: "play me")
+    check(r.name == "Work time" && r.phrases == ["work time", "let's study"] && h.phrases == ["play me {query}"] && h.name == "Play me \u{2026}", "renaming: \(r) \(h)")
+    let all = [StoredCommand(file: "a", command: c), StoredCommand(file: "b", command: g)]
+    check(OwnJob.find("watch", all)?.file == "b" && OwnJob.find("Study Time", all)?.file == "a" && OwnJob.find("nothing", all) == nil, "finding a command")
+    check(OwnJob.words(c).contains("Notes, then mute"), "explaining: \(OwnJob.words(c))")
+}
+for (a, b) in [("which windows are open", "windows"), ("switch to the other window", "next window"), ("turn on night shift", "display settings"), ("invert colors", "accessibility settings")] { check(i.parse(a) == i.parse(b) && i.parse(a) != nil, "\(a) is \(b)") }
+// Typing and then a key
+for s in ["type hello world and press return", "type hello world then hit enter", "write hello world and send it"] { check(i.parse(s)?.count == 2 && i.parse(s)?.first == .tool(.ability(.type("hello world"))) && i.parse(s)?.last == i.parse("press return")?.first, "\(s): \(String(describing: i.parse(s)))") }
+check(i.parse("type I went home and pressed return")?.count == 1, "words stay words")
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")

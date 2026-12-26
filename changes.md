@@ -2,6 +2,16 @@
 
 Every change to Lily, newest first.
 
+## 3.7 (26 December 2026)
+
+New:
+
+- **Your own commands with a gap.** `when I say watch something, search YouTube for something`, and from then on `watch cooking videos`.
+- **Looking after your commands.** `show my commands`, `what happens when I say study time`, `rename the command study time to work time`.
+- **Windows.** `swap the windows` makes the last two change places. `which windows are open` lists them.
+- `type hello world and press return` presses the key instead of writing the words.
+- `turn on night shift`, `invert colors`, `increase contrast` and the like open the page of System Settings where they are.
+
 ## 3.6 (26 December 2026)
 
 New:
