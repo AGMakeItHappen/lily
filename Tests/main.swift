@@ -368,7 +368,7 @@ for t in ["continue the music on Spotify", "pause spotify", "spotify pause", "re
 expect("find my resume", [.findFiles("my resume")]); expect("turn it on google", nil); expect("continue", nil)
 func hosts(_ t: String) -> [String] { i.suggestions(t).map(\.detail) }
 check(hosts("fluffy cats").prefix(5) == ["Google", "YouTube", "Spotify", "Wikipedia", "Reddit"], "places \(hosts("fluffy cats"))")
-check(hosts("a sad song").first == "Spotify" && hosts("zelda trailer").first == "YouTube" && hosts("pizza near me").first == "Google Maps", "the likeliest place first")
+check(hosts("a sad song").first == "Spotify" && hosts("zelda trailer").first == "YouTube", "the likeliest place first"); expect("pizza near me", i.parse("search google maps for pizza near me")!)
 check(i.missingThing("open blorptastic") == "blorptastic" && i.missingThing("close blorptastic") == nil && i.missingThing("open obs") == nil, "missing things")
 check(i.suggestions("open blorptastic").contains { $0.actions == [.showVideos("blorptastic")] }, "looks for the thing, not for 'open'")
 check(["Spotify", "on spotify", "Lily, YouTube.", "try reddit", "search google maps", "use the web", "you tube"].map(i.placeAnswer) == ["spotify", "spotify", "youtube", "reddit", "maps", "google", "youtube"] && i.placeAnswer("blorp") == nil, "answers to where \(["Spotify", "on spotify", "Lily, YouTube.", "try reddit", "search google maps", "use the web", "you tube"].map(i.placeAnswer))")
@@ -633,6 +633,13 @@ do {
 able(.guideIn(""), "what can I say here", "what can I say in this app", "show commands", "what can I say right now"); able(.guideIn("Safari"), "what can I say in Safari"); able(.guide("windows"), "what can I say about windows")
 for app in ["Safari", "Finder", "Music", "Notes", "Xcode"] { for s in Guide.here(app) { check(i.parse(s) != nil, "\(app): \(s)") } }
 // More everyday sentences
+for (a, b) in [("open safari again", "open safari"), ("put this window on the other screen", "next display"), ("make this full screen", "full screen"), ("clear my desktop", "show desktop"), ("minimize all windows", "show desktop"), ("turn it all the way down", "volume 0"),
+               ("turn wifi back on", "wifi on"), ("don't disturb me for an hour", "do not disturb"), ("time me", "start the stopwatch"), ("wake me in twenty minutes", "timer 20 minutes"), ("is my mac charging", "battery"), ("new paragraph", "press return twice"),
+               ("weather this weekend", "weather on Saturday"), ("what do I need to buy", "what's on my shopping list"), ("where is the nearest pharmacy", "search google maps for pharmacy near me"), ("restaurants near me", "search google maps for restaurants near me"), ("read the screen", "read this page")] {
+    let want = i.parse(b)
+    check(want != nil && i.parse(a) == want, "\(a) -> \(String(describing: i.parse(a)))")
+}
+check(i.parse("again") == [.tool(.ability(.again(1)))], "again is still again")
 expect("a tip of 20% on 50", i.parse("20% of 50")!); expect("get me to youtube", i.parse("open youtube")!); expect("find me the file called budget", [.findFiles("budget")])
 check(i.parse("lily can you please open notes for me") == i.parse("open notes"), "polite after the name")
 expect("find me a recipe for pancakes", i.parse("search a recipe for pancakes")!); expect("split 90 between 4", i.parse("90 / 4")!); expect("what's 15 percent tip on 80 dollars", i.parse("15% of 80")!); 

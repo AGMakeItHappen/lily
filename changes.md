@@ -2,6 +2,14 @@
 
 Every change to Lily, newest first.
 
+## 2.9 (26 December 2026)
+
+New:
+
+- **More ways to say it.** `where is the nearest pharmacy` and `restaurants near me` open Google Maps, and `wake me in twenty minutes`, `turn it all the way down`,
+  `put this window on the other screen`, `make this full screen`, `clear my desktop`, `don't disturb me` (opens the Focus settings), `is my Mac charging`, `what do I need to buy`,
+  `turn wifi back on`, `read the screen` and `new paragraph` work too.
+
 ## 2.8 (26 December 2026)
 
 New:
