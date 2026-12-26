@@ -108,6 +108,27 @@ enum Abilities {
         case .later(.stop(let c)): return Later.shared.stop(c)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .insert(let j):
+            if let t = j.text(Date(), facts: Lists.items(KeepJob.list)) { return await Typist.type(t) }
+            guard case .mine(let w) = j else { return .failed("I can't tell") }
+            return .failed("I don't know \(Facts.turned(w)). Say \u{201C}remember that \(w) is\u{2026}\u{201D} once, and then I can type it")
+        case .missionControl:
+            model.hide(); model.staysAway = true
+            do { _ = try await NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Applications/Mission Control.app"), configuration: NSWorkspace.OpenConfiguration()); return .done("") } catch { return .failed("Mission Control didn't open") }
+        case .selfInfo(let j):
+            let name = model.settings.names.first ?? "Lily", v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+            switch j {
+            case .recording: return .done("No. I listen for my name on this Mac and nothing is kept as a recording. What you say after that is turned into text on this Mac too, if it can do that for the language. If not, Apple does it when you press the microphone")
+            case .privacy: return .done("There is no account and no server of mine. Searches go to the sites you search, and questions about the weather, money or facts go to the site that answers them, without your name")
+            case .maker: return .done("I'm Lily, a helper for the Mac. My code is on GitHub for anyone to read")
+            case .version: return .done(v.isEmpty ? "I can't tell" : "Lily \(v)")
+            case .languages: return .done("I understand commands in English. I can write down and translate many more: say \u{201C}dictate in Spanish\u{201D} or \u{201C}translate good morning to French\u{201D}")
+            case .dark: return .done(NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? "Dark mode is on" : "Dark mode is off")
+            case .volume:
+                guard let n = Sound.volume else { return .failed("This speaker doesn't tell its volume") }
+                return .done(Sound.isMuted ? "The sound is muted" : "The volume is at \(Int((n * 100).rounded()))%")
+            case .wake: return .done("Call me \(name)")
+            }
         case .trigger(let j): return TriggerKeeper.shared.run(j)
         case .choice(let j): return .done(j.answer())
         case .focusWithout(let apps, let s):

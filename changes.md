@@ -2,6 +2,14 @@
 
 Every change to Lily, newest first.
 
+## 3.9 (26 December 2026)
+
+New:
+
+- **Typing what you don't want to spell out.** `type today's date`, `insert the time`, and `type my email` after `remember that my email is sam@example.com`.
+- **Getting around.** `mission control`, `next desktop`, `previous desktop`, `open spotlight`, `open the settings of this app`, `go to the end of the document`.
+- **Questions about Lily.** `are you recording me`, `what data do you send`, `what version are you`, `which languages do you speak`. Also `what's the volume` and `is dark mode on`.
+
 ## 3.8 (26 December 2026)
 
 New:

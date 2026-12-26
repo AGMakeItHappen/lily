@@ -213,6 +213,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `when I open Notes, mute the sound` / `when my Mac wakes up, open Notes` / `when I unplug my Mac, turn the brightness down` | Does it by itself from then on, while Lily is open. Also when an app closes or a screen is connected |
 | `show my automations` / `delete the automation for Notes` | What happens by itself |
 | `mute at 10 pm` / `at noon open Notes` | Any command that needs nobody watching, once, at a time |
+| `type today's date` / `insert the time` / `type my email` | Types it for you. Your own details are the ones you asked Lily to remember, such as `remember that my email is sam@example.com` |
+| `mission control` / `next desktop` / `open spotlight` / `open the settings of this app` | Gets around the Mac |
+| `are you recording me` / `what data do you send` / `what's the volume` / `is dark mode on` | Answers about Lily and the Mac |
 | `choose between pizza and pasta` / `pick two from Anna, Ben and Carl` / `roll two dice` / `tell me a joke` | Leaves it to chance |
 | `which macOS do I have` / `which Mac is this` / `what's my screen resolution` | About this Mac |
 | `turn off wifi and bluetooth` | The verb only has to be said once |
@@ -296,6 +299,7 @@ Settings > Automatic has keyboard shortcuts for commands, routines that run at a
 - Guesses, summaries and rewriting use Apple's language model on your Mac (macOS 26 or later with Apple Intelligence). That text isn't sent anywhere.
   You can switch guesses off in Settings > General.
 - Notes and lists are plain text files in `~/Library/Application Support/Lily/Lists`.
+- Automations ("when I open Notes, mute the sound") are kept in `automations.json` in the same folder. With none set up, Lily doesn't watch which apps open.
 - Clipboard history is off until you turn it on, lives in memory only, and skips what password managers mark as private.
 - Lily never clicks or types in the apps under "Never click or type in" in Settings > General. Password managers are there from the start.
 - There is no account, no tracking and no server of ours. Searches go to the sites you search. Weather comes from

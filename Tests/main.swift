@@ -889,6 +889,16 @@ do {
     if case .tool(.ability(.later(.add("mute", _))))? = i.parse("mute at 10 pm")?.first {} else { check(false, "in the app: \(String(describing: i.parse("mute at 10 pm")))") }
 }
 check(i.parse("skip two songs")?.count == 2 && i.parse("much louder")?.count == 3 && i.parse("a little louder") == i.parse("make it louder"), "skipping, and how much louder")
+// Typing the date or something remembered, and questions about Lily
+able(.insert(.date), "type today's date", "insert the date", "type the date"); able(.insert(.time), "insert the time"); able(.insert(.both), "type the date and time", "insert a timestamp"); able(.insert(.mine("my email")), "type my email", "fill in my email"); able(.insert(.mine("my phone number")), "enter my phone number")
+check(i.parse("type my dog is called Rex") == [.tool(.ability(.type("my dog is called Rex")))] && i.parse("type the date is wrong") == [.tool(.ability(.type("the date is wrong")))] && i.parse("type my friend and I went out") == [.tool(.ability(.type("my friend and I went out")))], "words stay words")
+do {
+    let facts = ["my email is sam@example.com", "my parking spot is 42", "my phone number is 555 0100", "My\u{2019}s odd", "my email is new@example.com"]
+    check(InsertJob.value(of: "my email", in: facts) == "new@example.com" && InsertJob.value(of: "my email address", in: facts) == "new@example.com" && InsertJob.value(of: "my phone", in: facts) == "555 0100" && InsertJob.value(of: "my address", in: facts) == nil, "what was remembered")
+}
+able(.selfInfo(.recording), "are you recording me", "are you always listening"); able(.selfInfo(.privacy), "what data do you send", "is my data private"); able(.selfInfo(.maker), "who made you", "are you Siri"); able(.selfInfo(.version), "what version are you"); able(.selfInfo(.volume), "what's the volume", "is the sound muted"); able(.selfInfo(.dark), "is dark mode on"); able(.selfInfo(.wake), "what should I call you")
+able(.missionControl, "mission control", "show all desktops"); check(i.parse("next desktop") != nil && i.parse("open spotlight") != nil && i.parse("open the settings of this app") == i.parse("open preferences") && i.parse("open preferences") != nil, "desktops, Spotlight and an app's settings")
+check(i.parse("go to the end of the document") == i.parse("go to the bottom"), "the end of a document")
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")

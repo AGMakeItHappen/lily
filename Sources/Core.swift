@@ -1559,6 +1559,7 @@ struct Interpreter {
         if let t = Teaching.parse(text, self) { return [.tool(.ability(.teach(t)))] }
         if let j = TriggerJob.parse(text, self) { return [.tool(.ability(.trigger(j)))] }
         // These keep every character as it was typed.
+        if let j = InsertJob.parse(text), !settings.snippets.contains(where: { InsertJob.mine("my " + $0.keyword.lowercased()) == j }) { return [.tool(.ability(.insert(j)))] }
         if let e = SpokenEmoji.parse(text) { return [.tool(.ability(.type(e)))] }
         if let t = verbatim(raw) { return [.tool(t)] }
         switch text.lowercased() {
