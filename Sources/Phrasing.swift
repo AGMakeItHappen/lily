@@ -96,6 +96,7 @@ enum Phrasing {
             ("([0-9.]+) (?:percent|per cent) of ([0-9.]+)|what(?:'s| is) ([0-9.]+) (?:percent|per cent) of ([0-9.]+)", "$1$3% of $2$4"),
             ("(?:what(?:'s| is) )?(?:a |the )?([0-9.]+) ?(?:%|percent|per cent) (?:tip )(?:on|for|of) [$\u{20AC}\u{A3}]?([0-9.]+)(?: ?(?:dollars|euros|pounds|bucks))?|(?:what(?:'s| is) )?(?:a |the )?tip (?:on|for) [$\u{20AC}\u{A3}]?([0-9.]+)(?: ?(?:dollars|euros|pounds|bucks))? at ([0-9.]+) ?(?:%|percent|per cent)", "$1$4% of $2$3"), ("(?:what(?:'s| is) )?(?:a |the )?tip of ([0-9.]+) ?(?:%|percent) (?:on|for) [$\u{20AC}\u{A3}]?([0-9.]+)(?: ?(?:dollars|euros|pounds|bucks))?", "$1% of $2"),
             ("(?:split|divide) [$\u{20AC}\u{A3}]?([0-9.]+)(?: ?(?:dollars|euros|pounds|bucks))? (?:between|among|by|into|with) ([0-9]+)(?: (?:people|of us|friends|ways))?|split [$\u{20AC}\u{A3}]?([0-9.]+) ([0-9]+) ways", "$1$3 / $2$4"),
+            ("(?:remember|don't forget|do not forget) to (.+)", "remind me to $1"), ("what(?:'s| is) (?:my|the) (.+) list", "what's on my $1 list"),
             ("(.+) again", "$1"),
             ("(?:put|move|send|throw) \(the)(?:window|app)? ?(?:on|to|onto) (?:the |my )?(?:other|second|next|external) (?:screen|display|monitor)", "next display"),
             ("make \(the)(?:window |app )?full ?screen|go full ?screen", "full screen"), ("(?:clear|clean up|tidy) \(the)(?:desktop|screen)|minimi[sz]e (?:everything|all)(?: windows)?", "show desktop"),

@@ -117,6 +117,16 @@ enum AppTests {
             wait(10) { said != nil }
             if case .done(let t)? = said { check(order == [2, 1] && t == "one", "the last first: \(order) \(t)") } else { check(false, "taken back") }
         }
+        do {
+            var said: [String] = []
+            Task {
+                for j in [KeepJob.fact("my parking spot is 42"), .recall("my parking spot"), .fact("my PIN is 1234"), .recall("my dog"), .forget("my parking spot"), .recall("my parking spot")] {
+                    switch await KeepRunner.run(j) { case .done(let t), .failed(let t): said.append(t); default: said.append("?") }
+                }
+            }
+            wait(10) { said.count == 6 }
+            check(said.count == 6 && said[0] == "I'll remember that your parking spot is 42" && said[1] == "Your parking spot is 42" && said[2].contains("Passwords") && said[3].contains("haven't told me") && said[4].hasPrefix("Forgot") && said[5].contains("haven't told me"), "remembering: \(said)")
+        }
         check(Eyedropper.hex(NSColor(srgbRed: 1, green: 0.5, blue: 0, alpha: 1)) == "#FF8000", "the code of a color")
         check(CheckRunner.make(String(repeating: "x", count: 5000)) == nil, "too long for a code")
         for j in [CheckJob.storage, .busy(memory: true), .busy(memory: false), .uptime] {

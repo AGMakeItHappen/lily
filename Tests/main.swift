@@ -635,7 +635,7 @@ for app in ["Safari", "Finder", "Music", "Notes", "Xcode"] { for s in Guide.here
 // More everyday sentences
 for (a, b) in [("open safari again", "open safari"), ("put this window on the other screen", "next display"), ("make this full screen", "full screen"), ("clear my desktop", "show desktop"), ("minimize all windows", "show desktop"), ("turn it all the way down", "volume 0"),
                ("turn wifi back on", "wifi on"), ("don't disturb me for an hour", "do not disturb"), ("time me", "start the stopwatch"), ("wake me in twenty minutes", "timer 20 minutes"), ("is my mac charging", "battery"), ("new paragraph", "press return twice"),
-               ("weather this weekend", "weather on Saturday"), ("what do I need to buy", "what's on my shopping list"), ("where is the nearest pharmacy", "search google maps for pharmacy near me"), ("restaurants near me", "search google maps for restaurants near me"), ("read the screen", "read this page")] {
+               ("weather this weekend", "weather on Saturday"), ("what do I need to buy", "what's on my shopping list"), ("what's my shopping list", "what's on my shopping list"), ("don't forget to call mum", "remind me to call mum"), ("remember to call mum tomorrow at 5", "remind me to call mum tomorrow at 5"), ("where is the nearest pharmacy", "search google maps for pharmacy near me"), ("restaurants near me", "search google maps for restaurants near me"), ("read the screen", "read this page")] {
     let want = i.parse(b)
     check(want != nil && i.parse(a) == want, "\(a) -> \(String(describing: i.parse(a)))")
 }
@@ -670,6 +670,18 @@ do {
     check(after(.insert("!", near: "Bye", before: false), 45) == t + "!" && after(.recase("dog", .title), 45) == "Good dogs run. The Dog is good, and naps. Bye", "inserting")
     check(after(.span("dog", "naps", removes: false), 45) == "dog is good, and naps" && after(.span("The", nil, removes: true), 45) == "Good dogs run. " && after(.span("naps", "dog", removes: true), 45) == nil, "spans \(after(.span("dog", "naps", removes: false), 45) ?? "-")")
     check(after(.sentence(last: true, removes: true), 41) == "Good dogs run. Bye" && after(.sentence(last: false, removes: false), 3) == "Good dogs run.", "sentences \(after(.sentence(last: true, removes: true), 41) ?? "-")")
+}
+// Remembering
+func keeps(_ j: KeepJob, _ says: String...) { for s in says { able(.keep(j), s) } }
+keeps(.fact("my parking spot is 42"), "remember that my parking spot is 42", "remember my parking spot is 42"); keeps(.fact("I parked on level 3"), "remember I parked on level 3"); keeps(.recall("my parking spot"), "what's my parking spot"); keeps(.recall("I park"), "where did I park"); keeps(.facts, "what did I ask you to remember")
+keeps(.forget("my parking spot"), "forget my parking spot"); keeps(.page("recipes"), "save this page as recipes", "remember this site as recipes"); keeps(.page(""), "add this site to my websites"); keeps(.snippet("address"), "save this as a snippet called address")
+check(Facts.find("I park", in: ["my shoe size is 42", "I parked on level 3"]) == ["I parked on level 3"] && Facts.find("my parking spot", in: ["my parking spot is 7", "my parking spot is 42"]).first == "my parking spot is 42" && Facts.find("my dog", in: ["my cat is Tom"]).isEmpty, "finding facts")
+check(Facts.turned("I parked my car near me.") == "you parked your car near you.", Facts.turned("I parked my car near me."))
+check(KeepJob.isSecret("my wifi password is x") && KeepJob.isSecret("my PIN is 1234") && !KeepJob.isSecret("my shopping is done") && !KeepJob.isSecret("I like pink pins"[...].description.replacingOccurrences(of: "pins", with: "socks")), "secrets")
+able(.calendar(.next), "when is my next meeting"); check(i.parse("remember to buy milk").map { !String(describing: $0).contains("fact") } ?? true, "remember to is not a fact"); check(!CommandHistory.keeps(i.parse("remember that my parking spot is 42")!), "facts stay out of the history")
+do {
+    var j = i; j.settings.snippets = [Snippet(keyword: "address", text: "12 Main Street")]
+    check(j.parse("type my address") == [.tool(.ability(.type("12 Main Street")))] && j.parse("type address book") == [.tool(.ability(.type("address book")))], "typing a snippet \(String(describing: j.parse("type my address")))")
 }
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }

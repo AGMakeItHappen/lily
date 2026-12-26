@@ -1660,6 +1660,8 @@ struct Interpreter {
         // "translate this to French" and "write a note saying hello" aren't about those very words.
         let plain = Interpreter.clean(t)
         if SelectionJob.parse(plain) != nil || ListRequest.parse(plain) != nil || WriteJob.parse(plain) != nil { return nil }
+        // "Type my address" is about the snippet of that name, if there is one.
+        if let q = Interpreter.groups("(?:type|insert|paste)(?: out| in)? (?:my |the )?(.+?)(?: snippet)?", plain)?[1], let s = settings.snippets.first(where: { !Interpreter.squash(q).isEmpty && Interpreter.squash($0.keyword) == Interpreter.squash(q) }) { return .ability(.type(s.text)) }
         if let q = Interpreter.groups("(?:type|write)(?: out)?[:,]? (.+)", t)?[1], !["what i say", "everything i say"].contains(Interpreter.clean(q).lowercased()) { return .ability(.type(q)) }
         if let q = Interpreter.groups("large type[:,]? (.+)", t)?[1] ?? Interpreter.groups("show (.+) in large type", t)?[1] { return .largeType(q) }
         return nil
@@ -2719,7 +2721,7 @@ struct CommandHistory: Codable, Equatable {
         !actions.contains {
             guard case .tool(let t) = $0 else { return false }
             switch t {
-            case .terminal, .translate, .passwords, .history, .clearHistory, .ability(.type), .ability(.edit), .ability(.write), .ability(.people): return true
+            case .terminal, .translate, .passwords, .history, .clearHistory, .ability(.type), .ability(.edit), .ability(.write), .ability(.people), .ability(.keep): return true
             default: return false
             }
         }

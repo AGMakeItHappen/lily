@@ -2,6 +2,14 @@
 
 Every change to Lily, newest first.
 
+## 3.1 (26 December 2026)
+
+New:
+
+- **Remembering.** `remember that my parking spot is 42`, and later `what's my parking spot`. It stays on your Mac as plain text, so passwords and card numbers are refused.
+- **Saving pages.** `save this page as recipes`, and then `open recipes`.
+- **Snippets by voice.** `save this as a snippet called address` keeps the selected text, and `type my address` types it.
+
 ## 3.0 (26 December 2026)
 
 New:

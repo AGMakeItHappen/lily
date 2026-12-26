@@ -89,6 +89,7 @@ enum Abilities {
         case .later(.add(let c, let s)): return Later.shared.add(c, s)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .keep(let j): return await KeepRunner.run(j)
         case .lines(let j): return await Selection.run(j)
         case .stay: return BarModel.shared.stay()
         case .newName(let n):

@@ -54,6 +54,7 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `search cute cats` / `search wikipedia for foxes` / `cats on reddit` / `images of cats` | Searches there. Add your own places in Settings > Names |
 | `videos about origami` | Shows YouTube results inside the interface |
 | `fluffy cats` | Lists where it could look. Answer with "YouTube" or "number two" |
+| `save this page as recipes` | Then `open recipes` goes there |
 | `directions to the airport` / `news about space` | Google Maps and Google News |
 | `find resume` | Lists files with that name. Space previews one, Tab shows more to do |
 | `close everything except Notes` / `hide everything else` | Closing asks first |
@@ -122,6 +123,7 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `type Hello, how are you?` / `start dictating` / `scratch that` | Types in the app in front. Dictating goes on until you say `stop dictating` |
 | `press command shift T` / `press down five times` / `press enter` | Presses keys |
 | `copy that` / `paste` / `undo` / `new tab` / `close tab` / `refresh` / `go back` / `full screen` / `zoom in` / `go to the top` | Everyday shortcuts, by name |
+| `save this as a snippet called address` / `type my address` | Keeps the selected text under a name, and types it whenever you ask |
 | `insert very before good` / `put a comma after hello` / `capitalize the word london` | Changes words that are already there |
 | `select from hello to goodbye` / `delete the last sentence` | Whole stretches of text |
 | `sort these lines` / `number these lines` / `make this a list` / `remove duplicate lines` / `join these lines` | Tidies the selected lines |
@@ -159,6 +161,7 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `schedule lunch with Sam on Friday at 1` / `book a call tomorrow from 3 to 4 pm` | Adds an event, and says so if you already have something then |
 | `what are my reminders` / `mark call mum as done` | Shows them and ticks them off |
 | `note call the bank` / `add milk and eggs to my shopping list` / `what's on my shopping list` / `take milk off my shopping list` | Notes and lists by any name |
+| `remember that my parking spot is 42` / `what's my parking spot` / `where did I park` | Keeps what you tell it, on this Mac only. `what did I ask you to remember` shows it all, `forget my parking spot` drops it |
 | `text Anna I'm running late` / `email Anna about lunch` / `call Anna` / `facetime Anna` | Finds them in your contacts and gets it ready. You always send it yourself |
 | `how long until 5 pm` | Or until a date |
 | `events` / `briefing` / `battery` / `what time is it` | Your day and your Mac |
