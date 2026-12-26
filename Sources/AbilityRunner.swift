@@ -108,6 +108,19 @@ enum Abilities {
         case .later(.stop(let c)): return Later.shared.stop(c)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .relaunch(let app):
+            let old = AppCatalog.runningApps.filter { $0.bundleURL?.path == app.path }
+            old.forEach { $0.terminate() }
+            // An app that asks about unsaved work is left alone until it is answered.
+            for _ in 0..<40 where old.contains(where: { !$0.isTerminated }) { try? await Task.sleep(for: .milliseconds(250)) }
+            guard old.allSatisfy(\.isTerminated) else { return .failed("\(app.name) hasn't closed. It may be asking you something. If it is stuck, say \u{201C}force quit \(app.name)\u{201D}") }
+            let out = await Runner.run(.openApp(app), interpreter: model.interpreter)
+            if case .failed = out { return out }
+            return .done(old.isEmpty ? "\(app.name) wasn't open, so I opened it" : "Restarted \(app.name)")
+        case .beside(let app):
+            guard let front = GuardedInput.frontApp(), let name = front.localizedName, let path = front.bundleURL?.path else { return .failed("No app is in front") }
+            guard path != app.path else { return .failed("\(app.name) is already in front") }
+            return await Layouts.place([AppPlace(app: app, place: .right), AppPlace(app: AppEntry(name: name, path: path), place: .left)])
         case .own(let j):
             let all = model.store.commands
             switch j {

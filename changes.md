@@ -9,6 +9,10 @@ New:
 - **Your own commands with a gap.** `when I say watch something, search YouTube for something`, and from then on `watch cooking videos`.
 - **Looking after your commands.** `show my commands`, `what happens when I say study time`, `rename the command study time to work time`.
 - **Windows.** `swap the windows` makes the last two change places. `which windows are open` lists them.
+- **Sums that go on.** After `what's 15 times 23`, say `add 5 to that`, `times 3` or `20 percent of that`.
+- **Apps that misbehave.** `restart Safari` closes it and opens it again. `Safari is frozen` offers to force quit it.
+- `side by side with Safari` puts Safari beside the app in front.
+- `my Mac is slow`, `change my wallpaper`, `show me how to tie a tie`, `how do you pronounce Worcestershire` and a few more everyday sentences.
 - `type hello world and press return` presses the key instead of writing the words.
 - `turn on night shift`, `invert colors`, `increase contrast` and the like open the page of System Settings where they are.
 

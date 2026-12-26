@@ -1565,6 +1565,10 @@ struct Interpreter {
         case "close everything", "close all apps", "close all", "quit everything", "quit all apps": return [.closeAll]
         default: break
         }
+        // "Restart Safari" and "Safari is frozen", only for names that fit an app well.
+        if let g = Interpreter.groups("(?:restart|relaunch|reboot|quit and reopen|close and reopen) (?:the )?(.+?)(?: app)?", text), let app = matches(g[1], in: apps, atLeast: 90).first?.0 { return [.tool(.ability(.relaunch(app)))] }
+        if let g = Interpreter.groups("(?:the )?(.+?)(?: app)? (?:is|has|isn't|is not|won't|keeps) (?:frozen|frozen up|stuck|not responding|responding|crashed|hanging|hung|hanging up|close|quit)(?: again)?", text.replacingOccurrences(of: "\u{2019}", with: "'")),
+           text.range(of: "is responding|has close|has quit|keeps (?:close|quit)|is close|is quit", options: [.regularExpression, .caseInsensitive]) == nil, let app = matches(g[1], in: running, atLeast: 90).first?.0 { return [.forceQuit(app)] }
         // Taking the wrong one out would be worse than none, so the name has to fit exactly.
         if let g = Interpreter.groups("(?:delete|remove) (?:the |my )?command (?:called |named )?(.+)|(?:delete|remove) (?:the |my )?(.+) command", text) {
             let name = g[1].isEmpty ? g[2] : g[1], key = Interpreter.squash(name)
@@ -2288,7 +2292,7 @@ enum Answers {
         var t = raw.lowercased()
         for lead in ["what is ", "what's ", "whats ", "how much is ", "calculate ", "convert "] where t.hasPrefix(lead) { t = String(t.dropFirst(lead.count)) }
         t = t.trimmingCharacters(in: CharacterSet(charactersIn: " =?"))
-        return days(t, now: now) ?? zone(t, now: now) ?? conversion(t) ?? sum(t) ?? Sums.answer(raw, now: now)
+        return days(t, now: now) ?? zone(t, now: now) ?? conversion(t) ?? sum(t) ?? Sums.answer(raw, now: now) ?? Sums.following(raw, now: now)
     }
 
     /// Abbreviations clash around the world. IST here is India, CST is Chicago, and EST and EDT both follow New York.

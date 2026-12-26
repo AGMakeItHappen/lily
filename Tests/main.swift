@@ -807,6 +807,29 @@ for (a, b) in [("which windows are open", "windows"), ("switch to the other wind
 // Typing and then a key
 for s in ["type hello world and press return", "type hello world then hit enter", "write hello world and send it"] { check(i.parse(s)?.count == 2 && i.parse(s)?.first == .tool(.ability(.type("hello world"))) && i.parse(s)?.last == i.parse("press return")?.first, "\(s): \(String(describing: i.parse(s)))") }
 check(i.parse("type I went home and pressed return")?.count == 1, "words stay words")
+// Sums that go on from the last answer
+do {
+    let now = Date()
+    Sums.last = nil
+    check(Answers.answer("add 5 to that", now: now) == nil && Answers.answer("times 3", now: now) == nil, "nothing to go on from")
+    Sums.keep("1,200", now: now)
+    for (s, a) in [("add 5 to that", 1205.0), ("plus five", 1205), ("minus 200", 1000), ("take 100 from that", 1100), ("times 3", 3600), ("multiply that by two", 2400), ("divide it by 4", 300), ("what's 20 percent of that", 240), ("20 percent off that", 960), ("add 10 percent", 1320), ("double it", 2400), ("half of that", 600), ("and then plus 1", 1201)] {
+        check(Answers.answer(s, now: now) == Calculator.show(a), "\(s): \(String(describing: Answers.answer(s, now: now)))")
+    }
+    check(Answers.answer("divide that by 0", now: now) == nil && Answers.answer("add milk to that", now: now) == nil, "not a sum")
+    check(Answers.answer("double it", now: now.addingTimeInterval(700)) == nil, "forgotten after a while")
+    Sums.keep("hello", now: now); check(Sums.last?.value == 1200, "words aren't kept")
+    Sums.last = nil
+}
+// Restarting apps, and one beside the app in front
+do {
+    let safari = i.apps.first { $0.name == "Safari" }!
+    able(.relaunch(safari), "restart Safari", "relaunch safari", "quit and reopen safari"); able(.beside(safari), "side by side with safari", "put safari next to this", "put this next to safari")
+    check(i.parse("restart my mac") != i.parse("restart safari") && i.parse("restart") != i.parse("restart safari"), "restarting the Mac is something else")
+    if let app = i.running.first { check(i.parse("\(app.name) is frozen") == [.forceQuit(app)] && i.parse("\(app.name) isn't responding") == [.forceQuit(app)] && i.parse("\(app.name) is responding") != [.forceQuit(app)], "frozen: \(String(describing: i.parse("\(app.name) is frozen")))") }
+    check(i.parse("the lake is frozen")?.contains { if case .forceQuit = $0 { return true }; return false } != true, "a lake isn't an app")
+}
+for (a, b) in [("my mac is so slow", "why is my mac slow"), ("change my wallpaper", "wallpaper settings")] { check(i.parse(a) == i.parse(b) && i.parse(a) != nil, "\(a) is \(b)") }
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")

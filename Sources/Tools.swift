@@ -16,6 +16,7 @@ enum Tools {
         case .copy(let text, let name):
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
+            if text == name { Sums.keep(text) }
             return .done(text == name ? "Copied \(name)" : "Copied")
         case .snippets:
             if model.settings.snippets.isEmpty { SettingsWindow.show(tab: 5); return .done("") }

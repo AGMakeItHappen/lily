@@ -2,6 +2,38 @@ import Foundation
 
 /// Sums the way people say them, and times and dates that need a little counting.
 enum Sums {
+    /// The last answer, so that "add 5 to that" means something. It is forgotten after ten minutes.
+    static var last: (value: Double, at: Date)?
+    static func keep(_ text: String, now: Date = Date()) {
+        if let v = Double(text.replacingOccurrences(of: ",", with: "")), v.isFinite { last = (v, now) }
+    }
+
+    /// "add 5 to that", "times 3", "20 percent off that"
+    static func following(_ raw: String, now: Date) -> String? {
+        guard let last, now.timeIntervalSince(last.at) < 600 else { return nil }
+        var t = raw.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " ?.="))
+        for lead in ["and ", "then ", "now ", "okay ", "what is ", "what's ", "whats "] where t.hasPrefix(lead) { t = String(t.dropFirst(lead.count)) }
+        let words: [String: Double] = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "twenty": 20, "a hundred": 100, "a thousand": 1000]
+        let n = "(-?[0-9][0-9,]*(?:\\.[0-9]+)?|" + words.keys.sorted { $0.count > $1.count }.joined(separator: "|") + ")", that = "(?:that|it|the (?:answer|result))", per = " ?(?:%|percent|per cent)"
+        func groups(_ p: String) -> [String]? { Interpreter.groups(p, t) }
+        func v(_ s: String) -> Double { words[s] ?? Double(s.replacingOccurrences(of: ",", with: "")) ?? .nan }
+        let x = last.value
+        var out: Double?
+        if let g = groups("(?:add|plus) \(n)\(per)(?: to \(that))?|\(that) plus \(n)\(per)") { out = x * (1 + v(g[1] + g[2]) / 100) }
+        else if let g = groups("(?:take|subtract|minus) \(n)\(per)(?: (?:from|off) \(that))?|\(n)\(per) off \(that)|\(that) minus \(n)\(per)") { out = x * (1 - v(g[1] + g[2] + g[3]) / 100) }
+        else if let g = groups("\(n)\(per) of \(that)") { out = x * v(g[1]) / 100 }
+        else if let g = groups("(?:add \(n) to \(that)|(?:\(that) )?plus \(n))") { out = x + v(g[1] + g[2]) }
+        else if let g = groups("(?:(?:subtract|take|take away) \(n) (?:from|off) \(that)|(?:\(that) )?minus \(n))") { out = x - v(g[1] + g[2]) }
+        else if let g = groups("(?:multiply \(that) by \(n)|(?:\(that) )?(?:times|multiplied by) \(n))") { out = x * v(g[1] + g[2]) }
+        else if let g = groups("(?:(?:divide|split) \(that) by \(n)|(?:\(that) )?divided by \(n))") { let d = v(g[1] + g[2]); out = d == 0 ? nil : x / d }
+        else if groups("double \(that)|twice \(that)") != nil { out = x * 2 }
+        else if groups("triple \(that)") != nil { out = x * 3 }
+        else if groups("halve \(that)|half (?:of )?\(that)") != nil { out = x / 2 }
+        else if let g = groups("round \(that)(?: (up|down|off))?") { out = g[1] == "up" ? x.rounded(.up) : g[1] == "down" ? x.rounded(.down) : x.rounded() }
+        guard let out, out.isFinite else { return nil }
+        return Calculator.show(out)
+    }
+
     static func answer(_ raw: String, now: Date) -> String? {
         var t = raw.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " ?.="))
         for lead in ["what is ", "what's ", "whats ", "what are ", "how much is ", "how many is ", "calculate ", "work out ", "tell me ", "the "] where t.hasPrefix(lead) { t = String(t.dropFirst(lead.count)) }

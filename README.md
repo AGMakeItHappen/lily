@@ -206,6 +206,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `when I say watch something, search YouTube for something` | Teaches a command with a gap. Then `watch cooking videos` works. `someone`, `somewhere` and `anything` are gaps too |
 | `show my commands` / `what happens when I say study time` / `rename the command study time to work time` / `delete the command study time` | Looks after your own commands |
 | `type hello world and press return` | Types, then presses the key |
+| `restart Safari` / `Safari is frozen` | Closes an app and opens it again / force quits it, after asking |
+| `side by side with Safari` | The app in front goes on the left, Safari on the right |
+| `what's 15 times 23` | Works it out. Then "add 5 to that", "times 3" or "20 percent of that" goes on from the answer |
 | `swap the windows` | The two you used last change places |
 | `every 20 minutes remind me to look away` / `every hour say drink water` / `eye breaks` | Again and again while Lily is open, and only while you're at the Mac. `stop reminding me` ends it |
 | `every weekday at 9 open Notes` / `every day at 3 remind me to drink water` / `routines` | Does it by itself while Lily is open |
