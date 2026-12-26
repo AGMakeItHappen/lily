@@ -10,6 +10,9 @@ New:
 - **Looking after your commands.** `show my commands`, `what happens when I say study time`, `rename the command study time to work time`.
 - **Windows.** `swap the windows` makes the last two change places. `which windows are open` lists them.
 - **Sums that go on.** After `what's 15 times 23`, say `add 5 to that`, `times 3` or `20 percent of that`.
+- **More about the weather.** `what should I wear today`, `is it windy`, `how humid is it`, `what's the UV index`, `air quality in Delhi`.
+- **The moon.** `when is the next full moon`, `what's the moon phase`. Worked out on your Mac.
+- **In the browser.** `mute this tab`, `pin this tab`, `duplicate this tab`, `close the other tabs`, `go to the address bar`, `show my history`, `print this page`.
 - **Apps that misbehave.** `restart Safari` closes it and opens it again. `Safari is frozen` offers to force quit it.
 - `side by side with Safari` puts Safari beside the app in front.
 - `my Mac is slow`, `change my wallpaper`, `show me how to tie a tie`, `how do you pronounce Worcestershire` and a few more everyday sentences.

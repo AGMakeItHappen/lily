@@ -2292,7 +2292,7 @@ enum Answers {
         var t = raw.lowercased()
         for lead in ["what is ", "what's ", "whats ", "how much is ", "calculate ", "convert "] where t.hasPrefix(lead) { t = String(t.dropFirst(lead.count)) }
         t = t.trimmingCharacters(in: CharacterSet(charactersIn: " =?"))
-        return days(t, now: now) ?? zone(t, now: now) ?? conversion(t) ?? sum(t) ?? Sums.answer(raw, now: now) ?? Sums.following(raw, now: now)
+        return days(t, now: now) ?? zone(t, now: now) ?? conversion(t) ?? sum(t) ?? Sums.answer(raw, now: now) ?? Sums.following(raw, now: now) ?? Moon.answer(raw, now: now)
     }
 
     /// Abbreviations clash around the world. IST here is India, CST is Chicago, and EST and EDT both follow New York.

@@ -95,10 +95,15 @@ enum Sky {
         var results: [Place]?
     }
     private struct Forecast: Decodable {
-        struct Now: Decodable { var temperature_2m: Double; var apparent_temperature: Double; var weather_code: Int }
-        struct Days: Decodable { var time: [String]; var weather_code: [Int]; var temperature_2m_max: [Double]; var temperature_2m_min: [Double]; var precipitation_probability_max: [Double?]; var sunrise: [String]; var sunset: [String] }
+        struct Now: Decodable { var temperature_2m: Double; var apparent_temperature: Double; var weather_code: Int; var relative_humidity_2m: Double?; var wind_speed_10m: Double?; var wind_gusts_10m: Double?; var wind_direction_10m: Double? }
+        struct Days: Decodable { var time: [String]; var weather_code: [Int]; var temperature_2m_max: [Double]; var temperature_2m_min: [Double]; var precipitation_probability_max: [Double?]; var sunrise: [String]; var sunset: [String]; var apparent_temperature_max: [Double?]?; var uv_index_max: [Double?]?; var wind_speed_10m_max: [Double?]?; var relative_humidity_2m_mean: [Double?]? }
         var current: Now
         var daily: Days
+    }
+
+    private struct Air: Decodable {
+        struct Now: Decodable { var us_aqi: Double? }
+        var current: Now
     }
 
     /// The time in a smaller place, by looking up where it is.
@@ -128,8 +133,8 @@ enum Sky {
             guard let p = places.results?.first else { return .failed("No place called \(city) was found") }
             let us = Locale.current.measurementSystem == .us
             let f: Forecast = try await Online.get("api.open-meteo.com", "/v1/forecast", [
-                "latitude": "\(p.latitude)", "longitude": "\(p.longitude)", "current": "temperature_2m,apparent_temperature,weather_code",
-                "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset", "forecast_days": "7", "timezone": "auto", "temperature_unit": us ? "fahrenheit" : "celsius"])
+                "latitude": "\(p.latitude)", "longitude": "\(p.longitude)", "current": "temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m", "wind_speed_unit": us ? "mph" : "kmh",
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,apparent_temperature_max,uv_index_max,wind_speed_10m_max,relative_humidity_2m_mean", "forecast_days": "7", "timezone": "auto", "temperature_unit": us ? "fahrenheit" : "celsius"])
             let d = f.daily
             if let w = q.weekday, let n = d.time.indices.first(where: { weekday(d.time[$0]) == w }) { q.day = n }
             guard d.time.indices.contains(q.day), d.weather_code.count == d.time.count, d.temperature_2m_max.count == d.time.count, d.temperature_2m_min.count == d.time.count, d.precipitation_probability_max.count == d.time.count else { return .failed("The forecast isn't available right now") }
@@ -145,6 +150,29 @@ enum Sky {
             case .sun:
                 guard d.sunrise.indices.contains(q.day), d.sunset.indices.contains(q.day), let up = hour(d.sunrise[q.day]), let down = hour(d.sunset[q.day]) else { return .failed("I can't tell for \(p.name)") }
                 line = "In \(p.name) the sun comes up at \(up) and goes down at \(down) \(day)"
+            case .wind:
+                let unit = us ? "mph" : "km/h", strong = us ? 25.0 : 40
+                guard let most = d.wind_speed_10m_max.flatMap({ $0.indices.contains(q.day) ? $0[q.day] : nil }) else { return .failed("I can't tell for \(p.name)") }
+                if q.day == 0, let v = f.current.wind_speed_10m {
+                    line = "The wind in \(p.name) is \(Int(v.rounded())) \(unit) from the \(WeatherQuestion.from(f.current.wind_direction_10m ?? 0)), with gusts of \(Int((f.current.wind_gusts_10m ?? v).rounded())). It reaches \(Int(most.rounded())) \(unit) today\(most >= strong ? ", which is strong" : "")"
+                } else { line = "The wind in \(p.name) reaches \(Int(most.rounded())) \(unit) \(day)\(most >= strong ? ", which is strong" : "")" }
+            case .damp:
+                let then = d.relative_humidity_2m_mean.flatMap { $0.indices.contains(q.day) ? $0[q.day] : nil }
+                guard let v = q.day == 0 ? f.current.relative_humidity_2m : then else { return .failed("I can't tell for \(p.name)") }
+                line = "The humidity in \(p.name) \(q.day == 0 ? "is" : "will be about") \(Int(v.rounded()))%\(q.day == 0 ? "" : " " + day)"
+            case .uv:
+                guard let v = d.uv_index_max.flatMap({ $0.indices.contains(q.day) ? $0[q.day] : nil }) else { return .failed("I can't tell for \(p.name)") }
+                line = "The UV index in \(p.name) reaches \(Int(v.rounded())) \(day). That is \(WeatherQuestion.burn(v))"
+            case .air:
+                guard q.day == 0 else { return .failed("I can only tell how the air is now") }
+                let air: Air = try await Online.get("air-quality-api.open-meteo.com", "/v1/air-quality", ["latitude": "\(p.latitude)", "longitude": "\(p.longitude)", "current": "us_aqi"])
+                guard let v = air.current.us_aqi else { return .failed("I can't tell for \(p.name)") }
+                line = "The air in \(p.name) is \(WeatherQuestion.breath(Int(v.rounded()))), at \(Int(v.rounded())) on the US index"
+            case .wear:
+                let then = d.apparent_temperature_max.flatMap { $0.indices.contains(q.day) ? $0[q.day] : nil }
+                let feels: Double = q.day == 0 ? f.current.apparent_temperature : then ?? d.temperature_2m_max[q.day]
+                let gust: Double = d.wind_speed_10m_max.flatMap { $0.indices.contains(q.day) ? $0[q.day] : nil } ?? 0
+                line = "It \(q.day == 0 ? "feels like" : "will feel like up to") \(deg(feels)) in \(p.name)\(q.day == 0 ? "" : " " + day). " + WeatherQuestion.clothes(us ? (feels - 32) / 1.8 : feels, rain: rain(q.day), windy: gust >= (us ? 25 : 40))
             case .general where q.day == 0:
                 line = "\(deg(f.current.temperature_2m)) in \(p.name), \(WeatherCenter.words(f.current.weather_code).0.lowercased()). It feels like \(deg(f.current.apparent_temperature)). \(deg(d.temperature_2m_min[0])) to \(deg(d.temperature_2m_max[0])) today, with a \(rain(0))% chance of rain"
             case .general:

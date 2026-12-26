@@ -830,6 +830,22 @@ do {
     check(i.parse("the lake is frozen")?.contains { if case .forceQuit = $0 { return true }; return false } != true, "a lake isn't an app")
 }
 for (a, b) in [("my mac is so slow", "why is my mac slow"), ("change my wallpaper", "wallpaper settings")] { check(i.parse(a) == i.parse(b) && i.parse(a) != nil, "\(a) is \(b)") }
+// The wind, the air, what to wear, and the moon
+func sky(_ k: WeatherQuestion.Kind, city: String? = nil, day: Int = 0, _ all: String...) { for s in all { let w = WeatherQuestion.parse(s); check(w?.kind == k && w?.city == city && w?.day == day && i.parse(s) == [.tool(.ability(.weather(w!)))], "\(s): \(String(describing: w)) \(String(describing: i.parse(s)))") } }
+sky(.wind, "is it windy", "how windy is it", "what's the wind speed"); sky(.damp, "how humid is it", "what's the humidity"); sky(.uv, "what's the uv index", "do I need sunscreen"); sky(.air, "how is the air quality", "air quality", "is the air clean"); sky(.wear, "what should I wear today", "do I need a jacket")
+sky(.air, city: "Delhi", "air quality in Delhi"); sky(.wear, day: 1, "what should I wear tomorrow"); sky(.wind, day: 1, "will it be windy tomorrow"); sky(.rain, "should I bring an umbrella", "is it going to rain")
+check(WeatherQuestion.clothes(-4, rain: 10, windy: false).contains("heavy coat") && WeatherQuestion.clothes(12, rain: 70, windy: false) == "Wear a jacket. Take an umbrella too." && WeatherQuestion.clothes(33, rain: 0, windy: true).hasSuffix("It is windy."), "clothes")
+check(WeatherQuestion.breath(51) == "acceptable" && WeatherQuestion.breath(180) == "unhealthy" && WeatherQuestion.from(187) == "south" && WeatherQuestion.from(350) == "north" && WeatherQuestion.burn(1.4).hasPrefix("low"), "words for the air")
+do {
+    let iso = ISO8601DateFormatter()
+    func off(_ after: String, _ full: Bool, _ real: String) -> Double { abs(Moon.next(full: full, after: iso.date(from: after)!).timeIntervalSince(iso.date(from: real)!)) }
+    check(off("2026-12-01T00:00:00Z", true, "2026-12-24T01:28:00Z") < 300 && off("2024-04-01T00:00:00Z", false, "2024-04-08T18:21:00Z") < 300 && off("2025-01-01T00:00:00Z", true, "2025-01-13T22:27:00Z") < 300, "full and new moons")
+    let d = iso.date(from: "2025-01-03T12:00:00Z")!
+    check(Moon.phase(d) == "Waxing crescent" && Moon.phase(d.addingTimeInterval(10 * 86400)) == "Full moon" && Moon.phase(d.addingTimeInterval(22 * 86400)) == "Waning crescent", "phases")
+    for s in ["when is the next full moon", "what's the moon phase", "is it a full moon tonight", "when is the new moon"] { check(Answers.answer(s, now: d) != nil, s) }
+}
+check(i.parse("print this page") == i.parse("print") && i.parse("go to the address bar") != nil && i.parse("mute this tab") == [.tool(.ability(.menu("mute tab")))], "in the browser")
+check(i.parse("history") != i.parse("show my history"), "the history menu stays")
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")
