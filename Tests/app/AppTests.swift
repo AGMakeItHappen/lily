@@ -1,3 +1,4 @@
+import PDFKit
 import AppKit
 import SwiftUI
 
@@ -134,6 +135,42 @@ enum AppTests {
             check(text(Later.shared.stop("water")) == "Stopped: Drink water" && Later.shared.items.map(\.command) == ["mute"], "stopping leaves planned commands alone")
             _ = Later.shared.cancel("")
             check(text(TimeKeeper.shared.run(.top(.today))).contains("keep track of my time"), "time is not counted until asked")
+        }
+        do {
+            let box = store.root.appendingPathComponent("pictures")
+            try? FileManager.default.createDirectory(at: box, withIntermediateDirectories: true)
+            /// Wider than high, red on the left. `turned` says that it has to be turned right to be upright.
+            func draw(_ name: String, _ w: Int, _ h: Int, turned: Bool = false, place: Bool = false, words: String = "") -> URL {
+                let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                c.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+                if words.isEmpty { c.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w / 2, height: h)) } else {
+                    NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
+                    (words as NSString).draw(at: NSPoint(x: 40, y: h / 2), withAttributes: [.font: NSFont.systemFont(ofSize: 60), .foregroundColor: NSColor.black]); NSGraphicsContext.restoreGraphicsState()
+                }
+                let u = box.appendingPathComponent(name), d = CGImageDestinationCreateWithURL(u as CFURL, (name.hasSuffix("png") ? "public.png" : "public.jpeg") as CFString, 1, nil)!
+                var p: [CFString: Any] = [kCGImagePropertyOrientation: turned ? 6 : 1]
+                if place { p[kCGImagePropertyGPSDictionary] = [kCGImagePropertyGPSLatitude: 10.5, kCGImagePropertyGPSLatitudeRef: "N", kCGImagePropertyGPSLongitude: 20.5, kCGImagePropertyGPSLongitudeRef: "E"] as [CFString: Any] }
+                CGImageDestinationAddImage(d, c.makeImage()!, p as CFDictionary); CGImageDestinationFinalize(d)
+                return u
+            }
+            func size(_ u: URL?) -> [Int] { guard let u, let i = NSBitmapImageRep(data: (try? Data(contentsOf: u)) ?? Data()) else { return [] }; return [i.pixelsWide, i.pixelsHigh] }
+            func red(_ u: URL, _ x: Int, _ y: Int) -> Bool { guard let c = NSBitmapImageRep(data: (try? Data(contentsOf: u)) ?? Data())?.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }; return c.redComponent > 0.8 && c.greenComponent < 0.3 }
+            func make(_ f: [URL], _ j: PictureJob) -> [URL] { (try? Pictures.change(f, j)) ?? [] }
+            let a = draw("a.png", 400, 200), b = draw("b.jpg", 400, 200, turned: true, place: true), before = try? Data(contentsOf: b)
+            let j = make([a], .convert(.jpg)), up = make([b], .convert(.png)), again = make([a], .convert(.jpg))
+            check(j.map(\.lastPathComponent) == ["a.jpg"] && size(j.first) == [400, 200] && again.map(\.lastPathComponent) == ["a 2.jpg"], "converting: \(j) \(again)")
+            check(size(up.first) == [200, 400] && up.first.map { red($0, 100, 20) && !red($0, 100, 380) } == true, "a photo comes out upright: \(size(up.first))")
+            check(size(make([a], .percent(50)).first) == [200, 100] && size(make([a], .width(100)).first) == [100, 50] && make([a], .width(900)).isEmpty, "smaller")
+            let r = make([a], .turn(.right)), l = make([a], .turn(.left))
+            check(size(r.first) == [200, 400] && r.first.map { red($0, 100, 20) } == true && l.first.map { red($0, 100, 380) && !red($0, 100, 20) } == true, "turning right and left: \(NSBitmapImageRep(data: (try? Data(contentsOf: r[0])) ?? Data())?.colorAt(x: 100, y: 20)?.usingColorSpace(.sRGB)?.description ?? "none") \(r.first.map { [red($0, 100, 20), red($0, 100, 380)] } ?? []) \(l.first.map { [red($0, 100, 20), red($0, 100, 380)] } ?? [])")
+            let gone = make([b], .forgetPlace)
+            check(Pictures.place(b) && gone.first.map { !Pictures.place($0) } == true && size(gone.first) == size(b) && (try? Data(contentsOf: b)) == before, "the location goes and the first file stays: \(Pictures.place(b)) \(gone.map { ($0.lastPathComponent, Pictures.place($0), size($0)) }) \(size(b))")
+            check(up.first.map(Pictures.place) == true && make([a, box.appendingPathComponent("missing.png")], .percent(50)).isEmpty, "all of them or none")
+            let one = make([a, b], .combine), pages = one.first.flatMap { PDFDocument(url: $0) }
+            check(pages?.pageCount == 2 && make(one + [a], .combine).first.flatMap { PDFDocument(url: $0) }?.pageCount == 3, "one PDF: \(pages?.pageCount ?? 0)")
+            check(make(one, .convert(.jpg)).count == 2 && make(one, .turn(.right)).first.flatMap { PDFDocument(url: $0)?.page(at: 0)?.rotation } == 90, "pages of a PDF")
+            let w = draw("w.png", 1000, 300, words: "Lily reads pictures")
+            check((try? Pictures.text([w])) == "Lily reads pictures" && (try? Pictures.text(make([w, w], .combine)))?.contains("Lily reads pictures") == true, "text in pictures: \((try? Pictures.text([w])) ?? "nothing")")
         }
         check(Eyedropper.hex(NSColor(srgbRed: 1, green: 0.5, blue: 0, alpha: 1)) == "#FF8000", "the code of a color")
         check(CheckRunner.make(String(repeating: "x", count: 5000)) == nil, "too long for a code")

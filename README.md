@@ -83,6 +83,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `skip ahead 30 seconds` / `go back 10 seconds` / `turn on captions` / `make the video full screen` / `play at double speed` | Steers YouTube, Netflix (skipping, full screen, muting) and QuickTime Player. Skipping also works for songs in Spotify and Music. YouTube's speed keys need a keyboard where Shift and the full stop make `>` |
 | `send this page to mum` / `email this page to Anna` / `copy the link` / `translate this page to Spanish` | The page in front. You press Send yourself, and translating opens it in Google Translate |
 | `how fast is my internet` / `is my wifi working` | The Mac's own speed test, which uses data like any other |
+| `convert this to jpg` / `make this picture smaller` / `rotate this picture` / `resize this picture to 1200 pixels` | Pictures selected in the Finder. Each becomes a new file, and the old one stays |
+| `combine these pdfs` / `make a pdf from these pictures` / `copy the text from this pdf` | PDFs and scans, all on your Mac |
+| `remove the location from this photo` | Takes out where it was taken, before you share it |
 | `why is my mac slow` / `what's using my memory` / `how much storage is left` / `what's my ip address` / `uptime` | How the Mac is doing |
 | `tell me when the battery is at 80` / `warn me when the battery is low` / `tell me when my download is finished` | Speaks up when it happens |
 | `check permissions` | What works, what doesn't, and where to switch it on |

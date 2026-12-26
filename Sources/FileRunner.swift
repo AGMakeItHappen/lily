@@ -5,7 +5,7 @@ enum FileRunner {
     private static var last: [(from: URL, to: URL)] = []
 
     /// What is selected in the Finder. macOS asks once whether Lily may talk to it.
-    private static func selected() async -> Result<[URL], Files.Problem> {
+    static func selected() async -> Result<[URL], Files.Problem> {
         let script = "with timeout of 10 seconds\ntell application id \"com.apple.finder\"\nset out to \"\"\nrepeat with f in (get selection)\nset out to out & POSIX path of (f as alias) & linefeed\nend repeat\nreturn out\nend tell\nend timeout"
         let (text, code) = await AppleMusic.ask(script)
         if code == -1743 { return .failure(.init(text: "Lily isn't allowed to ask the Finder what is selected. Switch it on in System Settings > Privacy & Security > Automation")) }

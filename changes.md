@@ -2,6 +2,14 @@
 
 Every change to Lily, newest first.
 
+## 3.5 (26 December 2026)
+
+New:
+
+- **Pictures.** Select some in the Finder and say `convert this to jpg`, `make this picture smaller`, `resize this picture to 1200 pixels` or `rotate this picture`. Each change is a new file, and the old one is never touched.
+- **PDFs and scans.** `combine these pdfs`, `make a pdf from these pictures`, `copy the text from this pdf`.
+- **Private photos.** `remove the location from this photo` before you share it.
+
 ## 3.4 (26 December 2026)
 
 New:
