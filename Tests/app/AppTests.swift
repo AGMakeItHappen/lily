@@ -78,6 +78,19 @@ enum AppTests {
         model.wake(); check(model.restsUntil == nil, "and wakes"); model.change { $0.micOn = false; $0.listensForName = true }
         if case .list(let t, let rows) = Checkup.run() { check(rows.count == 8 && !t.isEmpty && rows.allSatisfy { r in if case .tool(.pane(_, let id))? = r.actions.first { return URL(string: "x-apple.systempreferences:\(id)") != nil }; return false }, "the checkup: \(t)") } else { check(false, "the checkup") }
         if case .done = Later.shared.add("throwaway nothing", 3600), case .done(let t) = Later.shared.list(), case .done = Later.shared.cancel("throwaway") { check(t.contains("throwaway") && Later.shared.items.isEmpty, "planned and cancelled") } else { check(false, "planned") }
+        for t in ["https://example.com/a?b=c", "Grüße, 你好"] {
+            var back: [String]?
+            if let p = CheckRunner.make(t) { Task { back = (try? await CheckRunner.read(p)) ?? [] }; wait(15) { back != nil } }
+            check(back == [t], "a code there and back: \(back ?? [])")
+        }
+        check(CheckRunner.make(String(repeating: "x", count: 5000)) == nil, "too long for a code")
+        for j in [CheckJob.storage, .busy(memory: true), .busy(memory: false), .uptime] {
+            var said: String?
+            Task { if case .done(let t) = await CheckRunner.run(j) { said = t } else { said = "" } }
+            wait(15) { said != nil }
+            check(said?.isEmpty == false, "\(j)")
+            if ProcessInfo.processInfo.environment["ONLINE"] != nil { print("  ", said ?? "nothing") }
+        }
         check(Typist.knowsLetters, "every letter is on the keyboard in use")
         Hotkey.shared.pause()
         print("\(passed) passed, \(failed) failed")

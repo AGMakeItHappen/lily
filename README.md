@@ -90,6 +90,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `new folder called taxes on the desktop` / `move this file to documents` / `rename this file to report` / `how big is this file` | Works on what is selected in the Finder. `put it back` undoes it, and nothing is ever written over |
 | `go to sleep in 30 minutes` / `mute in 10 minutes` / `what's planned` | Any command, later |
 | `next song 3 times` / `mute, wait 5 seconds and unmute` | Repeats, or waits in between |
+| `why is my mac slow` / `what's using my memory` / `how much storage is left` / `what's my ip address` / `uptime` | How the Mac is doing |
+| `scan the qr code` / `make a qr code for example.com` | Reads one on the screen and shows where it leads before opening it, or makes one for your phone |
+| `make a strong password` / `make a password with 32 characters` | Copied, never shown, and left out of the clipboard history |
 | `every weekday at 9 open Notes` / `every day at 3 remind me to drink water` / `routines` | Does it by itself while Lily is open |
 | `clean dictation on` | Takes slips and false starts out of what you dictate (needs Apple Intelligence) |
 | `say dinner is ready` | Says it out loud |

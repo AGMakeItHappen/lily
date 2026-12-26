@@ -2,6 +2,14 @@
 
 Every change to Lily, newest first.
 
+## 2.1 (26 December 2026)
+
+New:
+
+- **How the Mac is doing.** `why is my mac slow` and `what's using my memory` name the busiest apps, `how much storage is left`, `what's my ip address`, `uptime`.
+- **QR codes.** `scan the qr code` reads one on the screen and shows which site it leads to before anything opens. `make a qr code for example.com` makes one for your phone.
+- **Passwords.** `make a strong password` copies a new random one, without showing it or keeping it in the clipboard history.
+
 ## 2.0 (26 December 2026)
 
 New:

@@ -52,6 +52,9 @@ enum Ability: Hashable {
     case findOnPage(String)
     case routine(RoutineJob)
     case later(LaterJob)
+    case check(CheckJob)
+    case code(CodeJob)
+    case password(Int)
     /// Between two other things.
     case wait(Double)
     case file(FinderJob)
@@ -103,6 +106,9 @@ enum Ability: Hashable {
         case .lastApp: return "Go back to the last app"
         case .words(let j): return j.title
         case .later(let j): return j.title
+        case .check(let j): return j.title
+        case .code(let j): return j.title
+        case .password(let n): return "Make a password with \(n) characters"
         case .wait(let s): return "Wait \(Span.words(s))"
         case .file(let j): return j.title
         case .checkup: return "Check what Lily may use"
@@ -149,6 +155,10 @@ enum Ability: Hashable {
         case .lastApp: return "The one you used before this"
         case .words: return "For whatever I hear wrong"
         case .later: return "While Lily is open"
+        case .check: return "This Mac"
+        case .code(.scan): return "Shows where it leads before opening it"
+        case .code: return "Shows it and copies it"
+        case .password: return "Copied, and never shown"
         case .wait: return "Then go on"
         case .file(let j): return j.changes ? "In the Finder" : "Your files"
         case .checkup: return "Permissions, and what each is for"
@@ -197,6 +207,10 @@ enum Ability: Hashable {
         case .lastApp: return "arrow.uturn.backward.square"
         case .words: return "ear"
         case .later, .wait: return "clock.arrow.circlepath"
+        case .check(.storage): return "internaldrive"
+        case .check: return "gauge.with.dots.needle.50percent"
+        case .code: return "qrcode"
+        case .password: return "key"
         case .file(.newFolder): return "folder.badge.plus"
         case .file(.trash): return "trash"
         case .file: return "doc"
@@ -248,6 +262,9 @@ enum Ability: Hashable {
         if said("(?:(?:turn|switch) off |stop )(?:clean|tidy|polished|smart) (?:dictation|dictating|typing)|(?:clean|tidy|polished|smart) (?:dictation|dictating|typing) off|(?:plain|normal|exact) dictation") { return .polish(false) }
         if said("(?:show |check |fix )?(?:the |my |your |lily's )*permissions?|(?:check ?up|check yourself|diagnose(?: yourself)?|are you (?:ok|okay|working|set up)|is everything (?:working|set up|ok|okay)|what(?:'s| is) (?:not working|missing)|why (?:can't|cannot|don't|won't) you (?:click|type|hear me|hear|listen|work|see|move the mouse).*|(?:you're|it's|this is) not working|this (?:doesn't|does not) work)") { return .checkup }
         if let g = Interpreter.groups("(?:wait|pause)(?: for)? (\(Span.pattern))", text), let s = Span.parse(g[1]), (0.1...120).contains(s) { return .wait(s) }
+        if let j = CheckJob.parse(text) { return .check(j) }
+        if let j = CodeJob.parse(text) { return .code(j) }
+        if let n = Password.parse(text) { return .password(n) }
         if let j = FinderJob.parse(text) { return .file(j) }
         if let j = PageJob.parse(text) { return .page(j) }
         if let j = MusicJob.parse(text) { return .music(j) }
@@ -898,7 +915,7 @@ enum Guide {
         ("fix the grammar", "Corrects the selected text", "typing writing editing selected text grammar spelling"), ("make this more polite", "Or shorter, simpler, friendlier, formal", "typing writing editing selected text"), ("summarize this", "The selected text, or the whole page", "reading selected text writing page article internet"), ("what does this page say about prices", "Answers from the page in front", "reading page article internet questions"), ("read this page", "Out loud", "reading page article internet"), ("how long is this article", "In words and minutes", "reading page article internet"), ("write an email to my boss saying I'm sick today", "A draft to copy", "writing email message draft"), ("read this to me", "Reads the selected text aloud", "reading selected text words"), ("make this uppercase", "Changes the selected text", "typing writing editing selected text"), ("translate this to French", "Translates the selected text", "selected text words language"),
         ("note call the bank on Monday", "Keeps a note", "notes writing lists remember"), ("add milk and eggs to my shopping list", "Any list you like", "lists shopping notes remember"), ("what's on my shopping list", "Shows or reads it", "lists shopping"),
         ("clipboard", "What you copied, once switched on", "clipboard editing"), ("emoji heart", "Finds an emoji", "typing words"), ("copy text from screen", "Reads text in pictures", "screen clipboard"), ("flip a coin", "Heads or tails", "fun chance"),
-        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("go to sleep in 30 minutes", "Any command, later", "time commands automatic later mac sleep"), ("next song 3 times", "Repeats a command", "commands music playing"), ("every weekday at 9 open Notes", "Does it by itself, at that time", "routines time commands automatic every day"), ("every day at 3 remind me to drink water", "Says it out loud", "routines time reminders automatic every day"), ("routines", "What runs by itself", "routines commands automatic"), ("say dinner is ready", "Out loud", "lily voice speak"), ("when you hear motion, I mean Notion", "Corrects a word I hear wrong", "lily voice words hearing teach"), ("learn the word Kubernetes", "So that I listen for it", "lily voice words hearing teach"), ("run my good night shortcut", "Anything from Apple's Shortcuts app", "apple shortcuts home lights commands apps"), ("show my shortcuts", "The ones you have", "apple shortcuts commands"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check permissions", "What works, what doesn't and how to fix it", "lily help permissions microphone"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
+        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("why is my mac slow", "What keeps it busy right now", "mac cpu memory processor"), ("how much storage is left", "On this Mac", "mac disk space files"), ("scan the qr code", "On the screen, and shows where it leads", "screen codes"), ("make a qr code for example.com", "To open something on your phone", "codes phone"), ("make a strong password", "Copied, and left out of the clipboard history", "clipboard password"), ("go to sleep in 30 minutes", "Any command, later", "time commands automatic later mac sleep"), ("next song 3 times", "Repeats a command", "commands music playing"), ("every weekday at 9 open Notes", "Does it by itself, at that time", "routines time commands automatic every day"), ("every day at 3 remind me to drink water", "Says it out loud", "routines time reminders automatic every day"), ("routines", "What runs by itself", "routines commands automatic"), ("say dinner is ready", "Out loud", "lily voice speak"), ("when you hear motion, I mean Notion", "Corrects a word I hear wrong", "lily voice words hearing teach"), ("learn the word Kubernetes", "So that I listen for it", "lily voice words hearing teach"), ("run my good night shortcut", "Anything from Apple's Shortcuts app", "apple shortcuts home lights commands apps"), ("show my shortcuts", "The ones you have", "apple shortcuts commands"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check permissions", "What works, what doesn't and how to fix it", "lily help permissions microphone"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
     ]
 
     /// The examples about something, the closest first. Without a topic, one of each kind.

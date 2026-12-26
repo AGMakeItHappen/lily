@@ -75,6 +75,9 @@ enum Abilities {
         case .file(let j): return await FileRunner.run(j)
         case .later(.add(let c, let s)): return Later.shared.add(c, s)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
+        case .check(let j): return await CheckRunner.run(j)
+        case .code(let j): return await CheckRunner.run(j)
+        case .password(let n): return CheckRunner.password(n)
         case .later(.list): return Later.shared.list()
         case .wait(let s):
             try? await Task.sleep(nanoseconds: UInt64(s * 1e9))

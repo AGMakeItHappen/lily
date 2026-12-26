@@ -540,6 +540,18 @@ expect("next song 3 times", Array(repeating: i.parse("next song")![0], count: 3)
 late("open notes and mute", 600, "in 10 minutes open notes and mute"); check(LaterJob.parse("log out in 10 minutes", i) == nil && LaterJob.parse("close everything in 10 minutes", i) == nil, "nothing that asks first")
 expect("mute, wait 2 seconds and unmute", [.system(.mute(true)), .tool(.ability(.wait(2))), .system(.mute(false))])
 check(OverlayAnswer.parse("drag 3 to 14") == .drag(3, 14) && OverlayAnswer.parse("move twelve onto five") == .drag(12, 5) && OverlayAnswer.parse("drag 3 to 3") == nil && OverlayAnswer.parse("click 12") == .pick(12, .left), "dragging between numbers")
+// The Mac's state, codes and passwords
+able(.check(.storage), "how much storage is left", "how much space do I have left", "storage", "how much disk space is left on my mac", "check my storage"); able(.check(.busy(memory: false)), "what's using my cpu", "why is my mac so slow", "what is slowing down my mac", "top apps", "why is my fan so loud"); able(.check(.busy(memory: true)), "what's using all my memory", "which app is using the most ram", "top apps by memory")
+able(.check(.address), "what's my ip address", "my ip"); able(.check(.uptime), "how long has my mac been on", "uptime")
+able(.code(.scan), "scan the qr code", "scan this qr code", "read the qr code on my screen"); able(.code(.make("example.com")), "make a qr code for example.com", "qr code for example.com"); able(.code(.make("")), "make a qr code", "make a qr code for what I copied", "qr code")
+able(.password(20), "make a strong password", "generate a password", "give me a new password"); able(.password(32), "make a password with 32 characters"); check(Password.parse("password") == nil && Password.parse("make a password with 3 characters") == nil && Password.parse("password for netflix") == nil, "not a new password")
+for n in [8, 20, 100] { let p = Password.make(n); check(p.count == n && p != Password.make(n) && p.contains(where: \.isNumber) && p.contains(where: \.isUppercase) && p.contains(where: \.isLowercase) && p.contains { !$0.isLetter && !$0.isNumber } && !p.contains { "0O1lI".contains($0) }, "password \(n)") }
+do {
+    let ps = " %CPU    RSS COMM\n 12.5 2048000 Safari\n  3.0  100 mds\n 40.0 500000 Discord Helper (Renderer)\n  5.0 1800000 Discord\n  0.0 10 idle"
+    check(CheckJob.heaviest(ps, memory: false).map(\.name) == ["Discord", "Safari", "mds"] && CheckJob.heaviest(ps, memory: true).map(\.name) == ["Discord", "Safari"] && CheckJob.heaviest("", memory: true).isEmpty, "the heaviest")
+}
+check(CodeJob.content("example.com/a") == "https://example.com/a" && CodeJob.content("hello there") == "hello there" && CodeJob.content("https://x.org") == "https://x.org", "what goes in a code")
+check(CodeJob.link("https://example.com@evil.test/login")?.host == "evil.test" && CodeJob.link("javascript:alert(1)") == nil && CodeJob.link("file:///etc/passwd") == nil && CodeJob.link("hello") == nil, "what a code may open")
 // Files
 func filed(_ j: FinderJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.file(j)))]) } }
 filed(.latest("downloads", show: false), "open my latest download", "open the last download", "open what I just downloaded"); filed(.latest("screenshots", show: false), "open the last screenshot"); filed(.latest("downloads", show: true), "show recent downloads", "what did I download today"); filed(.latest("documents", show: false), "open the newest file in documents"); filed(.recent, "show recent files", "recent files")
