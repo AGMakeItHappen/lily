@@ -101,6 +101,7 @@ final class BarModel: ObservableObject {
             self.unsure = kept
             self.waiting = false
             self.listening = true
+            self.chime(good: true)
             self.cameFromName = true
             self.show("Listening\u{2026}", error: false)
         }
@@ -357,6 +358,7 @@ final class BarModel: ObservableObject {
         text = ""
         message = ""
         let away = staysAway
+        if !bad.isEmpty, spoke { chime(good: false) }
         Speaker.shared.say((bad.isEmpty ? good : bad).joined(separator: ". "))
         staysAway = false
         let goesOn = staysAwayListening
@@ -607,6 +609,13 @@ final class BarModel: ObservableObject {
     }
 
     private var answersOverlay: Bool { NumberOverlay.isOpen || TargetChooser.isOpen }
+
+    /// Quiet and short, so that the microphone doesn't take it for speech.
+    func chime(good: Bool) {
+        guard settings.sounds, let s = NSSound(named: good ? "Pop" : "Bottle") else { return }
+        s.volume = 0.4
+        s.play()
+    }
 
     /// Listens for an answer without the name being said again, if the microphone is in use anyway.
     func listenOn() {

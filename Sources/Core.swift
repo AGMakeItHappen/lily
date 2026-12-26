@@ -656,6 +656,8 @@ struct Settings: Codable, Equatable {
     var usesAppleMusic: Bool = false
     /// The model of this Mac tidies up what is dictated.
     var polishes: Bool = false
+    /// A soft sound when its name was heard, and another when something didn't work.
+    var sounds: Bool = false
     /// For weather without a place.
     var homeCity: String = ""
     /// Called by name, it shows a small bar instead of covering the screen.
@@ -771,6 +773,7 @@ struct Settings: Codable, Equatable {
         guesses = try c.decodeIfPresent(Bool.self, forKey: .guesses) ?? d.guesses
         words = try c.decodeIfPresent([String: String].self, forKey: .words) ?? d.words
         usesAppleMusic = try c.decodeIfPresent(Bool.self, forKey: .usesAppleMusic) ?? d.usesAppleMusic
+        sounds = try c.decodeIfPresent(Bool.self, forKey: .sounds) ?? d.sounds
         polishes = try c.decodeIfPresent(Bool.self, forKey: .polishes) ?? d.polishes
         homeCity = try c.decodeIfPresent(String.self, forKey: .homeCity) ?? d.homeCity
         followsUp = try c.decodeIfPresent(Bool.self, forKey: .followsUp) ?? d.followsUp

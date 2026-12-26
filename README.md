@@ -43,6 +43,8 @@ By voice, put "Lily" in front: "Lily, open Safari". Typed, leave it out. Small t
 You don't need the exact words of this table: "could you turn it up a bit", "I want to listen to jazz" and "get rid of Safari for me" work too.
 
 <!-- commands -->
+### Apps, websites and searching
+
 | Say or type | What happens |
 | --- | --- |
 | `open Safari` / `open Notes, Mail and Safari` | Opens any app on this Mac |
@@ -52,87 +54,143 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `videos about origami` | Shows YouTube results inside the interface |
 | `fluffy cats` | Lists where it could look. Answer with "YouTube" or "number two" |
 | `directions to the airport` / `news about space` | Google Maps and Google News |
+| `find resume` | Lists files with that name. Space previews one, Tab shows more to do |
+| `close everything except Notes` / `hide everything else` | Closing asks first |
+| `switch back` | The app you used before this one |
+| `open a private window` | In the browser in front |
+| `windows` / `switch window notes` | Finds an open window |
+| `who is Ada Lovelace` / `what is a black hole` / `tell me about volcanoes` | A short answer from Wikipedia, shown and spoken. Other questions open a search |
+
+### Sound and music
+
+| Say or type | What happens |
+| --- | --- |
 | `play lofi` / `play lofi on Spotify` / `spotify next` / `what song is this` | Finds music, or controls the Spotify app |
+| `play my workout playlist on Apple Music` / `use Apple Music` | Plays from your library in Music. After `use Apple Music`, a plain `play` does too |
 | `volume up` / `volume 40` / `mute` / `next song` / `pause` | Sound and playback |
+| `switch to my headphones` / `play the sound through the speakers` / `sound outputs` | Chooses where sound plays, by name or kind |
+
+### This Mac
+
+| Say or type | What happens |
+| --- | --- |
 | `brightness up` / `show desktop` / `lock` / `go to sleep` / `take a screenshot` / `wifi settings` | This Mac |
 | `dark mode` / `keep my mac awake for 2 hours` / `wifi off` / `screen saver` / `eject` | Switches of this Mac |
 | `empty the trash` / `restart` / `shut down` / `log out` | The same, but Lily asks first |
-| `again` / `do that three more times` | Repeats the last thing |
+| `why is my mac slow` / `what's using my memory` / `how much storage is left` / `what's my ip address` / `uptime` | How the Mac is doing |
+| `tell me when the battery is at 80` / `warn me when the battery is low` / `tell me when my download is finished` | Speaks up when it happens |
+| `check permissions` | What works, what doesn't, and where to switch it on |
+| `make a strong password` / `make a password with 32 characters` | Copied, never shown, and left out of the clipboard history |
+| `scan the qr code` / `make a qr code for example.com` | Reads one on the screen and shows where it leads before opening it, or makes one for your phone |
+
+### Windows
+
+| Say or type | What happens |
+| --- | --- |
 | `hide Safari` / `minimize` / `scroll down` | Windows |
 | `left half` / `top right quarter` / `maximize` / `center the window` / `next display` | Moves the front window |
 | `left third` / `right two thirds` / `top half` / `make this window bigger` | More places and sizes |
 | `Safari on the left and Notes on the right` / `Mail and Calendar side by side` | Opens both if needed and arranges them |
 | `save this layout as work` / `work layout` / `my layouts` | Remembers where the windows are and brings them back |
-| `windows` / `switch window notes` | Finds an open window |
+
+### Files
+
+| Say or type | What happens |
+| --- | --- |
+| `open my latest download` / `open the last screenshot` / `show recent files` | The newest files first |
+| `new folder called taxes on the desktop` / `move this file to documents` / `rename this file to report` / `how big is this file` | Works on what is selected in the Finder. `put it back` undoes it, and nothing is ever written over |
+| `find documents about taxes` / `find photos from yesterday` / `find large files` | Searches your files by what is in them, kind, date or size |
+| `zip these files` / `unzip this` | What is selected in the Finder |
+
+### Clicking and the mouse
+
+| Say or type | What happens |
+| --- | --- |
 | `click Save` / `press the Play button` | Finds that word on the screen and clicks it. If several match, you pick |
 | `click in the middle 5 times every 0.5 seconds` | Clicks a place, with timing |
 | `show numbers` | Numbers everything you can click in the app in front. Say or type a number, `double click 4` or `right click 4` |
+| `show grid` | A grid over the screen for places without a button. Each number looks closer, `click` clicks there |
 | `move the mouse left 200` / `start moving the mouse up` / `drag right 300` | The mouse without a mouse. Say `stop`, `faster` or `slower` while it moves |
 | `keep scrolling` / `scroll down 3 times` / `scroll right` | Scrolls until you say `stop`. Touching the mouse stops it too |
-| `show grid` | A grid over the screen for places without a button. Each number looks closer, `click` clicks there |
+| `pick a color` | From anywhere on the screen. Copies its code |
+
+### Typing, dictating and editing
+
+| Say or type | What happens |
+| --- | --- |
 | `type Hello, how are you?` / `start dictating` / `scratch that` | Types in the app in front. Dictating goes on until you say `stop dictating` |
 | `press command shift T` / `press down five times` / `press enter` | Presses keys |
 | `copy that` / `paste` / `undo` / `new tab` / `close tab` / `refresh` / `go back` / `full screen` / `zoom in` / `go to the top` | Everyday shortcuts, by name |
-| `menu export as PDF` / `choose Save As from the File menu` | Finds a command in the menus of the app in front and chooses it |
-| `read this to me` / `translate this to French` / `define this` / `how many words is this` | Works with the text you selected. Open Lily to stop the reading |
-| `make this uppercase` / `make this title case` | Changes the selected text |
 | `replace hello with goodbye` / `select the last 3 words` / `go to the end of the line` / `delete the word very` | Edits what you are writing |
-| `dictate in Spanish` | Types what you say in another language. Lily types until you stay quiet for a while |
-| `find pizza on this page` | Uses the search of the app in front |
 | `spell capital s a m` / `how do you spell necessary` | Types letter by letter, or shows and says the letters |
-| `join my next meeting` / `when is my next meeting` / `am I free tomorrow` | Opens the video link, or shows the calendar |
-| `schedule lunch with Sam on Friday at 1` / `book a call tomorrow from 3 to 4 pm` | Adds an event, and says so if you already have something then |
-| `summarize this page` / `what does this page say about prices` / `ask this page who wrote it` | Reads the page in front and answers (needs Apple Intelligence) |
-| `read this page` / `how long is this article` | Out loud, or in words and minutes |
-| `play my workout playlist on Apple Music` / `use Apple Music` | Plays from your library in Music. After `use Apple Music`, a plain `play` does too |
-| `stop listening for 30 minutes` / `mic off` | Rests the microphone |
-| `open my latest download` / `open the last screenshot` / `show recent files` | The newest files first |
-| `new folder called taxes on the desktop` / `move this file to documents` / `rename this file to report` / `how big is this file` | Works on what is selected in the Finder. `put it back` undoes it, and nothing is ever written over |
-| `go to sleep in 30 minutes` / `mute in 10 minutes` / `what's planned` | Any command, later |
-| `next song 3 times` / `mute, wait 5 seconds and unmute` | Repeats, or waits in between |
-| `switch to my headphones` / `play the sound through the speakers` / `sound outputs` | Chooses where sound plays, by name or kind |
-| `text Anna I'm running late` / `email Anna about lunch` / `call Anna` / `facetime Anna` | Finds them in your contacts and gets it ready. You always send it yourself |
-| `close everything except Notes` / `hide everything else` | Closing asks first |
-| `what are my reminders` / `mark call mum as done` | Shows them and ticks them off |
-| `when is sunset` / `weather on Friday` | For your city or any other |
-| `what did you say` | Says the last answer again |
-| `tell me when the battery is at 80` / `warn me when the battery is low` / `tell me when my download is finished` | Speaks up when it happens |
 | `heart emoji` / `insert a thumbs up emoji` | Any emoji by name, also in the middle of dictation, on Intel Macs too |
 | `paste without formatting` / `paste the second last thing` | Pastes something other than the last thing as it is |
-| `find documents about taxes` / `find photos from yesterday` / `find large files` | Searches your files by what is in them, kind, date or size |
-| `zip these files` / `unzip this` | What is selected in the Finder |
-| `pick a color` | From anywhere on the screen. Copies its code |
-| `undo what you did` / `that's not what I meant` | Puts back the volume, windows, apps, light or dark mode, speakers and files how they were before the last command |
-| `open a private window` | In the browser in front |
-| `how long until 5 pm` | Or until a date |
-| `why is my mac slow` / `what's using my memory` / `how much storage is left` / `what's my ip address` / `uptime` | How the Mac is doing |
-| `scan the qr code` / `make a qr code for example.com` | Reads one on the screen and shows where it leads before opening it, or makes one for your phone |
-| `make a strong password` / `make a password with 32 characters` | Copied, never shown, and left out of the clipboard history |
-| `every weekday at 9 open Notes` / `every day at 3 remind me to drink water` / `routines` | Does it by itself while Lily is open |
+| `dictate in Spanish` | Types what you say in another language. Lily types until you stay quiet for a while |
 | `clean dictation on` | Takes slips and false starts out of what you dictate (needs Apple Intelligence) |
-| `say dinner is ready` | Says it out loud |
-| `check permissions` | What works, what doesn't, and where to switch it on |
-| `run my good night shortcut` / `show my shortcuts` | Anything you made in Apple's Shortcuts app, such as lights at home |
-| `switch back` | The app you used before this one |
-| `when you hear motion, I mean Notion` / `learn the word Kubernetes` / `my words` | Corrects words Lily hears wrong |
+| `menu export as PDF` / `choose Save As from the File menu` | Finds a command in the menus of the app in front and chooses it |
+
+### Reading and writing help
+
+| Say or type | What happens |
+| --- | --- |
+| `read this to me` / `translate this to French` / `define this` / `how many words is this` | Works with the text you selected. Open Lily to stop the reading |
+| `make this uppercase` / `make this title case` | Changes the selected text |
 | `fix the grammar` / `make this more polite` / `turn this into bullet points` | Rewrites the selected text (needs Apple Intelligence) |
 | `summarize this` / `explain this` / `write an email to my boss saying I'm sick today` | Shows a summary or a draft (needs Apple Intelligence) |
-| `note call the bank` / `add milk and eggs to my shopping list` / `what's on my shopping list` / `take milk off my shopping list` | Notes and lists by any name |
-| `find resume` | Lists files with that name. Space previews one, Tab shows more to do |
-| `12 km to miles` / `15% of 80` / `days until 1 March` / `9 pm EST to IST` | Answers. Return copies |
-| `who is Ada Lovelace` / `what is a black hole` / `tell me about volcanoes` | A short answer from Wikipedia, shown and spoken. Other questions open a search |
-| `what time is it in Tokyo` | The time there, and how far ahead it is |
-| `define serendipity` / `translate good morning to Spanish` | Dictionary, and translation on this Mac (macOS 26 or later) |
-| `100 dollars in euros` / `how much is 20 pounds` | Today's exchange rate |
-| `weather in Paris tomorrow` / `will it rain` / `my city is Oslo` | The forecast, spoken or shown. Say your city once and Lily remembers it |
+| `summarize this page` / `what does this page say about prices` / `ask this page who wrote it` | Reads the page in front and answers (needs Apple Intelligence) |
+| `read this page` / `how long is this article` | Out loud, or in words and minutes |
+| `find pizza on this page` | Uses the search of the app in front |
+
+### Time, calendar, lists and people
+
+| Say or type | What happens |
+| --- | --- |
 | `timer 5 minutes` / `set a 10 minute pasta timer` / `how much time is left` / `add 2 minutes to the pasta timer` / `cancel all timers` | As many timers as you like, by name |
 | `set an alarm for 7 am` / `wake me up at 6:30` / `start the stopwatch` | Rings while Lily is open and the Mac is awake |
 | `focus for 25 minutes` / `remind me to call mum at 6pm tomorrow` | Hides distracting apps. Reminders go to Apple Reminders |
-| `when I say study time, open Notes and Safari` | Teaches Lily a command of your own |
+| `join my next meeting` / `when is my next meeting` / `am I free tomorrow` | Opens the video link, or shows the calendar |
+| `schedule lunch with Sam on Friday at 1` / `book a call tomorrow from 3 to 4 pm` | Adds an event, and says so if you already have something then |
+| `what are my reminders` / `mark call mum as done` | Shows them and ticks them off |
+| `note call the bank` / `add milk and eggs to my shopping list` / `what's on my shopping list` / `take milk off my shopping list` | Notes and lists by any name |
+| `text Anna I'm running late` / `email Anna about lunch` / `call Anna` / `facetime Anna` | Finds them in your contacts and gets it ready. You always send it yourself |
+| `how long until 5 pm` | Or until a date |
 | `events` / `briefing` / `battery` / `what time is it` | Your day and your Mac |
+| `what time is it in Tokyo` | The time there, and how far ahead it is |
+
+### Quick answers
+
+| Say or type | What happens |
+| --- | --- |
+| `12 km to miles` / `15% of 80` / `days until 1 March` / `9 pm EST to IST` | Answers. Return copies |
+| `100 dollars in euros` / `how much is 20 pounds` | Today's exchange rate |
+| `weather in Paris tomorrow` / `will it rain` / `my city is Oslo` | The forecast, spoken or shown. Say your city once and Lily remembers it |
+| `when is sunset` / `weather on Friday` | For your city or any other |
+| `define serendipity` / `translate good morning to Spanish` | Dictionary, and translation on this Mac (macOS 26 or later) |
 | `emoji heart` / `snippets` / `clipboard` / `copy text from screen` | Finds something and copies it |
 | `terminal ls ~/Desktop` | Runs it and shows the output |
 | `flip a coin` / `roll a dice` / `pick a number between 1 and 10` | Chance |
+
+### Automatic, later and again
+
+| Say or type | What happens |
+| --- | --- |
+| `when I say study time, open Notes and Safari` | Teaches Lily a command of your own |
+| `every weekday at 9 open Notes` / `every day at 3 remind me to drink water` / `routines` | Does it by itself while Lily is open |
+| `go to sleep in 30 minutes` / `mute in 10 minutes` / `what's planned` | Any command, later |
+| `next song 3 times` / `mute, wait 5 seconds and unmute` | Repeats, or waits in between |
+| `again` / `do that three more times` | Repeats the last thing |
+| `undo what you did` / `that's not what I meant` | Puts back the volume, windows, apps, light or dark mode, speakers and files how they were before the last command |
+| `run my good night shortcut` / `show my shortcuts` | Anything you made in Apple's Shortcuts app, such as lights at home |
+
+### Lily itself
+
+| Say or type | What happens |
+| --- | --- |
+| `when you hear motion, I mean Notion` / `learn the word Kubernetes` / `my words` | Corrects words Lily hears wrong |
+| `stop listening for 30 minutes` / `mic off` | Rests the microphone |
+| `what did you say` | Says the last answer again |
+| `say dinner is ready` | Says it out loud |
+| `sounds on` | A soft sound when Lily hears its name, and another when something didn't work |
 | `history` / `routines` / `spoken replies on` / `versions` / `check for updates` | Lily itself |
 <!-- /commands -->
 

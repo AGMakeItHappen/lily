@@ -2,6 +2,16 @@
 
 Every change to Lily, newest first.
 
+## 2.7 (26 December 2026)
+
+New:
+
+- **Sounds.** `sounds on` plays a soft sound when Lily hears its name and another when something didn't work, so you needn't look. They are off until you ask.
+
+Changed:
+
+- The readme's commands are sorted by what they are for, and a test makes sure each of them is understood.
+
 ## 2.6 (26 December 2026)
 
 New:

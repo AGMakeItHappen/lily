@@ -836,6 +836,7 @@ struct SettingsView: View {
                 Toggle("Command history: the last 200, kept on this Mac", isOn: set(\.keepsHistory))
                 Button("Clear") { BarModel.shared.clearHistory(); state.note = "History cleared." }
             }
+            Toggle("Play a soft sound when Lily hears its name", isOn: set(\.sounds))
             Toggle("When I say something unclear, let Apple Intelligence on this Mac guess what I mean", isOn: set(\.guesses)).disabled(!Brain.isReady)
             Toggle("\u{201C}Play\u{201D} means my library in Apple Music, not Spotify", isOn: set(\.usesAppleMusic))
             Toggle("After a spoken command, listen a few seconds for the next one without the name", isOn: set(\.followsUp))

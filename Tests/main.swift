@@ -596,6 +596,22 @@ do {
     func until(_ s: String) -> String? { if case .copy(let t, _)? = i.toolAction(s, now: at) { return t }; return nil }
     check(until("how long until 5 pm") == "2 hours and 30 minutes" && until("how long until 3") == "30 minutes" && until("how long until midnight") == "9 hours and 30 minutes" && until("how long until 9 am") == "18 hours and 30 minutes", "how long until: \(until("how long until 5 pm") ?? "-"), \(until("how long until 3") ?? "-"), \(until("how long until midnight") ?? "-")")
 }
+able(.sounds(true), "sounds on", "beep when you hear me"); able(.sounds(false), "sounds off", "turn off sounds"); check(try! JSONDecoder().decode(Settings.self, from: Data("{}".utf8)).sounds == false, "silent until asked")
+// What the readme promises
+if let readme = try? String(contentsOfFile: "README.md", encoding: .utf8), let a = readme.range(of: "<!-- commands -->"), let b = readme.range(of: "<!-- /commands -->") {
+    var count = 0
+    for row in readme[a.upperBound..<b.lowerBound].split(separator: "\n") where row.hasPrefix("| `") {
+        for (n, part) in row.components(separatedBy: " | ")[0].components(separatedBy: "`").enumerated() where n % 2 == 1 {
+            // That one is there to show how it asks where to look.
+            if part == "fluffy cats" { continue }
+            count += 1
+            let a = i.parse(part)
+            // Mail and Calendar aren't in this pretend list of apps, but the sentence has to be understood.
+            check(a != nil, "in the readme: \(part)")
+        }
+    }
+    check(count > 200, "read \(count) examples")
+} else { check(false, "the readme") }
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")

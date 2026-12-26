@@ -76,6 +76,10 @@ enum Abilities {
         case .later(.add(let c, let s)): return Later.shared.add(c, s)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .sounds(let on):
+            BarModel.shared.change { $0.sounds = on }
+            if on { BarModel.shared.chime(good: true) }
+            return .done(on ? "You'll hear this when I'm listening" : "I'll listen without a sound")
         case .takeBack: return await TakeBack.run()
         case .privateWindow:
             let name = GuardedInput.frontApp()?.bundleIdentifier ?? ""
