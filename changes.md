@@ -7,6 +7,9 @@ Every change to Lily, newest first.
 New:
 
 - **Focus without some apps.** `focus for 25 minutes without Mail and Messages` keeps those apps hidden until the time is up. `how much focus time is left`, `start a pomodoro`, `take a break`.
+- **Sending files.** Select files in the Finder and say `airdrop this`, `email this file` or `text this picture`. The Mac's own window opens and you choose who gets them.
+- **Your last screenshot.** `copy my last screenshot`, `delete my last screenshot`, `where is my last screenshot`.
+- **Open anything.** When no app or website is called what you said after "open", Lily now looks for files with that name before asking where to look.
 - **Leaving it to chance.** `choose between pizza and pasta`, `pick two from Anna, Ben and Carl`, `roll two dice`, `roll a d20`, `shuffle Anna, Ben and Carl`, `tell me a joke`.
 - **About this Mac.** `which macOS do I have`, `which Mac is this`, `what's my screen resolution`, `what's my Mac's name`.
 - **One verb for two things.** `turn off wifi and bluetooth` works without saying "turn off" twice.

@@ -32,6 +32,18 @@ enum FileRunner {
                 guard let first = files.first else { return .failed("Nothing is there yet") }
                 if show { return .files(files.map(\.path)) }
                 return NSWorkspace.shared.open(first) ? .done("Opened \(first.lastPathComponent)") : .failed("\(first.lastPathComponent) didn't open")
+            case .shotCopy, .shotTrash, .shotReveal:
+                guard let shot = await Screenshots.recent(1).first.map({ URL(fileURLWithPath: $0) }) else { return .failed("No screenshot was found") }
+                if job == .shotReveal { NSWorkspace.shared.activateFileViewerSelecting([shot]); return .done("") }
+                if job == .shotCopy {
+                    guard let picture = NSImage(contentsOf: shot) else { return .failed("\(shot.lastPathComponent) couldn't be read") }
+                    NSPasteboard.general.clearContents()
+                    return NSPasteboard.general.writeObjects([picture]) ? .done("Copied \(shot.lastPathComponent)") : .failed("It couldn't be copied")
+                }
+                var to: NSURL?
+                try FileManager.default.trashItem(at: shot, resultingItemURL: &to)
+                if let to { last = [(shot, to as URL)]; made = [] }
+                return .done("\(shot.lastPathComponent) is in the Trash. Say \u{201C}put it back\u{201D} to undo that")
             case .recent:
                 let (_, text) = await Runner.process("/usr/bin/mdfind", ["-onlyin", home.path, "kMDItemLastUsedDate > $time.now(-604800) && kMDItemContentTypeTree != \"public.folder\" && kMDItemContentTypeTree != \"com.apple.application\""], limit: 10)
                 let dated = text.split(separator: "\n").map(String.init).filter { !$0.hasPrefix(home.path + "/Library/") && !$0.contains("/.") && !$0.contains("/node_modules/") }.prefix(2000).compactMap { p -> (String, Date)? in
@@ -69,7 +81,7 @@ enum FileRunner {
                     last += try Files.move(files, to: to)
                 }
                 return .done("Sorted \(last.count) file\(last.count == 1 ? "" : "s"). Say \u{201C}put it back\u{201D} to undo that")
-            case .move, .copy, .rename, .trash, .size, .zip, .unzip, .path, .openWith: break
+            case .move, .copy, .rename, .trash, .size, .zip, .unzip, .path, .openWith, .share: break
             }
             let files = try await selected().get()
             switch job {
@@ -112,6 +124,11 @@ enum FileRunner {
                 NSPasteboard.general.setString(files.map(\.path).joined(separator: "\n"), forType: .string)
                 let shown = (files[0].path as NSString).abbreviatingWithTildeInPath
                 return .done(files.count == 1 ? "Copied \(shown)" : "Copied where \(files.count) files are")
+            case .share(let way):
+                let kind: NSSharingService.Name = way == .airdrop ? .sendViaAirDrop : way == .email ? .composeEmail : .composeMessage
+                guard let s = NSSharingService(named: kind), s.canPerform(withItems: files) else { return .failed(way == .airdrop ? "AirDrop can't send that. Is it turned on?" : "That can't be sent this way on this Mac") }
+                s.perform(withItems: files)
+                return .done("Choose who gets \(files.count == 1 ? "it" : "them") and send it")
             case .openWith(let name):
                 let i = BarModel.shared.interpreter
                 guard let app = i.matches(name, in: i.apps, atLeast: 80).first?.0 else { return .failed("No app is called \(name.capitalized)") }

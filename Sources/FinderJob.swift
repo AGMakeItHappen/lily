@@ -10,6 +10,11 @@ enum FinderJob: Hashable {
     /// Sorts the loose files of a folder into folders by kind.
     case tidy(String)
     case path, openWith(String)
+    enum Way: Hashable { case airdrop, email, message }
+    /// Opens the Mac's own window for it, where the person picks who gets it and sends it.
+    case share(Way)
+    /// The newest screenshot, without looking for it first.
+    case shotCopy, shotTrash, shotReveal
 
     static func parse(_ text: String) -> FinderJob? {
         func groups(_ p: String) -> [String]? { Interpreter.groups(p, text) }
@@ -34,6 +39,14 @@ enum FinderJob: Hashable {
         if let g = groups("(?:organi[sz]e|sort|sort out|tidy|tidy up|clean up)(?: the files (?:in|on))? (?:my |the )?(downloads|desktop|documents)(?: folder| files)?(?: (?:by|into) (?:type|kind|folders))?"), text.lowercased() != "clean up my desktop", text.lowercased() != "tidy my desktop", text.lowercased() != "clean up the desktop", text.lowercased() != "tidy the desktop" { return .tidy(g[1].lowercased()) }
         if groups("copy (?:the |its )?(?:file )?path(?: (?:of|to|for) \(this))?|copy (?:this|the) file's path|where is \(this)") != nil, text.lowercased() != "where is this", text.lowercased() != "where is that" { return .path }
         if let g = groups("open (?:this|that|these|it|the)(?: selected)?(?: (?:file|picture|photo|image|document|pdf|video|song)s?)? (?:with|in|using) (?!(?:a )?new )(.+)") { return .openWith(g[1]) }
+        if groups("air ?drop(?: \(this))?|(?:send|share) \(this) (?:with|by|via|over|using|through) air ?drop") != nil { return .share(.airdrop) }
+        let file = "(?:this|that|these|those|the|my)(?: selected)? (?:files?|folders?|documents?|pictures?|photos?|selection)"
+        if groups("(?:e-?mail|mail) \(file)|(?:send|share) \(file) (?:by|via|in|with) (?:an )?e-?mail|attach \(file) to an? (?:new )?e-?mail") != nil { return .share(.email) }
+        if groups("(?:text|message) \(file)|(?:send|share) \(file) (?:by|via|in|with|over) (?:a )?(?:text|messages?|imessage)") != nil { return .share(.message) }
+        let shot = "(?:the |my |that )?(?:\(new) )?screen ?shot"
+        if groups("copy \(shot)") != nil { return .shotCopy }
+        if groups("(?:delete|trash|remove|throw away|bin) \(shot)") != nil { return .shotTrash }
+        if groups("(?:where is|where's|reveal|locate|find) \(shot)|show \(shot) in (?:the )?finder") != nil { return .shotReveal }
         if groups("how (?:big|large) (?:is|are) \(this)|(?:what(?:'s| is) the )?size of \(this)") != nil { return .size }
         if groups("(?:zip|compress|archive)(?: up)? \(this)|make (?:a )?zip (?:of|from) \(this)") != nil { return .zip }
         if groups("(?:unzip|extract|uncompress|decompress|unpack) \(this)") != nil { return .unzip }
@@ -48,10 +61,14 @@ enum FinderJob: Hashable {
     }
 
     /// Whether it changes files.
-    var changes: Bool { switch self { case .latest, .recent, .size, .path, .openWith: return false; default: return true } }
+    var changes: Bool { switch self { case .latest, .recent, .size, .path, .openWith, .shotCopy, .shotReveal: return false; default: return true } }
 
     var title: String {
         switch self {
+        case .share(let w): return w == .airdrop ? "Send the selected files with AirDrop" : w == .email ? "Put the selected files in an email" : "Put the selected files in a message"
+        case .shotCopy: return "Copy the newest screenshot"
+        case .shotTrash: return "Put the newest screenshot in the Trash"
+        case .shotReveal: return "Show the newest screenshot in the Finder"
         case .latest(let p, let show): return show ? "Show the newest files in \(p.capitalized)" : p == "screenshots" ? "Open the newest screenshot" : "Open the newest file in \(p.capitalized)"
         case .recent: return "Show the files you used last"
         case .newFolder(let n, let p): return "Make a folder called \u{201C}\(n)\u{201D} in \(p.capitalized)"

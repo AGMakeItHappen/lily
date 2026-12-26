@@ -113,6 +113,7 @@ enum Phrasing {
             ("move (?:this|the) tab (?:to|into) (?:a |its own )?(?:new )?window", "menu move tab to new window"), ("(?:how much (?:is|are|does|do)|compare (?:the )?prices? (?:of|for)) (.+?)(?: cost)?", "search google for $1 price"),
             ("(?:how long does it take to (?:drive|get)|how far is it|how's the traffic|how is the traffic|traffic) to (.+)", "directions to $1"),
             ("(?:start )?(?:a |my )?pomodoro(?: timer| session)?|(?:let me |i (?:want|need) to )(?:focus|concentrate)", "focus"), ("(?:take|start) (?:a |my )?(?:short |quick )?break|break time", "set a 5 minute break timer"), ("(?:take|start) a (.+?) break", "set a $1 break timer"),
+            ("where did i (?:save|store|download) (?:my |the |that |a )?(.+?)(?: files?| documents?)?", "find file $1"),
             ("(?:don't|do not) disturb me(?: .+)?", "focus settings"), ("time me|time this", "start the stopwatch"), ("wake me(?: up)? in (.+)", "timer $1"),
             ("what (?:do|should) (?:i|we) (?:need to |have to )?(?:buy|get)(?: (?:at|from) the (?:shop|store|supermarket))?", "what's on my shopping list"),
             ("(?:what(?:'s| is) )?(?:the )?weather (?:like )?(?:this |on the |at the )?weekend|will it be nice this weekend", "weather on Saturday"),

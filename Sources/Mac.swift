@@ -130,7 +130,7 @@ enum Runner {
                                                                    : .failed("Couldn't open \(raw)")
     }
 
-    private static func findFiles(_ query: String) async -> [String] {
+    static func findFiles(_ query: String) async -> [String] {
         let safe = query.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
             .replacingOccurrences(of: "*", with: "\\*")
         let (_, text) = await process("/usr/bin/mdfind", ["-onlyin", NSHomeDirectory(), "kMDItemFSName == \"*\(safe)*\"cd"])

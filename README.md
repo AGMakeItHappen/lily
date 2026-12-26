@@ -207,6 +207,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `show my commands` / `what happens when I say study time` / `rename the command study time to work time` / `delete the command study time` | Looks after your own commands |
 | `type hello world and press return` | Types, then presses the key |
 | `focus for 25 minutes without Safari` / `how much focus time is left` / `take a break` | Keeps the apps you name hidden until the time is up. They are never closed |
+| `airdrop this` / `email this file` / `text this picture` | Hands the files selected in the Finder to AirDrop, Mail or Messages. You choose who gets them |
+| `copy my last screenshot` / `delete my last screenshot` | Without looking for it first |
+| `open budget 2026` / `where did I save my resume` | When no app has that name, Lily looks through your files |
 | `choose between pizza and pasta` / `pick two from Anna, Ben and Carl` / `roll two dice` / `tell me a joke` | Leaves it to chance |
 | `which macOS do I have` / `which Mac is this` / `what's my screen resolution` | About this Mac |
 | `turn off wifi and bluetooth` | The verb only has to be said once |

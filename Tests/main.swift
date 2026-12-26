@@ -858,6 +858,14 @@ do {
 }
 able(.check(.system), "which macos do I have", "what version of macos am I on"); able(.check(.model), "which mac is this", "how much memory do I have"); able(.check(.screen), "what's my screen resolution"); able(.check(.name), "what's my mac's name", "what is this mac called")
 check(i.parse("set volume to 30 and brightness up")?.count == 2 && i.parse("turn off wifi and bluetooth")?.count == 2, "the verb said once: \(String(describing: i.parse("turn off wifi and bluetooth")))")
+// Sharing files, and the last screenshot
+do {
+    func filed2(_ j: FinderJob, _ all: String...) { for s in all { check(FinderJob.parse(s) == j, "\(s): \(String(describing: FinderJob.parse(s)))"); check(i.parse(s) == i.parse(all[0]) && i.parse(s) != nil, "\(s) in the app: \(String(describing: i.parse(s)))") } }
+    filed2(.share(.airdrop), "airdrop this", "airdrop these files", "send this with airdrop"); filed2(.share(.email), "email this file", "send this file by email"); filed2(.share(.message), "text this picture")
+    filed2(.shotCopy, "copy my last screenshot", "copy the screenshot"); filed2(.shotTrash, "delete my last screenshot"); filed2(.shotReveal, "show my last screenshot in finder", "where is my latest screenshot")
+    check(FinderJob.parse("email this") == nil && FinderJob.parse("text mum") == nil, "pages and people as before")
+}
+check(i.parse("where did I save my resume") == i.parse("find file resume") && i.parse("where did I save my resume") != nil, "where a file is: \(String(describing: i.parse("where did I save my resume")))")
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")

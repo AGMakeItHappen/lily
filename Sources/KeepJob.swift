@@ -22,7 +22,7 @@ enum KeepJob: Hashable {
         if let g = groups("(?:please )?(?:remember|don't forget|keep in mind|make a note to remember) (?:that )?(?!(?:to|this|the word|when|it|these|how|what|where)\\b)(.+)"), g[1].split(separator: " ").count > 2 { return .fact(g[1]) }
         if let g = groups("forget (?:that |about |what i (?:said|told you) about )?((?:my|our|where|when|i) .+)") { return .forget(g[1]) }
         // Asked about somebody's own things, the web wouldn't know.
-        if let g = groups("(?:what(?:'s| is| are| was| were)|when(?:'s| is| was| are)|where(?:'s| is| are| did| do)|who(?:'s| is| are)|which .+ (?:is|did|do)) ((?:my|our|i|we) .+)") { return .recall(g[1]) }
+        if let g = groups("(?:what(?:'s| is| are| was| were)|when(?:'s| is| was| are)|where(?:'s| is| are| did(?! i (?:save|download|store))| do)|who(?:'s| is| are)|which .+ (?:is|did|do)) ((?:my|our|i|we) .+)") { return .recall(g[1]) }
         return nil
     }
 

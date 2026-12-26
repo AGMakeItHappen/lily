@@ -241,7 +241,14 @@ final class BarModel: ObservableObject {
         // Not on this Mac, but perhaps somewhere else.
         if case .notFound? = s.actions.first, s.actions.count == 1, let name = interpreter.missingThing(text) {
             text = ""
-            ask(name, "Nothing called \u{201C}\(name)\u{201D} is on this Mac. Where should I look for it?", interpreter.places(for: name))
+            busy = true
+            show("Looking for \(name)\u{2026}", error: false)
+            Task {
+                // No app is called that, but a file may be.
+                let files = name.count > 2 ? await Runner.findFiles(name) : []
+                busy = false
+                if files.isEmpty { ask(name, "Nothing called \u{201C}\(name)\u{201D} is on this Mac. Where should I look for it?", interpreter.places(for: name)) } else { finish([.files(files)], stay: stay) }
+            }
             return
         }
         if case .runCommand(let c, let q)? = s.actions.first, !c.command.asks.isEmpty {
