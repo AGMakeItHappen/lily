@@ -108,6 +108,13 @@ enum Abilities {
         case .later(.stop(let c)): return Later.shared.stop(c)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .choice(let j): return .done(j.answer())
+        case .focusWithout(let apps, let s):
+            model.startFocus(s, without: apps.map(\.name))
+            return .done("Focusing for \(Interpreter.clock(s)). \(ListRequest.join(apps.map(\.name))) \(apps.count == 1 ? "stays" : "stay") hidden until then")
+        case .focusLeft:
+            guard let end = model.focusEnd else { return .done("No focus session is running") }
+            return .done("\(Span.words(max(end.timeIntervalSinceNow.rounded(), 1))) of focus left")
         case .relaunch(let app):
             let old = AppCatalog.runningApps.filter { $0.bundleURL?.path == app.path }
             old.forEach { $0.terminate() }

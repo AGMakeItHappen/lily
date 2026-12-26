@@ -1525,7 +1525,10 @@ struct Interpreter {
             var from = text.startIndex
             while let r = text.range(of: join, options: .caseInsensitive, range: from..<text.endIndex) {
                 from = r.upperBound
-                guard let left = clear(parse(String(text[..<r.lowerBound]))), let right = clear(parse(String(text[r.upperBound...]))) else { continue }
+                let first = String(text[..<r.lowerBound]), second = String(text[r.upperBound...])
+                guard let left = clear(parse(first)) else { continue }
+                // "set volume to 30 and brightness to 50": the verb is said once.
+                guard let right = clear(parse(second)) ?? Interpreter.groups("(set|(?:turn|switch) (?:on|off|up|down)|mute|hide|show|start|stop) .+", first).flatMap({ clear(parse($0[1] + " " + second)) }) else { continue }
                 // These hold somebody's own words, which may well say "and then".
                 if left.contains(where: {
                     switch $0 {

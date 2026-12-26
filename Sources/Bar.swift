@@ -769,11 +769,13 @@ final class BarModel: ObservableObject {
 
     @Published private(set) var focusEnd: Date?
     private var focusTimer: Timer?
+    private var focusHides: [String] = []
     private var focusWatch: NSObjectProtocol?
 
     /// Hides the chosen apps now, and again whenever one comes forward. They are never quit.
-    func startFocus(_ seconds: Double) {
+    func startFocus(_ seconds: Double, without named: [String] = []) {
         endFocus()
+        focusHides = named.isEmpty ? settings.focusApps : named
         focusEnd = Date().addingTimeInterval(seconds)
         AppCatalog.runningApps.forEach(hideIfDistracting)
         focusWatch = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
@@ -804,7 +806,7 @@ final class BarModel: ObservableObject {
     private func hideIfDistracting(_ app: NSRunningApplication) {
         guard app != .current, app.bundleIdentifier != "com.apple.finder", let name = app.localizedName else { return }
         let entry = [AppEntry(name: name, path: app.bundleURL?.path ?? "")]
-        if settings.focusApps.contains(where: { !interpreter.matches($0, in: entry, atLeast: 75).isEmpty }) { app.hide() }
+        if focusHides.contains(where: { !interpreter.matches($0, in: entry, atLeast: 75).isEmpty }) { app.hide() }
     }
 
     // MARK: The middle of the interface

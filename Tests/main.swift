@@ -573,7 +573,7 @@ expect("open youtube and search for cats", [.showVideos("cats")]); web("open wik
 able(.reminders(.list), "what are my reminders", "show me my reminders", "what do I have to do today"); able(.reminders(.done("call mum")), "mark call mum as done", "tick off the reminder to call mum"); able(.sayAgain, "say that again", "what did you say")
 func sky(_ s: String, _ f: (WeatherQuestion) -> Bool) { if case .tool(.ability(.weather(let q)))? = i.parse(s)?.first { check(f(q), "\(s) -> \(q)") } else { check(false, "\(s) -> \(String(describing: i.parse(s)))") } }
 sky("when is sunset") { $0.kind == .sun && $0.city == nil }; sky("what time does the sun rise tomorrow in Oslo") { $0.kind == .sun && $0.day == 1 && $0.city == "Oslo" }; sky("when does it get dark") { $0.kind == .sun }; sky("weather on Friday") { $0.weekday == 6 && $0.kind == .general }; sky("will it rain on Sunday in Paris") { $0.weekday == 1 && $0.kind == .rain && $0.city == "Paris" }
-expect("max brightness", Array(repeating: .system(.brightness(true)), count: 16)); expect("roll two dice", Array(repeating: .tool(.chance(.dice)), count: 2)); expect("random number", [.tool(.chance(.number(1, 100)))]); expect("find a file called budget", [.findFiles("budget")]); expect("where is my budget file", [.findFiles("budget")])
+expect("max brightness", Array(repeating: .system(.brightness(true)), count: 16)); expect("random number", [.tool(.chance(.number(1, 100)))]); expect("find a file called budget", [.findFiles("budget")]); expect("where is my budget file", [.findFiles("budget")])
 check(i.parse("open notes safari and mail")?.count == 3 || i.parse("open notes safari")?.count == 2, "no commas: \(String(describing: i.parse("open notes safari")))"); check(i.parse("close notes blorptastic").map { $0.allSatisfy { if case .notFound = $0 { return true }; return false } } ?? true, "all or none")
 // Watching, emoji and pasting
 able(.watch(.battery(80, rising: nil)), "tell me when the battery is at 80", "tell me when my battery reaches 80 percent", "notify me when my battery hits eighty percent"); able(.watch(.battery(100, rising: true)), "tell me when my battery is full", "let me know when the mac is fully charged"); able(.watch(.battery(20, rising: false)), "warn me when the battery is low"); able(.watch(.battery(30, rising: false)), "warn me when the battery is below 30", "tell me when the battery drops to 30 percent")
@@ -846,6 +846,18 @@ do {
 }
 check(i.parse("print this page") == i.parse("print") && i.parse("go to the address bar") != nil && i.parse("mute this tab") == [.tool(.ability(.menu("mute tab")))], "in the browser")
 check(i.parse("history") != i.parse("show my history"), "the history menu stays")
+// Chance, focus without some apps, and which Mac this is
+able(.choice(.pick(["pizza", "pasta"], 1)), "choose between pizza and pasta", "pick for me pizza or pasta"); able(.choice(.pick(["Anna", "Ben", "Carl"], 2)), "pick two from Anna, Ben and Carl"); able(.choice(.pick(["Anna", "Ben", "Carl"], 1)), "pick a random name from Anna, Ben and Carl")
+able(.choice(.roll(2, 6)), "roll two dice"); able(.choice(.roll(1, 20)), "roll a d20", "roll a 20 sided die"); able(.choice(.joke), "tell me a joke", "make me laugh"); able(.choice(.shuffle(["Anna", "Ben", "Carl"])), "shuffle Anna, Ben, Carl")
+check(i.parse("roll a die") == [.tool(.chance(.dice))] && i.parse("pick a number between 1 and 10") == [.tool(.chance(.number(1, 10)))], "one die and numbers as before")
+for _ in 0..<50 { let p = ChoiceJob.pick(["a", "b", "c"], 2).answer(); check(["a and b", "b and a", "a and c", "c and a", "b and c", "c and b"].contains(p), "picked \(p)") }
+do {
+    let safari = i.apps.first { $0.name == "Safari" }!, notes = i.apps.first { $0.name == "Notes" }!
+    able(.focusWithout([safari], 1500), "focus without safari", "focus for 25 minutes without safari"); able(.focusWithout([safari, notes], 3600), "focus for an hour without safari and notes", "block safari and notes for an hour"); able(.focusLeft, "how much focus time is left")
+    check(i.parse("start a pomodoro") == [.tool(.focus(1500))] && i.parse("focus for 30 minutes") == [.tool(.focus(1800))] && i.parse("take a break") == i.parse("set a 5 minute break timer"), "focus as before")
+}
+able(.check(.system), "which macos do I have", "what version of macos am I on"); able(.check(.model), "which mac is this", "how much memory do I have"); able(.check(.screen), "what's my screen resolution"); able(.check(.name), "what's my mac's name", "what is this mac called")
+check(i.parse("set volume to 30 and brightness up")?.count == 2 && i.parse("turn off wifi and bluetooth")?.count == 2, "the verb said once: \(String(describing: i.parse("turn off wifi and bluetooth")))")
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")

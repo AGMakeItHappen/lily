@@ -2,7 +2,7 @@ import Foundation
 
 /// How the Mac is doing.
 enum CheckJob: Hashable {
-    case storage, busy(memory: Bool), address, uptime, online, speed
+    case storage, busy(memory: Bool), address, uptime, online, speed, system, model, screen, name
 
     static func parse(_ text: String) -> CheckJob? {
         func said(_ p: String) -> Bool { Interpreter.groups(p, text) != nil }
@@ -14,6 +14,11 @@ enum CheckJob: Hashable {
         let net = "(?:internet|wi-?fi|connection|network|internet connection)"
         if said("how (?:fast|quick|slow|good) is (?:my |the |this )?\(net)(?: speed)?(?: right now)?|(?:(?:run|do|start) )?(?:an? )?(?:internet )?speed ?test|(?:test|check|measure|what(?:'s| is)) (?:my |the )?\(net) speed|why is (?:my |the )?\(net) (?:so )?slow") { return .speed }
         if said("(?:is|are) (?:my |the |this )?\(net) (?:working|down|up|on|ok|okay|connected|broken)(?: right now)?|am i (?:online|connected|offline)(?: to (?:the internet|wi-?fi))?|(?:check|test) (?:my |the )?\(net)|do i have (?:internet|wi-?fi|a connection)") { return .online }
+        let this = "(?:my |the |this )?(?:mac|macbook|computer|laptop)"
+        if said("(?:what|which)(?:(?:'s| is) my)? (?:version of )?(?:mac ?os|operating system|os)(?: version)?(?: (?:do i have|am i on|is this|am i (?:using|running)|is (?:installed|on) .+))?|what version (?:of mac ?os )?(?:do i have|am i on|is this)|mac ?os version") { return .system }
+        if said("(?:what|which) (?:mac|macbook|computer|laptop|chip|processor|model)(?: model)? (?:do i have|is this|am i (?:on|using)|is in \(this))|(?:what|which) (?:chip|processor) does \(this) have|how much (?:memory|ram) (?:do i have|does \(this) have)|about \(this)|tell me about \(this)") { return .model }
+        if said("(?:what(?:'s| is) )?(?:my |the )?(?:screen|display) (?:resolution|size)|how (?:big|large|wide) is my (?:screen|display)") { return .screen }
+        if said("what(?:'s| is) (?:my (?:mac|macbook|computer|laptop)(?:'s)?|the|\(this)(?:'s)?) (?:name|called)(?: of \(this))?|what is \(this) called") { return .name }
         if said("(?:what(?:'s| is) |show |check )?(?:my |the |this mac's )?(?:local )?ip(?: address)?") { return .address }
         if said("(?:how long (?:has|have) (?:my |this |the )?(?:mac|computer|laptop) been (?:on|running|up|awake)|(?:what(?:'s| is) (?:my |the )?)?uptime|when did i (?:last )?restart(?: (?:my |this |the )?(?:mac|computer|laptop))?(?: last)?)") { return .uptime }
         return nil
@@ -26,6 +31,10 @@ enum CheckJob: Hashable {
         case .address: return "Show this Mac's address on the network"
         case .online: return "Check the internet connection"
         case .speed: return "Measure how fast the internet is"
+        case .system: return "Tell which macOS this is"
+        case .model: return "Tell which Mac this is"
+        case .screen: return "Tell how big the screen is"
+        case .name: return "Tell this Mac's name"
         case .uptime: return "See how long the Mac has been on"
         }
     }

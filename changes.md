@@ -2,6 +2,15 @@
 
 Every change to Lily, newest first.
 
+## 3.8 (26 December 2026)
+
+New:
+
+- **Focus without some apps.** `focus for 25 minutes without Mail and Messages` keeps those apps hidden until the time is up. `how much focus time is left`, `start a pomodoro`, `take a break`.
+- **Leaving it to chance.** `choose between pizza and pasta`, `pick two from Anna, Ben and Carl`, `roll two dice`, `roll a d20`, `shuffle Anna, Ben and Carl`, `tell me a joke`.
+- **About this Mac.** `which macOS do I have`, `which Mac is this`, `what's my screen resolution`, `what's my Mac's name`.
+- **One verb for two things.** `turn off wifi and bluetooth` works without saying "turn off" twice.
+
 ## 3.7 (26 December 2026)
 
 New:

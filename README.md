@@ -206,6 +206,10 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `when I say watch something, search YouTube for something` | Teaches a command with a gap. Then `watch cooking videos` works. `someone`, `somewhere` and `anything` are gaps too |
 | `show my commands` / `what happens when I say study time` / `rename the command study time to work time` / `delete the command study time` | Looks after your own commands |
 | `type hello world and press return` | Types, then presses the key |
+| `focus for 25 minutes without Safari` / `how much focus time is left` / `take a break` | Keeps the apps you name hidden until the time is up. They are never closed |
+| `choose between pizza and pasta` / `pick two from Anna, Ben and Carl` / `roll two dice` / `tell me a joke` | Leaves it to chance |
+| `which macOS do I have` / `which Mac is this` / `what's my screen resolution` | About this Mac |
+| `turn off wifi and bluetooth` | The verb only has to be said once |
 | `what should I wear today` / `is it windy` / `what's the UV index` / `air quality in Delhi` | More about the weather, for your city or another |
 | `when is the next full moon` / `what's the moon phase` | Worked out on your Mac |
 | `mute this tab` / `close the other tabs` / `go to the address bar` / `show my history` | For the browser in front |

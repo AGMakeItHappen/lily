@@ -40,6 +40,23 @@ enum CheckRunner {
             let (code, text) = await Runner.process("/usr/bin/networkQuality", ["-c"], limit: 60)
             guard code == 0, let said = CheckJob.speed(text) else { return .failed("It couldn't be measured. Is the internet working?") }
             return .done(said)
+        case .system:
+            let v = ProcessInfo.processInfo.operatingSystemVersion
+            return .done("macOS \(v.majorVersion).\(v.minorVersion)\(v.patchVersion > 0 ? ".\(v.patchVersion)" : "")")
+        case .model:
+            func ask(_ key: String) -> String {
+                var size = 0
+                guard sysctlbyname(key, nil, &size, nil, 0) == 0, size > 1 else { return "" }
+                var bytes = [CChar](repeating: 0, count: size)
+                return sysctlbyname(key, &bytes, &size, nil, 0) == 0 ? String(cString: bytes) : ""
+            }
+            let chip = ask("machdep.cpu.brand_string"), model = ask("hw.model")
+            return .done("\(chip.isEmpty ? "A Mac" : "A Mac with \(chip)"), \(ProcessInfo.processInfo.physicalMemory / 1_073_741_824) GB of memory\(model.isEmpty ? "" : ". Its model is \(model)")")
+        case .screen:
+            guard let s = NSScreen.main else { return .failed("No screen was found") }
+            let k = s.backingScaleFactor, n = NSScreen.screens.count
+            return .done("\(Int(s.frame.width * k)) by \(Int(s.frame.height * k)) pixels, shown as \(Int(s.frame.width)) by \(Int(s.frame.height))\(n > 1 ? ". There are \(n) screens" : "")")
+        case .name: return .done(Host.current().localizedName ?? "This Mac has no name")
         case .uptime:
             var t = timeval(), n = MemoryLayout<timeval>.size
             guard sysctlbyname("kern.boottime", &t, &n, nil, 0) == 0 else { return .failed("I can't tell") }
