@@ -83,6 +83,14 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `skip ahead 30 seconds` / `go back 10 seconds` / `turn on captions` / `make the video full screen` / `play at double speed` | Steers YouTube, Netflix (skipping, full screen, muting) and QuickTime Player. Skipping also works for songs in Spotify and Music. YouTube's speed keys need a keyboard where Shift and the full stop make `>` |
 | `send this page to mum` / `email this page to Anna` / `copy the link` / `translate this page to Spanish` | The page in front. You press Send yourself, and translating opens it in Google Translate |
 | `how fast is my internet` / `is my wifi working` | The Mac's own speed test, which uses data like any other |
+| `copy this too` / `paste the last three things` / `what's in my clipboard` | Collects several texts and pastes them together |
+| `save this to my notes` / `save the clipboard to my notes` / `search my notes for budget` / `delete my last note` | Notes from what is selected or copied |
+| `open YouTube in Safari` / `open this page in Chrome` | A browser of your choice, for once |
+| `when am I free tomorrow` / `am I free at 3 pm` / `what's on my calendar next week` / `when is my meeting with Anna` | Looks between and through your events |
+| `organize my downloads` / `sort the files on my desktop` | Sorts loose files into Pictures, Documents, Music, Movies, Archives and Installers. It asks first, and `put it back` undoes it |
+| `open this with Preview` / `copy the path` | The file selected in the Finder |
+| `where is my mouse` | Rings close in on the pointer |
+| `time difference between Tokyo and London` / `what week is it` / `how many days until Easter` | More about time |
 | `convert this to jpg` / `make this picture smaller` / `rotate this picture` / `resize this picture to 1200 pixels` | Pictures selected in the Finder. Each becomes a new file, and the old one stays |
 | `combine these pdfs` / `make a pdf from these pictures` / `copy the text from this pdf` | PDFs and scans, all on your Mac |
 | `remove the location from this photo` | Takes out where it was taken, before you share it |

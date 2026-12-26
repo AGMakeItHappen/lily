@@ -61,6 +61,23 @@ enum Abilities {
             }
             return .list("In \(name). Return puts one in the box", rows)
         case .tryOut: return .done("")
+        case .list(.keep(let copied, let name)):
+            var text = ""
+            if copied {
+                let board = NSPasteboard.general
+                if ClipList.isPrivate((board.types ?? []).map(\.rawValue)) { return .failed("What you copied is marked as private, so I don't write it down") }
+                text = board.string(forType: .string) ?? ""
+            } else {
+                switch await Selection.selected() {
+                case .success(let t): text = t
+                case .failure(let why): return why.permission ? Clicker.askForPermission() : .failed(why.text)
+                }
+            }
+            // Each thing has one line, so several lines become one note, but several things on a list.
+            let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            guard !lines.isEmpty else { return .failed("There is no text on the clipboard") }
+            guard text.count <= 5000 else { return .failed("That is too long for a note") }
+            return Lists.run(.add(name == ListRequest.notes ? [lines.joined(separator: " ")] : lines, name))
         case .list(let l): return Lists.run(l)
         case .place(let p): return await Layouts.place(p)
         case .layout(let l): return await Layouts.run(l)
@@ -91,6 +108,23 @@ enum Abilities {
         case .later(.stop(let c)): return Later.shared.stop(c)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .greeting(let t): return .done(t)
+        case .openIn(let url, let app):
+            var to = url
+            if to == nil {
+                guard let front = GuardedInput.frontApp(), front.bundleIdentifier != "com.apple.finder" else { return await FileRunner.run(.openWith(app.name)) }
+                guard AXIsProcessTrusted() else { return Clicker.askForPermission() }
+                if GuardedInput.isProtected(front.processIdentifier) { return .failed(GuardedInput.refusal) }
+                to = await PageText.address(front.processIdentifier)
+                if to == nil { return .failed("\(front.localizedName ?? "That app") doesn't tell me which page is open") }
+            }
+            guard let to else { return .failed("There is no page to open") }
+            do { _ = try await NSWorkspace.shared.open([to], withApplicationAt: URL(fileURLWithPath: app.path), configuration: NSWorkspace.OpenConfiguration()) } catch { return .failed("\(app.name) couldn't open it: \(error.localizedDescription)") }
+            return .done("")
+        case .findPointer:
+            model.hide()
+            PointerFinder.show()
+            return .done("")
         case .picture(let j): return await PictureRunner.run(j)
         case .link(let j): return await LinkRunner.run(j)
         case .video(let j): return await VideoRunner.run(j)

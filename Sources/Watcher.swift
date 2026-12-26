@@ -70,6 +70,26 @@ extension Clipboard {
             guard let t = board.string(forType: .string), !t.isEmpty else { return .failed("There is no text on the clipboard") }
             text = t
             secret = ClipList.isPrivate((board.types ?? []).map(\.rawValue))
+        case .look:
+            guard let t = board.string(forType: .string), !t.isEmpty else { return .failed("There is no text on the clipboard") }
+            if ClipList.isPrivate((board.types ?? []).map(\.rawValue)) { return .failed("What you copied is marked as private, so I don't show it") }
+            return Selection.show(String(t.prefix(20_000)), "On the clipboard")
+        case .append:
+            guard let old = board.string(forType: .string), !old.isEmpty else { return .failed("Nothing is copied yet. Copy the first part, then say \u{201C}copy this too\u{201D}") }
+            if ClipList.isPrivate((board.types ?? []).map(\.rawValue)) { return .failed("What you copied is marked as private, so I leave it alone") }
+            switch await Selection.selected() {
+            case .failure(let why): return why.permission ? Clicker.askForPermission() : .failed(why.text)
+            case .success(let new):
+                let all = old + (old.hasSuffix("\n") ? "" : "\n") + new
+                board.clearContents()
+                board.setString(all, forType: .string)
+                return .done("Added. \(all.split(whereSeparator: \.isWhitespace).count) words are copied now")
+            }
+        case .several(let n):
+            guard BarModel.shared.settings.clipboardOn else { return list("") }
+            let all = (1...n).compactMap(recent)
+            guard all.count > 1 else { return .failed("You haven't copied that many things yet") }
+            text = all.reversed().joined(separator: "\n")
         case .older(let n):
             guard BarModel.shared.settings.clipboardOn else { return list("") }
             guard let t = recent(n) else { return .failed("You haven't copied that many things yet") }

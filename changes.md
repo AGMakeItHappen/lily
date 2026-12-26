@@ -2,6 +2,20 @@
 
 Every change to Lily, newest first.
 
+## 3.6 (26 December 2026)
+
+New:
+
+- **Collecting.** Copy one thing, select another and say `copy this too`, and both are pasted together. `paste the last three things` does it from the clipboard history. `what's in my clipboard` shows it first.
+- **Notes from anything.** `save this to my notes`, `save the clipboard to my notes`, `search my notes for budget`, `delete my last note`.
+- **Tidy folders.** `organize my downloads` sorts loose files into Pictures, Documents and so on. It asks first, leaves folders and fresh downloads alone, and `put it back` undoes it.
+- **The selected file.** `open this with Preview`, `copy the path`.
+- **Free time.** `when am I free tomorrow`, `am I free at 3 pm on Friday`, `what's on my calendar next week`, `when is my meeting with Anna`.
+- Lily answers `hello`, `are you listening` and `well done`.
+- **Another browser.** `open YouTube in Safari`, `open this page in Chrome`.
+- **A lost pointer.** `where is my mouse` draws rings that close in on it.
+- **More about time.** `time difference between Tokyo and London`, `what week is it`, `how many days until Easter`.
+
 ## 3.5 (26 December 2026)
 
 New:

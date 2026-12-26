@@ -3,6 +3,8 @@ import AppKit
 @MainActor
 enum FileRunner {
     private static var last: [(from: URL, to: URL)] = []
+    /// Folders that were made for sorting. They go again once they are empty.
+    private static var made: [URL] = []
 
     /// What is selected in the Finder. macOS asks once whether Lily may talk to it.
     static func selected() async -> Result<[URL], Files.Problem> {
@@ -48,9 +50,26 @@ enum FileRunner {
                     guard !FileManager.default.fileExists(atPath: from.path) || from.path.lowercased() == to.path.lowercased() else { return .failed("There is something else called \(from.lastPathComponent) there now") }
                     do { try FileManager.default.moveItem(at: to, to: from) } catch { return .failed("\(to.lastPathComponent) couldn't go back: \(error.localizedDescription)") }
                 }
-                defer { last = [] }
+                for f in made { rmdir(f.path) }
+                defer { last = []; made = [] }
                 return .done("Put \(named(last.map(\.from))) back")
-            case .move, .copy, .rename, .trash, .size, .zip, .unzip: break
+            case .tidy(let place):
+                guard let folder = Files.folder(place, home: home) else { return .failed("No folder is called \(place)") }
+                let kinds = try await Task.detached { try Files.loose(in: folder) }.value, count = kinds.reduce(0) { $0 + $1.files.count }
+                guard count > 0 else { return .done("There is nothing to sort in \(folder.lastPathComponent)") }
+                guard Runner.confirm("Sort \(count) file\(count == 1 ? "" : "s") in \(folder.lastPathComponent) into folders?", kinds.map { "\($0.kind): \($0.files.count)" }.joined(separator: "\n") + "\n\nFolders and other files stay where they are. Say \u{201C}put it back\u{201D} to undo it.", button: "Sort") else { return .done("Left as it was") }
+                last = []; made = []
+                for (kind, files) in kinds {
+                    let to = folder.appendingPathComponent(kind)
+                    var isFolder: ObjCBool = false
+                    if FileManager.default.fileExists(atPath: to.path, isDirectory: &isFolder) { guard isFolder.boolValue else { continue } } else {
+                        do { try FileManager.default.createDirectory(at: to, withIntermediateDirectories: false) } catch { return .failed("The folder \(kind) couldn't be made: \(error.localizedDescription)") }
+                        made.append(to)
+                    }
+                    last += try Files.move(files, to: to)
+                }
+                return .done("Sorted \(last.count) file\(last.count == 1 ? "" : "s"). Say \u{201C}put it back\u{201D} to undo that")
+            case .move, .copy, .rename, .trash, .size, .zip, .unzip, .path, .openWith: break
             }
             let files = try await selected().get()
             switch job {
@@ -88,6 +107,17 @@ enum FileRunner {
                 let to = Files.free(files[0].deletingPathExtension().lastPathComponent, in: files[0].deletingLastPathComponent())
                 guard let why = await Files.unzip(files[0], to: to) else { NSWorkspace.shared.activateFileViewerSelecting([to]); return .done("Unpacked into \(to.lastPathComponent)") }
                 return .failed("It couldn't be unpacked: \(why)")
+            case .path:
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(files.map(\.path).joined(separator: "\n"), forType: .string)
+                let shown = (files[0].path as NSString).abbreviatingWithTildeInPath
+                return .done(files.count == 1 ? "Copied \(shown)" : "Copied where \(files.count) files are")
+            case .openWith(let name):
+                let i = BarModel.shared.interpreter
+                guard let app = i.matches(name, in: i.apps, atLeast: 80).first?.0 else { return .failed("No app is called \(name.capitalized)") }
+                guard files.count <= 20 else { return .failed("That is more than 20 files. Select fewer") }
+                do { _ = try await NSWorkspace.shared.open(files, withApplicationAt: URL(fileURLWithPath: app.path), configuration: NSWorkspace.OpenConfiguration()) } catch { return .failed("\(app.name) couldn't open it: \(error.localizedDescription)") }
+                return .done("Opened \(named(files)) with \(app.name)")
             case .size:
                 let bytes = await Task.detached { Files.size(files) }.value
                 return .done("\(named(files)): \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))")

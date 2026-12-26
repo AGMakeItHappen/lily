@@ -75,7 +75,7 @@ expect("run work setup", [.runCommand(stored[0], query: "")])
 expect("Docs Ender Dragon", [.runCommand(stored[2], query: "Ender Dragon")])
 expect("open obs and work mode", [.openApp(app("OBS")), .runCommand(stored[0], query: "")])
 expect("docs", nil)
-expect("hello there", nil)
+expect("well then", nil)
 expect("open", nil)
 expect("", nil)
 check(i.suggestions("obs").first?.actions == [.openApp(app("OBS"))], "bare obs")
@@ -475,7 +475,7 @@ for e in Guide.all { check(i.parse(e.say) != nil && !(i.parse(e.say) ?? []).cont
 check(Guide.find("").count == 9 && Guide.find("windows").first?.about.contains("windows") == true && Guide.find("zebra").isEmpty && Guide.find("timers").count >= 3, "guide topics")
 // Questions
 able(.about("Ada Lovelace"), "who was Ada Lovelace", "tell me about Ada Lovelace"); able(.about("black hole"), "what is a black hole"); able(.ask("how tall is mount everest"), "how tall is mount everest"); able(.ask("what is the capital of france"), "what is the capital of france")
-for t in ["what is that", "who is he", "how are you", "what's up", "is it ok"] { check(i.parse(t) == nil, "not a question to look up: \(t) -> \(String(describing: i.parse(t)))") }
+for t in ["what is that", "who is he", "what's up", "is it ok"] { check(i.parse(t) == nil, "not a question to look up: \(t) -> \(String(describing: i.parse(t)))") }
 // Selected text
 func chosen(_ j: SelectionJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.selection(j)))]) } }
 chosen(.read, "read this", "read this to me", "read the selected text out loud", "read it aloud"); chosen(.readClipboard, "read the clipboard"); chosen(.count, "how many words is this", "count the words", "word count"); chosen(.define, "define this", "what does this word mean")
@@ -734,6 +734,53 @@ picture(.convert(.jpg), "convert this to jpg", "convert these pictures to JPEG",
 picture(.combine, "combine these pdfs", "merge these files into one pdf", "make a pdf from these pictures", "put together these scans"); picture(.percent(50), "make this picture smaller", "make this image half the size", "resize this image", "shrink these photos to 50 percent"); picture(.percent(25), "resize this image to 25%"); picture(.width(1200), "resize this picture to 1200 pixels", "make this image 1200 pixels wide")
 picture(.turn(.right), "rotate this picture", "rotate this image right", "turn this photo to the right", "rotate this pdf clockwise"); picture(.turn(.left), "rotate this picture left"); picture(.turn(.around), "turn this picture upside down"); picture(.text, "copy the text from this pdf", "get the text out of this picture", "extract text from this image"); picture(.forgetPlace, "remove the location from this photo", "strip the gps data from these pictures")
 for s in ["make this smaller", "make it smaller", "turn it down", "turn this off", "convert this to uppercase", "rotate the screen", "compress this folder", "combine these lines"] { check(i.parse(s).map { !String(describing: $0).contains(".picture") } ?? true, "not a picture: \(s)") }
+// Collecting
+able(.paste(.several(3)), "paste my last three copies", "paste the last 3 things I copied"); able(.paste(.several(2)), "paste both", "paste the last two things"); able(.paste(.append), "copy this too", "also copy this", "add this to the clipboard"); able(.paste(.look), "what's in my clipboard", "show my clipboard", "what did I copy last")
+able(.list(.keep(copied: true, "notes")), "save the clipboard to a note", "add what I copied to my notes"); able(.list(.keep(copied: false, "notes")), "save this to my notes", "add this to my notes"); able(.list(.keep(copied: false, "shopping")), "add this to my shopping list")
+able(.list(.find("budget")), "search my notes for budget", "find my notes about budget"); able(.list(.removeLast("notes")), "delete my last note"); able(.list(.removeLast("shopping")), "remove the last thing from my shopping list")
+// Tidying, and what is where
+filed(.tidy("downloads"), "organize my downloads", "sort my downloads folder", "tidy up my downloads"); filed(.tidy("desktop"), "organise my desktop", "sort the files on my desktop"); filed(.path, "copy the path", "copy the path of this file", "where is this file"); filed(.openWith("preview"), "open this with preview", "open this file in preview")
+expect("clean up my desktop", [.system(.hideAll)])
+able(.findPointer, "where is my mouse", "I can't see the cursor", "find my cursor", "I lost my pointer")
+do {
+    let at = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 12))!
+    check(Answers.answer("how many days until easter", now: at)?.hasPrefix("92 days") == true, "easter: \(Answers.answer("how many days until easter", now: at) ?? "")")
+    check([2024, 2025, 2026, 2038].map { y in Answers.moving("easter", now: Calendar.current.date(from: DateComponents(year: y, month: 1, day: 2))!, past: false).map { Calendar.current.dateComponents([.month, .day], from: $0) }.map { "\($0.month!)/\($0.day!)" } } == ["3/31", "4/20", "4/5", "4/25"], "easter days")
+    check(Answers.moving("thanksgiving", now: at, past: false).map { Calendar.current.component(.day, from: $0) } == 25, "thanksgiving")
+    check(Answers.answer("what week is it", now: at) == "Week 52" && i.parse("what week is it").map { String(describing: $0).contains("Week") } == true, "week number")
+    check(Answers.answer("time difference between tokyo and london", now: at) == "Tokyo is 9 hours ahead of London" && Answers.answer("how far behind is new york from india", now: at) == "New York is 10 hours 30 minutes behind India" && Answers.answer("time difference between here and nowhere", now: at) == nil, "time difference")
+}
+// A browser of your choice
+do {
+    let safari = i.matches("safari", in: i.apps, atLeast: 80).first?.0
+    check(safari != nil, "Safari is among the apps")
+    if let safari {
+        for (s, host) in [("open youtube in safari", "youtube.com"), ("go to wikipedia using safari", "wikipedia.org"), ("search for cats in safari", "google.com")] {
+            var ok = false
+            if case .tool(.ability(.openIn(let u?, let a)))? = i.parse(s)?.first { ok = u.host?.hasSuffix(host) == true && a == safari }
+            check(ok, "\(s): \(String(describing: i.parse(s)))")
+        }
+        able(.openIn(nil, safari), "open this page in Safari", "open it in safari")
+    }
+    check(i.parse("open Safari").map { !String(describing: $0).contains("openIn") } == true, "Safari itself")
+}
+// Free time
+able(.calendar(.free(1)), "when am I free tomorrow", "find a free hour tomorrow", "show my free time tomorrow"); able(.calendar(.free(0)), "when am I free today", "when am I available"); able(.calendar(.week(1)), "what's on my calendar next week", "next week's schedule", "show me my meetings next week"); able(.calendar(.week(0)), "what's on this week")
+able(.calendar(.find("anna")), "when is my meeting with anna"); able(.calendar(.find("dentist appointment")), "when is my dentist appointment"); able(.calendar(.next), "how long until my next meeting", "when is my next meeting")
+do {
+    var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!
+    let now = c.date(from: DateComponents(year: 2026, month: 3, day: 4, hour: 8))!
+    func at(_ h: Double) -> Date { c.startOfDay(for: now).addingTimeInterval(h * 3600) }
+    check(CalendarJob.parse("am I free at 3 pm tomorrow", now: now, calendar: c) == .freeAt(at(39)), "a moment: \(String(describing: CalendarJob.parse("am I free at 3 pm tomorrow", now: now, calendar: c)))")
+    func gaps(_ t: [(Double, Double)]) -> [[Double]] { CalendarJob.gaps(t.map { (at($0.0), at($0.1)) }, from: at(9), to: at(18)).map { [$0.0.timeIntervalSince(at(0)) / 3600, $0.1.timeIntervalSince(at(0)) / 3600] } }
+    check(gaps([]) == [[9, 18]] && gaps([(10, 11), (10.5, 12), (12.25, 13)]) == [[9, 10], [13, 18]] && gaps([(8, 19)]).isEmpty && gaps([(17, 20), (8, 9.5)]) == [[9.5, 17]], "gaps")
+}
+able(.greeting("Hello. What can I do?"), "hello", "hi"); able(.greeting("Yes, I hear you"), "are you listening"); able(.calendar(.free(0)), "am I free right now"); able(.calendar(.day(1)), "what's my schedule like tomorrow")
+do {
+    let at = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 12))!
+    check(Answers.answer("when is easter", now: at) == "Sunday, 28 March 2027, in 92 days" && Answers.answer("when is Christmas", now: at) == "Saturday, 25 December 2027, in 364 days" && Answers.answer("when is lunch", now: at) == nil, "when is: \(Answers.answer("when is easter", now: at) ?? "")")
+}
+for s in ["hi fi", "great wall of china", "test my internet speed"] { check(i.parse(s).map { !String(describing: $0).contains("greeting") } ?? true, "not a greeting: \(s)") }
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")

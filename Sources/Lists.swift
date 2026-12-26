@@ -42,6 +42,17 @@ enum Lists {
                 let gone = all.remove(at: i)
                 try write(all, name)
                 return .done("Took \(gone) off your \(called(name))")
+            case .keep: return .done("")
+            case .find(let words):
+                let key = words.lowercased(), hits = items(ListRequest.notes).filter { $0.lowercased().contains(key) }
+                guard !hits.isEmpty else { return .failed("No note mentions \u{201C}\(words)\u{201D}") }
+                guard model.active else { return .done(hits.suffix(3).joined(separator: ". ")) }
+                return .list("Notes about \(words). Return copies one", hits.reversed().prefix(12).map { Suggestion(title: $0, detail: "", symbol: "note.text", actions: [.tool(.copy($0, "the note"))], key: "note:" + $0) })
+            case .removeLast(let name):
+                var all = items(name)
+                guard let gone = all.popLast() else { return .failed("There is nothing on your \(called(name))") }
+                try write(all, name)
+                return .done("Took \u{201C}\(gone.prefix(80))\u{201D} off your \(called(name))")
             case .clear(let name):
                 let n = items(name).count
                 guard n > 0 else { return .done("There is nothing on your \(called(name))") }

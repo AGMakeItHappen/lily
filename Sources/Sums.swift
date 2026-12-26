@@ -83,6 +83,24 @@ enum Sums {
             guard let m = months.firstIndex(of: g[1]) else { return nil }
             return c.date(from: DateComponents(year: Int(g[2]) ?? c.component(.year, from: now), month: m + 1, day: 1)).flatMap { c.range(of: .day, in: .month, for: $0) }.map { "\($0.count) days" }
         }
+        if groups("(?:what |which )?(?:calendar )?week(?: number)?(?: (?:is (?:it|this)|are we in))(?: now)?|week number") != nil {
+            var iso = Calendar(identifier: .iso8601); iso.timeZone = .current
+            return "Week \(iso.component(.weekOfYear, from: now))"
+        }
+        if let g = groups("time (?:zone )?difference (?:between|from|with|to) (.+?)(?: (?:and|to) (.+))?|how (?:far|many hours) (?:ahead|behind) is (.+?)(?: (?:of|from) (.+))?") {
+            let a = g[1] + g[3], b = g[2] + g[4]
+            guard let one = Answers.place(a), let two = b.isEmpty ? .current : Answers.place(b) else { return nil }
+            let minutes = (one.secondsFromGMT(for: now) - two.secondsFromGMT(for: now)) / 60, h = abs(minutes) / 60, m = abs(minutes) % 60
+            func name(_ s: String) -> String { s.isEmpty || s == "here" ? "here" : s.count <= 3 ? s.uppercased() : s.capitalized }
+            if minutes == 0 { return "\(name(a)) and \(name(b)) have the same time".replacingOccurrences(of: "and here", with: "and this Mac") }
+            return "\(name(a)) is \(h > 0 ? "\(h) hour\(h == 1 ? "" : "s")" : "")\(h > 0 && m > 0 ? " " : "")\(m > 0 ? "\(m) minutes" : "") \(minutes > 0 ? "ahead of" : "behind") \(name(b))"
+        }
+        // Only days that have a name: "when is lunch" isn't a sum.
+        if let g = groups("when(?:'s| is| does)? (?:the )?(christmas(?: day| eve)?|new year(?:'?s)?(?: day| eve)?|halloween|valentine'?s day|boxing day|easter(?: sunday| monday)?|good friday|thanksgiving)(?: this year| next| fall| on)?"), let d = Answers.date(g[1], now: now, past: false) {
+            let n = c.dateComponents([.day], from: c.startOfDay(for: now), to: c.startOfDay(for: d)).day ?? 0
+            f.dateFormat = "EEEE, d MMMM yyyy"
+            return f.string(from: d) + (n == 0 ? ", today" : n == 1 ? ", tomorrow" : ", in \(n) days")
+        }
         if let g = groups("is (?:it|([0-9]{4})|this(?: year)?) a leap year"), let y = Int(g[1]) ?? Optional(c.component(.year, from: now)) {
             return y % 4 == 0 && y % 100 != 0 || y % 400 == 0 ? "Yes, \(y) is a leap year" : "No, \(y) isn't a leap year"
         }

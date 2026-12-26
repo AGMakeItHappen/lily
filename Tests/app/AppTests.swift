@@ -172,6 +172,20 @@ enum AppTests {
             let w = draw("w.png", 1000, 300, words: "Lily reads pictures")
             check((try? Pictures.text([w])) == "Lily reads pictures" && (try? Pictures.text(make([w, w], .combine)))?.contains("Lily reads pictures") == true, "text in pictures: \((try? Pictures.text([w])) ?? "nothing")")
         }
+        do {
+            func text(_ o: Outcome) -> String { switch o { case .done(let t), .failed(let t): return t; case .list(let t, let all): return "\(all.count): \(t)"; default: return "?" } }
+            let name = "try"
+            _ = Lists.run(.add(["One", "Two"], name))
+            check(text(Lists.run(.removeLast(name))).contains("Two") && Lists.items(name) == ["One"], "the last thing goes")
+            check(text(Lists.run(.find("nothing like this"))).contains("No note"), "no note found")
+        }
+        do {
+            let box = store.root.appendingPathComponent("loose"), old = Date().addingTimeInterval(-86400)
+            try? FileManager.default.createDirectory(at: box.appendingPathComponent("Mine"), withIntermediateDirectories: true)
+            for n in ["a.pdf", "b.JPG", "c.zip", "d.unknown", ".hidden.pdf", "Mine/e.pdf", "f.crdownload"] { FileManager.default.createFile(atPath: box.appendingPathComponent(n).path, contents: Data("x".utf8), attributes: [.modificationDate: old]) }
+            func found(_ now: Date) -> String { ((try? Files.loose(in: box, now: now)) ?? []).map { "\($0.kind) \($0.files.map(\.lastPathComponent).joined(separator: "+"))" }.joined(separator: ", ") }
+            check(found(Date().addingTimeInterval(600)) == "Archives c.zip, Documents a.pdf, Pictures b.JPG" && found(Date()).isEmpty, "sorting leaves folders, new files and unknown ones: \(found(Date().addingTimeInterval(600)))")
+        }
         check(Eyedropper.hex(NSColor(srgbRed: 1, green: 0.5, blue: 0, alpha: 1)) == "#FF8000", "the code of a color")
         check(CheckRunner.make(String(repeating: "x", count: 5000)) == nil, "too long for a code")
         for j in [CheckJob.storage, .busy(memory: true), .busy(memory: false), .uptime] {

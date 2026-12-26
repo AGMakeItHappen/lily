@@ -299,6 +299,37 @@ final class Events: ObservableObject {
             let rows = found.prefix(12).map { e in Card.Row(symbol: "calendar", title: e.title ?? "Untitled", detail: e.isAllDay ? "All day" : "\(time(e.startDate)) to \(time(e.endDate))") }
             Speaker.shared.say("\(found.count == 1 ? "One thing" : "\(found.count) things") \(name). " + found.prefix(5).map { "\($0.title ?? "Untitled")" + ($0.isAllDay ? "" : " at \(time($0.startDate))") }.joined(separator: ", "))
             return Selection.show("", name.hasPrefix("on ") ? String(name.dropFirst(3)) : name.prefix(1).uppercased() + name.dropFirst(), rows)
+        case .free(let n):
+            guard let day = calendar.date(byAdding: .day, value: n, to: calendar.startOfDay(for: now)), let nine = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day), let evening = calendar.date(bySettingHour: 21, minute: 0, second: 0, of: day) else { return .failed("I don't know that day") }
+            // The next full five minutes, because "free from 2:43" helps nobody.
+            let soon = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 300).rounded(.up) * 300), from = max(nine, n == 0 ? soon : nine)
+            guard from < evening else { return .done("The day is nearly over. Ask about tomorrow") }
+            let all = events(from, evening), busy = all.filter { !$0.isAllDay && $0.availability != .free }, name = CalendarJob.name(n)
+            let more = all.first { $0.isAllDay }.map { ". All day: \($0.title ?? "Untitled")" } ?? ""
+            if busy.isEmpty { return .done("You're free \(name) from \(time(from)) to \(time(evening))\(more)") }
+            let gaps = CalendarJob.gaps(busy.map { ($0.startDate, $0.endDate) }, from: from, to: evening)
+            return .done(gaps.isEmpty ? "You have no free half hour \(name) before \(time(evening))\(more)" : "Free \(name): " + gaps.prefix(6).map { "\(time($0.0)) to \(time($0.1))" }.joined(separator: ", ") + more)
+        case .freeAt(let at):
+            let name = CalendarJob.name(calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: at)).day ?? 0)
+            if let e = events(at, at.addingTimeInterval(60)).first(where: { !$0.isAllDay && $0.availability != .free }) { return .done("No, \(e.title ?? "something") is on \(name) until \(time(e.endDate))") }
+            let next = events(at, at.addingTimeInterval(43200)).first { !$0.isAllDay && $0.startDate > at && calendar.isDate($0.startDate, inSameDayAs: at) }
+            return .done("Yes, you're free \(name) at \(time(at))" + (next.map { ". \($0.title ?? "Something") starts at \(time($0.startDate))" } ?? ""))
+        case .week(let n):
+            guard let this = calendar.dateInterval(of: .weekOfYear, for: now), let start = calendar.date(byAdding: .weekOfYear, value: n, to: this.start), let end = calendar.date(byAdding: .weekOfYear, value: 1, to: start) else { return .failed("I don't know that week") }
+            let found = events(max(start, n == 0 ? calendar.startOfDay(for: now) : start), end), name = n == 0 ? "this week" : "next week"
+            guard !found.isEmpty else { return .done("Nothing \(n == 0 ? "more " : "")is on your calendar \(name)") }
+            Speaker.shared.say("\(found.count == 1 ? "One thing" : "\(found.count) things") \(name)")
+            return Selection.show(found.count > 20 ? "And \(found.count - 20) more" : "", name.prefix(1).uppercased() + name.dropFirst(), found.prefix(20).map { e in
+                Card.Row(symbol: "calendar", title: e.title ?? "Untitled", detail: e.startDate.formatted(.dateTime.weekday(.wide).day()) + (e.isAllDay ? ", all day" : ", \(time(e.startDate)) to \(time(e.endDate))"))
+            })
+        case .find(let words):
+            let key = words.lowercased()
+            let hit = events(now, now.addingTimeInterval(180 * 86400)).first { e in
+                e.endDate > now && ([e.title, e.location].compactMap { $0 } + (e.attendees ?? []).compactMap(\.name)).contains { $0.lowercased().contains(key) }
+            }
+            guard let e = hit else { return .failed("Nothing about \u{201C}\(words)\u{201D} is in your calendar for the next six months") }
+            let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: e.startDate)).day ?? 0
+            return .done("\(e.title ?? "Untitled") is \(CalendarJob.name(max(days, 0)))" + (e.isAllDay ? "" : " at \(time(e.startDate))") + (e.location.flatMap { $0.isEmpty || $0.contains("://") ? nil : ", \($0.split(whereSeparator: \.isNewline).joined(separator: ", "))" } ?? ""))
         case .add(let r, let seconds):
             guard let start = r.date else { return .failed("For when? Say \u{201C}schedule lunch on Friday at 1\u{201D}") }
             guard r.hasTime ? start > now : start >= calendar.startOfDay(for: now) else { return .failed("That time has already passed: \(r.when())") }

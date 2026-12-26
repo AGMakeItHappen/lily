@@ -102,8 +102,18 @@ enum PasteJob: Hashable {
     case plain
     /// 2 is the one before the last.
     case older(Int)
+    /// The last few things copied, in the order they were copied.
+    case several(Int)
+    /// What is selected joins what was copied already.
+    case append, look
 
     static func parse(_ text: String) -> PasteJob? {
+        if let g = Interpreter.groups("paste (?:the |my )?(?:last |latest )([a-z0-9]+) (?:things|copies|clips|items|texts|ones)(?: i copied| together| i've copied)?|paste (?:both|the last two)(?: things| copies| of them)?", text) {
+            let n = g[1].isEmpty ? 2 : SpokenNumber.parse(g[1]) ?? 0
+            return (2...20).contains(n) ? .several(n) : nil
+        }
+        if Interpreter.groups("(?:copy|add) (?:this|that|it) (?:too|as well|also)|also copy (?:this|that|it)|(?:add|append) (?:this|that|it|the selection) to (?:the |my )?(?:clipboard|copy|what i copied)|copy and add", text) != nil { return .append }
+        if Interpreter.groups("(?:what(?:'s|\u{2019}s| is)|show(?: me)? what(?:'s|\u{2019}s| is)|show(?: me)?) (?:in )?(?:my |the )?clipboard|what did i (?:just |last )?copy(?: last)?", text) != nil { return .look }
         if Interpreter.groups("paste (?:(?:it|this|that) )?(?:as |in )?(?:plain|just the|only the)(?: text)?|paste (?:(?:it|this|that) )?(?:without|with no) (?:the )?(?:formatting|format|style|styles)|paste and match style|plain paste", text) != nil { return .plain }
         guard let g = Interpreter.groups("paste (?:the )?(?:(second|third|fourth|fifth) (?:to )?last|(?:one|thing|text|copy) (before)(?: (?:that|the last(?: one)?|this))?|(previous)|what i copied (before)(?: that)?)(?: (?:one|thing|text|copy|item|clip))?", text) else { return nil }
         return .older(["second": 2, "third": 3, "fourth": 4, "fifth": 5][g[1].lowercased()] ?? 2)

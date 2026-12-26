@@ -7,6 +7,9 @@ enum FinderJob: Hashable {
     case recent
     case newFolder(String, String)
     case move(String), copy(String), rename(String), trash, size, putBack, zip, unzip
+    /// Sorts the loose files of a folder into folders by kind.
+    case tidy(String)
+    case path, openWith(String)
 
     static func parse(_ text: String) -> FinderJob? {
         func groups(_ p: String) -> [String]? { Interpreter.groups(p, text) }
@@ -28,6 +31,9 @@ enum FinderJob: Hashable {
         if let g = groups("copy \(this) (?:to|into|onto) \(place)"), folderLike(g[1]) { return .copy(g[1].lowercased()) }
         if let g = groups("rename \(this) (?!(?:window|app|tab|note|list)\\b)(?:to |as |into )?(.+)") { return .rename(g[1]) }
         if groups("(?:trash|bin|throw away|throw out|delete|remove) (?:this|that|these|those|the selected) (?:files?|folders?|items?|documents?|pictures?|photos?)|(?:move|put|throw) \(this) (?:to|in|into) (?:the )?(?:trash|bin)|trash \(this)") != nil { return .trash }
+        if let g = groups("(?:organi[sz]e|sort|sort out|tidy|tidy up|clean up)(?: the files (?:in|on))? (?:my |the )?(downloads|desktop|documents)(?: folder| files)?(?: (?:by|into) (?:type|kind|folders))?"), text.lowercased() != "clean up my desktop", text.lowercased() != "tidy my desktop", text.lowercased() != "clean up the desktop", text.lowercased() != "tidy the desktop" { return .tidy(g[1].lowercased()) }
+        if groups("copy (?:the |its )?(?:file )?path(?: (?:of|to|for) \(this))?|copy (?:this|the) file's path|where is \(this)") != nil, text.lowercased() != "where is this", text.lowercased() != "where is that" { return .path }
+        if let g = groups("open (?:this|that|these|it|the)(?: selected)?(?: (?:file|picture|photo|image|document|pdf|video|song)s?)? (?:with|in|using) (?!(?:a )?new )(.+)") { return .openWith(g[1]) }
         if groups("how (?:big|large) (?:is|are) \(this)|(?:what(?:'s| is) the )?size of \(this)") != nil { return .size }
         if groups("(?:zip|compress|archive)(?: up)? \(this)|make (?:a )?zip (?:of|from) \(this)") != nil { return .zip }
         if groups("(?:unzip|extract|uncompress|decompress|unpack) \(this)") != nil { return .unzip }
@@ -42,7 +48,7 @@ enum FinderJob: Hashable {
     }
 
     /// Whether it changes files.
-    var changes: Bool { switch self { case .latest, .recent, .size: return false; default: return true } }
+    var changes: Bool { switch self { case .latest, .recent, .size, .path, .openWith: return false; default: return true } }
 
     var title: String {
         switch self {
@@ -53,6 +59,9 @@ enum FinderJob: Hashable {
         case .copy(let p): return "Copy the selected files to \(p.capitalized)"
         case .rename(let n): return "Rename the selected file to \u{201C}\(n)\u{201D}"
         case .trash: return "Put the selected files in the Trash"
+        case .tidy(let p): return "Sort the files in \(p.capitalized) into folders by kind"
+        case .path: return "Copy where the selected file is"
+        case .openWith(let a): return "Open the selected file with \(a.capitalized)"
         case .size: return "See how big the selected files are"
         case .zip: return "Zip the selected files"
         case .unzip: return "Unzip the selected file"
@@ -88,6 +97,31 @@ enum Files {
         let done = all.filter { !["crdownload", "download", "part", "tmp"].contains($0.pathExtension.lowercased()) }
         let dated = done.map { u -> (URL, Date) in let v = try? u.resourceValues(forKeys: keys); return (u, v?.addedToDirectoryDate ?? v?.contentModificationDate ?? .distantPast) }
         return dated.sorted { $0.1 > $1.1 }.prefix(count).map(\.0)
+    }
+
+    /// Which folder a file belongs in, or nil to leave it.
+    static func kind(_ file: URL) -> String? {
+        let e = file.pathExtension.lowercased()
+        let kinds: [(String, String)] = [
+            ("Pictures", "jpg jpeg png heic heif gif tiff tif webp bmp svg raw dng cr2 nef arw psd ai icns avif"),
+            ("Documents", "pdf doc docx pages txt rtf rtfd md odt epub xls xlsx numbers csv tsv ods ppt pptx key odp"),
+            ("Music", "mp3 m4a wav aiff aif flac aac ogg opus"), ("Movies", "mp4 mov m4v mkv avi webm mpg mpeg"),
+            ("Archives", "zip rar 7z tar gz tgz bz2 xz"), ("Installers", "dmg pkg mpkg iso")]
+        return kinds.first { $0.1.split(separator: " ").contains(Substring(e)) }?.0
+    }
+
+    /// The loose files in a folder that can be sorted. Folders stay, and so does what arrived a moment ago or is still loading.
+    static func loose(in folder: URL, now: Date = Date()) throws -> [(kind: String, files: [URL])] {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isPackageKey, .isAliasFileKey, .contentModificationDateKey, .addedToDirectoryDateKey]
+        let all: [URL]
+        do { all = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles) } catch { throw Problem(text: "I can't look into \(folder.lastPathComponent). Allow Lily in System Settings > Privacy & Security > Files & Folders") }
+        var out: [String: [URL]] = [:]
+        for u in all {
+            guard let v = try? u.resourceValues(forKeys: keys), v.isRegularFile == true || v.isPackage == true, v.isAliasFile != true, let k = kind(u),
+                  now.timeIntervalSince(max(v.contentModificationDate ?? .distantPast, v.addedToDirectoryDate ?? .distantPast)) > 120 else { continue }
+            out[k, default: []].append(u)
+        }
+        return out.sorted { $0.key < $1.key }.map { ($0.key, $0.value.sorted { $0.path < $1.path }) }
     }
 
     static func isName(_ n: String) -> Bool { !n.isEmpty && n.utf8.count <= 200 && !n.hasPrefix(".") && !n.contains("/") && !n.contains(":") && !n.contains("\n") }

@@ -7,6 +7,11 @@ enum CalendarJob: Hashable {
     case day(Int)
     /// A new event, and how many seconds it lasts.
     case add(Reminder, Double)
+    /// The gaps in a day, or whether one moment is taken.
+    case free(Int), freeAt(Date)
+    /// Everything from Monday to Sunday: 0 is this week.
+    case week(Int)
+    case find(String)
 
     private static let thing = "(?:meeting|event|appointment|call|class|lesson|lecture)"
 
@@ -14,6 +19,16 @@ enum CalendarJob: Hashable {
         func groups(_ p: String) -> [String]? { Interpreter.groups(p, text) }
         if groups("(?:join|enter|open|start|get me (?:in|into|to)|take me to|hop on|jump (?:on|into)) (?:my |the |this )?(?:next |current |upcoming )?(?:zoom |teams |google |video |online )?(?:meeting|call|class|lecture|meet)(?: link| now)?") != nil { return .join }
         if groups("(?:when(?:'s| is)|what(?:'s| is)) (?:my |the )?(?:next|upcoming) \(thing)|(?:when do i have|do i have) (?:my |a |an |any )?(?:next )?\(thing)s?(?: (?:soon|coming up))?|what(?:'s| is) (?:coming )?up next|(?:my )?next (?:event|appointment)") != nil { return .next }
+        if groups("how (?:long|much time) (?:until|till|before|do i have (?:until|before)) (?:my |the )?(?:next )?\(thing)") != nil { return .next }
+        if let g = groups("(?:what(?:'s| is| do i have)|show(?: me)?)?(?: ?on)?(?: ?in)? ?(?:my |the )?(?:calendar|schedule|agenda|events|meetings|appointments|plans?)?(?: ?(?:look|looking) like)? ?(?:for |on )?(this|next) week(?:'s (?:calendar|schedule|agenda|events|meetings))?"), text.count > 12 { return .week(g[1].lowercased() == "next" ? 1 : 0) }
+        if let g = groups("(?:when|what time) (?:am i|are we|will i be) (?:free|available)(?: (.+))?|(?:find|show)(?: me)? (?:a |my |some )?(?:free|open) (?:time|slots?|hours?|gaps?)(?: (?:in my calendar|on my calendar))?(?: (.+))?|what(?:'s| is) my availability(?: (.+))?") {
+            let d = g.dropFirst().joined().lowercased()
+            return (d.isEmpty ? 0 : offset(d, now, calendar)).map { .free($0) }
+        }
+        if groups("am i (?:free|available|busy)(?: (?:right )?now)?") != nil { return .free(0) }
+        if let g = groups("(?:what(?:'s| is)|how(?:'s| is)) (?:my |the )?(?:schedule|day|calendar) (?:like|looking)(?: (?:for |on )?(.+))?"), let n = g[1].isEmpty ? 0 : offset(g[1].lowercased(), now, calendar) { return .day(n) }
+        if let g = groups("(?:am i|are we|will i be) (?:free|available|busy) (.*(?:[0-9]|noon|midday).*)"), let r = Reminder.parse("remind me to x \(g[1])", now: now, calendar: calendar), r.hasTime, r.title.lowercased() == "x", let d = r.date { return .freeAt(d) }
+        if let g = groups("(?:when|what time|what day)(?:'s| is) (?:my |the |our )?(\(thing) (?:with|about|at|for|on) .+|.+ \(thing))"), groups(".*\\b(?:next|upcoming|first|last)\\b.*") == nil { return .find(Interpreter.groups("\(thing) (?:with|about|at|for|on) (.+)", g[1])?[1] ?? g[1]) }
         let days = "(today|tonight|tomorrow|the day after tomorrow|day after tomorrow|(?:(?:on|this|next) )?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|on [a-z0-9 ]+)"
         if let g = groups("(?:what(?:'s| is| do i have| have i got)|show(?: me)?|check|read)?(?: ?on)?(?: ?in)? ?(?:my |the )?(?:events|calendar|schedule|agenda|meetings|appointments|plans?|day)(?: look like)?(?: for| on)? \(days)|(?:am i|are we) (?:free|busy)(?: on| for)? \(days)|(?:what do i have|what have i got|do i have (?:anything|something|any (?:plans|meetings|events)|plans|meetings|an? (?:call|meeting|class|appointment)))(?: on| planned| going on)*(?: for| on)? \(days)|what(?:'s| is)(?: on| happening| planned)(?: for| on)? \(days)") {
             let d = (g[1] + g[2] + g[3] + g[4]).lowercased()
@@ -77,12 +92,28 @@ enum CalendarJob: Hashable {
         case .join: return "Join the next meeting"
         case .next: return "Show the next event"
         case .day(let n): return n == 0 ? "Show what's on today" : n == 1 ? "Show what's on tomorrow" : "Show what's \(CalendarJob.name(n))"
+        case .free(let n): return "Find free time \(CalendarJob.name(n))"
+        case .freeAt(let d): return "See if you're free \(d.formatted(.dateTime.weekday(.wide).hour().minute()))"
+        case .week(let n): return n == 0 ? "Show this week" : "Show next week"
+        case .find(let w): return "Look in your calendar for \u{201C}\(w)\u{201D}"
         case .add(let r, _): return "Add \u{201C}\(r.title)\u{201D} to your calendar"
         }
     }
     var detail: String {
         if case .add(let r, let s) = self { return r.when() + (r.hasTime ? ", for \(Span.words(s))" : ", all day") }
         return "Calendar"
+    }
+
+    /// The gaps of half an hour or more between what is planned.
+    static func gaps(_ taken: [(Date, Date)], from: Date, to: Date) -> [(Date, Date)] {
+        var out: [(Date, Date)] = [], at = from
+        for (a, b) in taken.sorted(by: { $0.0 < $1.0 }) {
+            if a > at { out.append((at, min(a, to))) }
+            at = max(at, b)
+            if at >= to { break }
+        }
+        if at < to { out.append((at, to)) }
+        return out.filter { $0.1.timeIntervalSince($0.0) >= 1800 }
     }
 
     static func name(_ days: Int, now: Date = Date()) -> String {

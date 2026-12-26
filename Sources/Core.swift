@@ -1443,6 +1443,7 @@ struct Interpreter {
         // "In 10 minutes open Notes and mute" waits with both, instead of muting at once.
         let whole = prepare(raw)
         if Interpreter.groups("(?:in|after) (?:\(Span.pattern))(?: from now)?,? .+", whole) != nil, let j = LaterJob.parse(whole, self) { return [.tool(.ability(.later(j)))] }
+        if let a = elsewhere(whole) ?? elsewhere(Phrasing.strip(whole)) { return [.tool(.ability(a))] }
         if let j = LaterJob.repeated(whole, self) ?? LaterJob.repeated(Phrasing.strip(whole), self) { return [.tool(.ability(.later(j)))] }
         // "open Notes then set a timer": what comes after "then" is another thing to do.
         if let two = compound(raw, [", and then ", " and then ", ", then ", " then "]) { return two }
@@ -1466,6 +1467,15 @@ struct Interpreter {
     }
 
     /// "next song 3 times"
+    /// "open YouTube in Safari", "search for cats in Firefox", "open this page in Chrome"
+    private func elsewhere(_ text: String) -> Ability? {
+        guard let g = Interpreter.groups("((?:open|go to|visit|search|look up|google|show|find) .+?) (?:in|with|using) (?:the |my )?(safari|(?:google )?chrome|firefox|(?:microsoft )?edge|brave|arc|opera|vivaldi|orion|duckduckgo|zen)(?: browser)?", text),
+              let app = matches(g[2], in: apps, atLeast: 80).first?.0 else { return nil }
+        if Interpreter.groups("(?:open|show) (?:(?:this|that|the) (?:web ?)?(?:page|site|website|link|tab|article)|this|it)(?: again)?", g[1]) != nil { return .openIn(nil, app) }
+        guard let a = parsePlainly(g[1]), a.count == 1, case .openURL(let u) = a[0], ["http", "https"].contains(u.scheme ?? "") else { return nil }
+        return .openIn(u, app)
+    }
+
     private func times(_ text: String) -> [Action]? {
         guard let g = Interpreter.groups("(.+?),? (twice|[a-z0-9]+ times)", text), let once = parsePlainly(g[1]), once.count == 1, once.allSatisfy(\.repeats) else { return nil }
         let n = g[2].lowercased() == "twice" ? 2 : SpokenNumber.parse(String(g[2].dropLast(6))) ?? 0
@@ -2348,10 +2358,36 @@ enum Answers {
         return "\(String(format: "%.6g", out == 0 ? 0 : out).contains("e") ? Calculator.show(out) : String(format: "%.6g", out == 0 ? 0 : out)) \(to.sign)"
     }
 
+    /// Holidays that fall on another day every year.
+    static func moving(_ t: String, now: Date, past: Bool) -> Date? {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = .current
+        let today = c.startOfDay(for: now), year = c.component(.year, from: now)
+        func day(_ y: Int) -> Date? {
+            switch t {
+            case "easter", "easter sunday", "good friday", "easter monday":
+                let a = y % 19, b = y / 100, d = y % 100, e = (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30
+                let f = (32 + 2 * (b % 4) + 2 * (d / 4) - e - d % 4) % 7, g = (a + 11 * e + 22 * f) / 451, n = e + f - 7 * g + 114
+                return c.date(from: DateComponents(year: y, month: n / 31, day: n % 31 + 1)).flatMap { c.date(byAdding: .day, value: t == "good friday" ? -2 : t == "easter monday" ? 1 : 0, to: $0) }
+            case "thanksgiving": return c.date(from: DateComponents(year: y, month: 11, weekday: 5, weekdayOrdinal: 4))
+            default: return nil
+            }
+        }
+        return (past ? [year, year - 1] : [year, year + 1]).lazy.compactMap(day).first { past ? $0 <= today : $0 >= today }
+    }
+
+    static func place(_ s: String) -> TimeZone? {
+        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
+        if ["here", "me", "us", "my time", "home"].contains(t) { return .current }
+        let key = t.replacingOccurrences(of: " ", with: "_")
+        return (zones[t] ?? TimeZone.knownTimeZoneIdentifiers.first { $0.lowercased().hasSuffix("/" + key) }).flatMap { TimeZone(identifier: $0) }
+    }
+
     static func date(_ raw: String, now: Date, past: Bool) -> Date? {
         var t = raw.trimmingCharacters(in: .whitespaces)
         t = ["christmas": "25 december", "christmas day": "25 december", "christmas eve": "24 december", "new year": "1 january", "new year's": "1 january",
-             "new year's day": "1 january", "new year's eve": "31 december", "halloween": "31 october", "valentine's day": "14 february"][t] ?? t
+             "new year's day": "1 january", "new year's eve": "31 december", "halloween": "31 october", "valentine's day": "14 february", "new years": "1 january", "new years eve": "31 december", "boxing day": "26 december"][t] ?? t
+        if let d = moving(t, now: now, past: past) { return d }
         t = t.replacingOccurrences(of: "([0-9])(?:st|nd|rd|th)\\b", with: "$1", options: .regularExpression)
             .replacingOccurrences(of: " of ", with: " ").replacingOccurrences(of: ",", with: "")
         var calendar = Calendar(identifier: .gregorian)
