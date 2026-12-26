@@ -11,7 +11,7 @@ enum InsertJob: Hashable {
         if said("\(verb) (?:the |today's )(?:current )?date(?: here)?|\(verb) (?:the )?current date(?: here)?") { return .date }
         if said("\(verb) (?:the )(?:current )?time(?: here)?") { return .time }
         // Short, so that "type my dog is called Rex" stays what it says.
-        if let g = Interpreter.groups("(?:type|insert|enter|fill in|put in)(?: in)? (my [a-z'-]+(?: [a-z'-]+){0,2})(?: here)?", text), Interpreter.groups(".* (?:is|are|was|were|has|had|and|i|to|with|in|on|at) .*|.* (?:is|are|was|were|i|to)", g[1]) == nil { return .mine(g[1].lowercased()) }
+        if let g = Interpreter.groups("(?:type|insert|enter|fill in|put in)(?: in)? (my [a-z'-]+(?: [a-z'-]+){0,2})(?: here)?", text), Interpreter.groups(".* (?:is|are|was|were|has|had|and|i|to|with|in|on|at|about|for|of) .*|.* (?:is|are|was|were|i|to)", g[1]) == nil { return .mine(g[1].lowercased()) }
         return nil
     }
 

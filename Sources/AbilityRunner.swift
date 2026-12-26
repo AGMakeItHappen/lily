@@ -108,6 +108,20 @@ enum Abilities {
         case .later(.stop(let c)): return Later.shared.stop(c)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .only(let app):
+            let out = await Runner.run(.openApp(app), interpreter: model.interpreter)
+            if case .failed = out { return out }
+            for a in AppCatalog.runningApps where a.bundleURL?.path != app.path && a != .current { a.hide() }
+            return .done("")
+        case .look(let j):
+            switch j {
+            case .theme(let id): model.change { $0.theme = id; $0.followsSeasons = false }; return .done("How do I look?")
+            case .color(_, let hex): model.change { $0.customColor = hex; $0.theme = "custom"; $0.followsSeasons = false }; return .done("How do I look?")
+            case .seasons(let on): model.change { $0.followsSeasons = on }; return .done(on ? "I'll change with the seasons" : "I'll keep one theme")
+            case .list: return .list("Return puts one on. You can also say \u{201C}make yourself blue\u{201D}", Theme.all.map { t in
+                Suggestion(title: t.name, detail: t.isDark ? "Dark" : "Light", symbol: t.isDark ? "moon.fill" : "sun.max.fill", actions: [.tool(.ability(.look(.theme(t.id))))], key: "theme" + t.id)
+            })
+            }
         case .insert(let j):
             if let t = j.text(Date(), facts: Lists.items(KeepJob.list)) { return await Typist.type(t) }
             guard case .mine(let w) = j else { return .failed("I can't tell") }

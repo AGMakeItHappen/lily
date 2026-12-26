@@ -117,6 +117,7 @@ enum Phrasing {
             ("skip (two|three|four|five|[2-9]) (?:songs|tracks)", "next song $1 times"), ("(?:just )?(?:a )?(?:little|bit|tad|touch) (?:bit )?louder", "volume up"), ("(?:just )?(?:a )?(?:little|bit|tad|touch) (?:bit )?quieter", "volume down"), ("(?:much|way|a lot) louder", "volume up 3 times"), ("(?:much|way|a lot) quieter", "volume down 3 times"),
             ("(?:go to |jump to |scroll to )?(?:the )?(?:very )?end of the (?:document|file|text|list)", "go to the bottom"), ("(?:go to |jump to |scroll to )?(?:the )?(?:very )?(?:start|beginning) of the (?:document|file|text|list)", "go to the top"),
             ("(?:open |show )?launch ?pad", "open Apps"),
+            ("((?:capital|population|president|prime minister|king|queen|currency|flag|area|height|size|birthday|founder|owner|author|inventor) of .+)", "search for $1"), ("(?:hide|close) yourself", "go away"), ("speak (?:a (?:bit|little) )?(?:louder|up)", "volume up"),
             ("(?:don't|do not) disturb me(?: .+)?", "focus settings"), ("time me|time this", "start the stopwatch"), ("wake me(?: up)? in (.+)", "timer $1"),
             ("what (?:do|should) (?:i|we) (?:need to |have to )?(?:buy|get)(?: (?:at|from) the (?:shop|store|supermarket))?", "what's on my shopping list"),
             ("(?:what(?:'s| is) )?(?:the )?weather (?:like )?(?:this |on the |at the )?weekend|will it be nice this weekend", "weather on Saturday"),

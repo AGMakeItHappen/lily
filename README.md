@@ -216,6 +216,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `type today's date` / `insert the time` / `type my email` | Types it for you. Your own details are the ones you asked Lily to remember, such as `remember that my email is sam@example.com` |
 | `mission control` / `next desktop` / `open spotlight` / `open the settings of this app` | Gets around the Mac |
 | `are you recording me` / `what data do you send` / `what's the volume` / `is dark mode on` | Answers about Lily and the Mac |
+| `use the midnight theme` / `make yourself blue` / `show me the themes` | How Lily looks |
+| `hide everything except Notes` / `open Safari on the left` | One app by itself, or opened in its place |
+| `5 foot 10 in cm` / `180 cm in feet and inches` | Heights |
 | `choose between pizza and pasta` / `pick two from Anna, Ben and Carl` / `roll two dice` / `tell me a joke` | Leaves it to chance |
 | `which macOS do I have` / `which Mac is this` / `what's my screen resolution` | About this Mac |
 | `turn off wifi and bluetooth` | The verb only has to be said once |

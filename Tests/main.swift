@@ -899,6 +899,16 @@ do {
 able(.selfInfo(.recording), "are you recording me", "are you always listening"); able(.selfInfo(.privacy), "what data do you send", "is my data private"); able(.selfInfo(.maker), "who made you", "are you Siri"); able(.selfInfo(.version), "what version are you"); able(.selfInfo(.volume), "what's the volume", "is the sound muted"); able(.selfInfo(.dark), "is dark mode on"); able(.selfInfo(.wake), "what should I call you")
 able(.missionControl, "mission control", "show all desktops"); check(i.parse("next desktop") != nil && i.parse("open spotlight") != nil && i.parse("open the settings of this app") == i.parse("open preferences") && i.parse("open preferences") != nil, "desktops, Spotlight and an app's settings")
 check(i.parse("go to the end of the document") == i.parse("go to the bottom"), "the end of a document")
+// How Lily looks, one app at a time, and heights
+for s in ["when I open the door the cat runs out", "if you open the window it gets cold", "we should meet at 5", "the theme of the party is red", "he said mute at some point", "restart the game", "my mac is great", "she only shows up late", "plus one", "choose life"] { check(i.parse(s) == nil, "ordinary talk: \(s) \(String(describing: i.parse(s)))") }
+check(i.parse("type my essay about dogs") == [.tool(.ability(.type("my essay about dogs")))], "an essay is typed")
+able(.look(.theme("midnight")), "use the midnight theme", "change your theme to midnight", "midnight theme"); able(.look(.theme("winter-night")), "winter night theme"); able(.look(.theme("lily-light")), "change the theme to light"); able(.look(.color("blue", "#2F74D0")), "make yourself blue", "change your color to blue"); able(.look(.list), "show me the themes", "what themes are there"); able(.look(.seasons(true)), "follow the seasons")
+for s in ["be quiet", "make yourself useful", "be careful", "wear a coat", "what is the theme of this book"] { check(LookJob.parse(s) == nil, "not a look: \(s)") }
+do {
+    let safari = i.apps.first { $0.name == "Safari" }!, notes = i.apps.first { $0.name == "Notes" }!
+    able(.only(notes), "hide everything except notes", "only show notes", "keep just Notes open"); able(.place([AppPlace(app: safari, place: .left)]), "open safari on the left"); able(.place([AppPlace(app: safari, place: .maximize)]), "open safari full screen")
+}
+for (q, a) in [("5 foot 10 in cm", "178 cm"), ("6'2 to cm", "188 cm"), ("5 feet 10 inches in meters", "1.78 m"), ("180 cm in feet and inches", "5 feet 11"), ("5 feet to cm", "152.4 cm")] { check(Answers.answer(q) == a, "\(q): \(String(describing: Answers.answer(q)))") }
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")

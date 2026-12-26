@@ -2358,6 +2358,15 @@ enum Answers {
     }
 
     private static func conversion(_ t: String) -> String? {
+        // "5 foot 10 in cm", "6'2 to cm", and back again.
+        if let g = Interpreter.groups("([0-9]{1,2}) ?(?:'|\u{2019}|ft|foot|feet)(?: and)? ?([0-9]{1,2}(?:\\.[0-9])?) ?(?:\"|\u{201D}|''|in|inch|inches)? (?:to|in|into|as) (cm|centimet(?:er|re)s?|m|met(?:er|re)s?)", t), let f = Double(g[1]), let n = Double(g[2]), n < 12 {
+            let cm: Double = (f * 12 + n) * 2.54
+            return g[3].hasPrefix("c") ? String(format: "%.0f cm", cm) : String(format: "%.2f m", cm / 100)
+        }
+        if let g = Interpreter.groups("([0-9.]+) ?(cm|centimet(?:er|re)s?|m|met(?:er|re)s?) (?:to|in|into|as) (?:feet|foot|ft) and (?:inches|in)", t), let v = Double(g[1]) {
+            let inches = ((g[2].hasPrefix("c") ? v : v * 100) / 2.54).rounded()
+            return inches > 0 && inches < 100_000 ? "\(Int(inches) / 12) feet \(Int(inches) % 12)" : nil
+        }
         guard let re = try? NSRegularExpression(pattern: #"^(-?[0-9][0-9,]*\.?[0-9]*|-?\.[0-9]+) ?(.+?) (?:to|in|into|as) (.+)$"#),
               let m = re.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)) else { return nil }
         let g = (1...3).map { String(t[Range(m.range(at: $0), in: t)!]) }
