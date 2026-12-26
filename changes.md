@@ -10,6 +10,10 @@ New:
 - **PDFs and scans.** `combine these pdfs`, `make a pdf from these pictures`, `copy the text from this pdf`.
 - **Private photos.** `remove the location from this photo` before you share it.
 
+Fixed:
+
+- The source of 3.4 didn't build with the tools of older Macs and of GitHub. The ready-made app wasn't affected.
+
 ## 3.4 (26 December 2026)
 
 New:

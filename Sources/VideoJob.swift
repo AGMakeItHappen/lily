@@ -27,7 +27,9 @@ enum VideoJob: Hashable {
         if groups("(?:play|make) \(film) slower|slow \(film) down|slow down \(film)|play(?: it)? slower") != nil { return .slower }
         let how = "(half|normal|regular|double|triple|([0-9](?:\\.[0-9]{1,2})?) ?(?:x|times))"
         if let g = groups("(?:play|watch)(?: it| \(film))? (?:at|in) \(how)(?: the)?(?: normal)?(?: speed)?") {
-            let v = ["half": 0.5, "normal": 1, "regular": 1, "double": 2, "triple": 3][g[1]] ?? Double(g[2]) ?? 0
+            // Older compilers need to be told what these are.
+            let known: [String: Double] = ["half": 0.5, "normal": 1, "regular": 1, "double": 2, "triple": 3]
+            let v: Double = known[g[1]] ?? Double(g[2]) ?? 0
             return (0.25...4).contains(v) ? .speed(v) : nil
         }
         return nil
