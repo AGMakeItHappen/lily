@@ -77,7 +77,7 @@ final class TriggerKeeper {
         }, nil)?.takeRetainedValue() { CFRunLoopAddSource(CFRunLoopGetMain(), s, .defaultMode) }
     }
 
-    private func happened(_ event: Trigger.Event, _ app: String = "") {
+    func happened(_ event: Trigger.Event, _ app: String = "") {
         for t in all where t.event == event && t.app.caseInsensitiveCompare(app) == .orderedSame {
             // Two automations that set each other off would never stop.
             if let d = ran[t], Date().timeIntervalSince(d) < 10 { continue }

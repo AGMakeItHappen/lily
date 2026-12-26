@@ -186,6 +186,21 @@ enum AppTests {
             func found(_ now: Date) -> String { ((try? Files.loose(in: box, now: now)) ?? []).map { "\($0.kind) \($0.files.map(\.lastPathComponent).joined(separator: "+"))" }.joined(separator: ", ") }
             check(found(Date().addingTimeInterval(600)) == "Archives c.zip, Documents a.pdf, Pictures b.JPG" && found(Date()).isEmpty, "sorting leaves folders, new files and unknown ones: \(found(Date().addingTimeInterval(600)))")
         }
+        do {
+            let k = TriggerKeeper.shared, t = Trigger(event: .opens, app: "Nothing", command: "set a 50 minute trigger timer")
+            _ = k.run(.add(t)); _ = k.run(.add(t))
+            check(k.all == [t], "an automation is kept once")
+            let before = Timers.shared.items.count
+            k.happened(.opens, "Another"); k.happened(.closes, "Nothing"); k.happened(.opens, "Nothing"); k.happened(.opens, "Nothing")
+            wait(3) { Timers.shared.items.count > before }
+            wait(0.3) { false }
+            check(Timers.shared.items.count == before + 1, "an automation runs once, for its own app: \(Timers.shared.items.count - before)")
+            _ = Timers.shared.run(.stopAll)
+            k.load(); check(k.all == [t], "automations are read back")
+            if case .done = k.run(.remove("Nothing")) { check(k.all.isEmpty, "deleting an automation") } else { check(false, "deleting an automation") }
+            model.startFocus(600, without: ["Nothing at all"])
+            check(model.focusEnd != nil, "focus without an app"); model.endFocus()
+        }
         check(Eyedropper.hex(NSColor(srgbRed: 1, green: 0.5, blue: 0, alpha: 1)) == "#FF8000", "the code of a color")
         check(CheckRunner.make(String(repeating: "x", count: 5000)) == nil, "too long for a code")
         for j in [CheckJob.storage, .busy(memory: true), .busy(memory: false), .uptime] {
