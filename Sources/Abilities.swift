@@ -15,6 +15,7 @@ enum Ability: Hashable {
     case press(KeyChord, Int, String)
     case scratch
     case dictate(Bool)
+    case dictateIn(String)
     case menu(String)
     case menuPath([String], Int32)
     case teach(Teaching)
@@ -47,6 +48,9 @@ enum Ability: Hashable {
     case edit(EditJob)
     case lastApp
     case words(WordJob)
+    case calendar(CalendarJob)
+    case findOnPage(String)
+    case shortcut(ShortcutJob)
 
     var title: String {
         switch self {
@@ -58,6 +62,7 @@ enum Ability: Hashable {
         case .type(let t): return "Type \u{201C}\(t)\u{201D}"
         case .press(let k, let n, let name): return (name.isEmpty ? "Press \(k.label)" : name) + (n > 1 ? ", \(n) times" : "")
         case .scratch: return "Take back what was just typed"
+        case .dictateIn(let l): return "Type everything you say in \(l.capitalized)"
         case .dictate(let on): return on ? "Type everything you say" : "Stop dictating"
         case .menu(let q): return "Choose \u{201C}\(q)\u{201D} in the menus"
         case .menuPath(let p, _): return p.last ?? ""
@@ -83,6 +88,9 @@ enum Ability: Hashable {
         case .edit(let j): return j.title
         case .lastApp: return "Go back to the last app"
         case .words(let j): return j.title
+        case .shortcut(let j): return j.title
+        case .calendar(let j): return j.title
+        case .findOnPage(let t): return "Find \u{201C}\(t)\u{201D} on this page"
         case .ask(let t): return "Search for \u{201C}\(t)\u{201D}"
         case .teach(let t): return "Learn \u{201C}\(t.phrase)\u{201D}"
         }
@@ -101,6 +109,7 @@ enum Ability: Hashable {
         case .homeCity: return "For the weather"
         case .mac(let m): return m.asks ? "Asks first" : "This Mac"
         case .timer(let t): if case .alarm = t { return "This Mac has to be awake then" }; return ""
+        case .dictateIn: return "Stay quiet for a while to end"
         case .dictate: return "Say \u{201C}stop dictating\u{201D} to end"
         case .guide, .tryOut, .again: return "Lily"
         case .clock, .song: return "Shows it here"
@@ -115,6 +124,9 @@ enum Ability: Hashable {
         case .edit: return "In the text you are writing"
         case .lastApp: return "The one you used before this"
         case .words: return "For whatever I hear wrong"
+        case .shortcut: return "Apple Shortcuts"
+        case .calendar(let j): return j.detail
+        case .findOnPage: return "In the app in front"
         case .selection(let j): return j == .readClipboard ? "Open Lily to stop" : "Select it first"
         case .ask: return "On the web"
         }
@@ -127,7 +139,7 @@ enum Ability: Hashable {
         case .followUp: return "bubble.left.and.bubble.right.fill"
         case .small: return "capsule.fill"
         case .thanks: return "heart.fill"
-        case .type, .dictate: return "character.cursor.ibeam"
+        case .type, .dictate, .dictateIn: return "character.cursor.ibeam"
         case .press: return "keyboard.fill"
         case .scratch: return "delete.left.fill"
         case .menu, .menuPath: return "filemenu.and.selection"
@@ -149,6 +161,11 @@ enum Ability: Hashable {
         case .edit: return "character.cursor.ibeam"
         case .lastApp: return "arrow.uturn.backward.square"
         case .words: return "ear"
+        case .shortcut: return "square.2.layers.3d"
+        case .calendar(.join): return "video.fill"
+        case .calendar(.add): return "calendar.badge.plus"
+        case .calendar: return "calendar"
+        case .findOnPage: return "text.magnifyingglass"
         case .list(let l): return l == .all ? "list.bullet" : "list.clipboard.fill"
         case .ask: return "magnifyingglass"
         case .again: return "arrow.clockwise"
@@ -158,7 +175,7 @@ enum Ability: Hashable {
 
     /// Whether it may only run by itself when "Let it run scripts and clicks without me" is on.
     var isPowerful: Bool {
-        switch self { case .type, .press, .scratch, .dictate, .menu, .menuPath, .teach, .selection(.change), .pointer, .write: return true; case .edit(let j): if case .letters = j { return false }; return true; default: return false }
+        switch self { case .type, .press, .scratch, .dictate, .dictateIn, .menu, .menuPath, .teach, .selection(.change), .pointer, .write, .findOnPage, .calendar(.add), .shortcut(.run): return true; case .edit(let j): if case .letters = j { return false }; return true; default: return false }
     }
 
     static func parse(_ text: String, _ i: Interpreter, now: Date) -> Ability? {
@@ -171,6 +188,7 @@ enum Ability: Hashable {
         }
         if said("(?:go |be |stay )(?:small|compact)|(?:small|compact|mini) mode") { return .small(true) }
         if said("(?:go |be |stay )(?:big|full)|full mode") { return .small(false) }
+        if let g = Interpreter.groups("(?:start |begin )?(?:dictating|dictation|dictate|take dictation|typing)(?: mode)? in (?!the |my |this )([a-z]+(?: [a-z]+)?)|(?:start |begin )?([a-z]+(?: [a-z]+)?) dictation", text), !["start", "stop", "begin", "end", "finish", "take", "the", "my"].contains((g[1] + g[2]).lowercased()) { return .dictateIn((g[1] + g[2]).lowercased()) }
         if said("(?:start |begin )?(?:dictating|dictation|dictate)(?: mode)?|take (?:a )?dictation|type (?:what|everything) i say") { return .dictate(true) }
         if said("(?:stop|end|finish) (?:dictating|dictation|typing)|dictation off") { return .dictate(false) }
         if let m = MoneyQuestion.parse(text) { return .money(m) }
@@ -179,6 +197,9 @@ enum Ability: Hashable {
         if said("(?:who|what) are you|what(?:'s| is) your name|introduce yourself") { return .guide("") }
         if said("(?:turn|switch) off (?:the |my )?(?:screen|display|monitor)|(?:screen|display) off|turn (?:the |my )?(?:screen|display) off") { return .mac(.screenOff) }
         if said("stop|halt|freeze|whoa|stop (?:moving|scrolling|ringing|the (?:mouse|pointer|cursor|alarm sound|ringing|noise)|there|now)") { return .halt }
+        if let j = ShortcutJob.parse(text) { return .shortcut(j) }
+        if let j = CalendarJob.parse(text) { return .calendar(j) }
+        if let g = Interpreter.groups("(?:find|search(?: for)?|look for) (.+) (?:on|in) (?:this|the) (?:page|document|text|window)|(?:search|look (?:on|in|through)) (?:this|the) (?:page|document|text) for (.+)", text) { return .findOnPage(g[1] + g[2]) }
         if let j = WordJob.parse(text) { return .words(j) }
         if let j = EditJob.parse(text) { return .edit(j) }
         if said("(?:go |switch |take me )?back to (?:the |my )?(?:last|previous|other) app|(?:go to |switch to |open )?(?:the |my )?(?:last|previous|other) app|(?:switch|swap) (?:back|apps?)|back to (?:what|where) i was(?: doing)?|go back to (?:what|where) i was(?: doing)?") { return .lastApp }
@@ -223,6 +244,7 @@ enum Ability: Hashable {
         if let g = Interpreter.groups("(?:who|what)(?:'s| is| was| are| were) (?:an? |the )?(.+)|tell me (?:something |more )?about (?:the )?(.+)|(?:look up )?(.+) on wikipedia", t), let topic = g.dropFirst().first(where: { !$0.isEmpty }) {
             let low = topic.lowercased(), first = low.split(separator: " ").first.map(String.init) ?? ""
             if empty.contains(low) || ["my", "your", "his", "her", "their", "our", "that", "this", "he", "she", "it", "you", "they", "we"].contains(first) { return nil }
+            if first == "on" { return .ask(text) }
             // "the capital of France" is about one fact, which a search answers better.
             if !g[1].isEmpty, low.range(of: #"\b(?:[a-z]{3,}est|most|best|worst|last|next|current|new|newest)\b"#, options: .regularExpression) != nil { return .ask(text) }
             if !g[1].isEmpty, low.range(of: " (of|in|for|to|when|that|if|on|between|from|than|with) ", options: .regularExpression) != nil { return .ask(text) }
@@ -370,6 +392,32 @@ struct KeyChord: Hashable {
         ("(?:go |make it |enter |exit |leave |toggle )?full ?screen", "Full screen", command("f", .control)), ("find on (?:the |this )?page|search (?:the |this )page", "Find on the page", command("f")),
         ("(?:go to |scroll to )?(?:the )?top(?: of (?:the |this )?page)?", "Go to the top", KeyChord(key: .named(126, "Up"), modifiers: .command)), ("(?:go to |scroll to )(?:the )?(?:bottom|end)(?: of (?:the |this )?page)?", "Go to the bottom", KeyChord(key: .named(125, "Down"), modifiers: .command)),
     ]
+}
+
+/// Which language is listened for.
+enum Tongue {
+    /// Commands are English, so that is what is listened for, on a Mac in any language. The kind of English of this Mac comes first.
+    static func english(_ mac: String, _ known: [String]) -> [String] {
+        let own = mac.replacingOccurrences(of: "_", with: "-"), region = own.split(separator: "-").last.map(String.init) ?? ""
+        var out: [String] = []
+        for id in [own, "en-" + region, "en-US", "en-GB"] where id.hasPrefix("en") && known.contains(id) && !out.contains(id) { out.append(id) }
+        return out
+    }
+
+    /// "spanish", "brazilian portuguese". The kind spoken in this Mac's region comes first.
+    static func find(_ said: String, _ mac: String, _ known: [String]) -> String? {
+        let s = said.lowercased().trimmingCharacters(in: .whitespaces), names = Locale(identifier: "en_US"), region = mac.replacingOccurrences(of: "_", with: "-").split(separator: "-").last.map(String.init) ?? ""
+        let nicknames = ["chinese": "zh-CN", "mandarin": "zh-CN", "cantonese": "yue-CN", "brazilian portuguese": "pt-BR", "brazilian": "pt-BR", "mexican spanish": "es-MX", "british english": "en-GB", "american english": "en-US", "norwegian": "nb-NO", "canadian french": "fr-CA", "swiss german": "de-CH"]
+        if let id = nicknames[s] { return known.contains(id) ? id : nil }
+        let fits = known.filter { id in
+            let code = String(id.split(separator: "-")[0])
+            return id.split(separator: "-").count == 2 && names.localizedString(forLanguageCode: code)?.lowercased() == s
+        }
+        guard let first = fits.first else { return nil }
+        let code = String(first.split(separator: "-")[0])
+        let usual = ["en": "en-US", "es": "es-ES", "pt": "pt-BR", "ar": "ar-SA", "de": "de-DE", "fr": "fr-FR", "it": "it-IT", "nl": "nl-NL"][code] ?? first
+        return fits.first { $0 == code + "-" + region } ?? (fits.contains(usual) ? usual : first)
+    }
 }
 
 /// One sentence said while dictating.
@@ -752,18 +800,19 @@ enum Guide {
         ("open youtube", "Opens a website", "websites internet open"), ("search cute cats", "Searches the web", "search internet google"), ("search wikipedia for foxes", "Searches in one place", "search internet"), ("videos about origami", "Shows videos here", "search youtube videos"), ("images of cats", "Finds pictures", "search internet pictures"),
         ("find resume", "Finds files by name", "search files documents"), ("open downloads", "Opens a folder", "files folders open"),
         ("show numbers", "Numbers everything you can click", "clicking mouse hands free"), ("show grid", "Click anywhere without a mouse", "clicking mouse hands free"), ("click Save", "Clicks a word on the screen", "clicking mouse hands free"), ("scroll down", "Scrolls the app in front", "scrolling mouse hands free"), ("keep scrolling", "Until you say stop. Also faster and slower", "scrolling mouse hands free reading"), ("move the mouse left 200", "Or up, down and right", "mouse pointer hands free"), ("start moving the mouse up", "Until you say stop", "mouse pointer hands free"), ("drag right 300", "Holds the button on the way", "mouse pointer dragging hands free"),
-        ("menu export as PDF", "Finds a command in the menus", "menus hands free apps"), ("type Hello there", "Types in the app in front", "typing writing keyboard hands free"), ("start dictating", "Types all you say", "typing writing dictation hands free"), ("press command S", "Presses keys", "typing keyboard shortcuts hands free"), ("copy that", "Everyday shortcuts by name", "typing editing keyboard clipboard"), ("replace hello with goodbye", "Changes a word you wrote", "typing writing editing hands free"), ("select the last 3 words", "Also lines and paragraphs", "typing writing editing hands free"), ("delete the last 2 words", "Or go left 5 words", "typing writing editing hands free"), ("spell capital s a m", "Types letter by letter", "typing writing spelling hands free"), ("how do you spell necessary", "Shows and says the letters", "words language spelling"), ("switch back", "Goes to the app you used before", "apps windows switch"),
+        ("menu export as PDF", "Finds a command in the menus", "menus hands free apps"), ("type Hello there", "Types in the app in front", "typing writing keyboard hands free"), ("start dictating", "Types all you say", "typing writing dictation hands free"), ("dictate in Spanish", "Types what you say in another language", "typing writing dictation language hands free"), ("press command S", "Presses keys", "typing keyboard shortcuts hands free"), ("copy that", "Everyday shortcuts by name", "typing editing keyboard clipboard"), ("replace hello with goodbye", "Changes a word you wrote", "typing writing editing hands free"), ("select the last 3 words", "Also lines and paragraphs", "typing writing editing hands free"), ("delete the last 2 words", "Or go left 5 words", "typing writing editing hands free"), ("spell capital s a m", "Types letter by letter", "typing writing spelling hands free"), ("how do you spell necessary", "Shows and says the letters", "words language spelling"), ("switch back", "Goes to the app you used before", "apps windows switch"),
         ("undo", "Takes back the last change", "typing editing"),
         ("new tab", "In a browser or Finder", "tabs browser internet"), ("go back", "One page back", "tabs browser internet"),
         ("volume 40", "Sets the volume", "sound volume music"), ("mute", "Silences the Mac", "sound volume music"), ("pause", "Pauses or plays", "sound music playing"), ("next song", "Skips", "sound music playing"), ("play lofi", "Finds music", "sound music spotify playing"), ("what song is this", "Names what Spotify plays", "sound music spotify"),
         ("left half", "Moves the window", "windows screen layout"), ("maximize", "Fills the screen", "windows screen layout"), ("Safari on the left and Notes on the right", "Two apps side by side", "windows screen layout apps"), ("save this layout as work", "Then \u{201C}work layout\u{201D} brings it back", "windows screen layout"), ("left third", "Also two thirds, top and bottom", "windows screen layout"), ("switch window notes", "Finds an open window", "windows"), ("show desktop", "Hides every app", "windows screen"),
         ("brightness up", "Makes the screen brighter", "screen mac"), ("dark mode", "Changes the look of the Mac", "screen mac look theme"), ("keep my mac awake for 2 hours", "Stops it from sleeping", "mac sleep power battery"), ("lock", "Locks the screen", "mac sleep power"), ("take a screenshot", "Opens the screenshot tool", "screen pictures mac"), ("wifi off", "Switches Wi-Fi", "mac network internet"), ("empty the trash", "Asks first", "mac files"), ("restart", "Asks first", "mac power"), ("battery", "How much is left", "mac power battery"),
         ("timer 10 minutes", "Counts down", "time timers alarms"), ("set a 10 minute pasta timer", "As many as you like, by name", "time timers alarms"), ("how much time is left", "Checks your timers", "time timers"), ("wake me up at 7", "Sets an alarm", "time timers alarms"), ("remind me to call mum at 6pm tomorrow", "Goes to Reminders", "time reminders calendar"), ("events", "What is on your calendar", "time calendar"), ("briefing", "Your day at a glance", "time calendar day"), ("focus for 25 minutes", "Hides distracting apps", "time work focus"), ("what time is it in Tokyo", "Clocks elsewhere", "time world travel"),
+        ("join my next meeting", "Opens its video link", "time calendar meetings"), ("schedule lunch with Sam on Friday at 1", "Adds it to your calendar", "time calendar meetings"), ("am I free tomorrow", "What is on that day", "time calendar meetings"), ("find pizza on this page", "Uses the app's own search", "search internet reading apps"),
         ("weather in Paris tomorrow", "The forecast", "weather travel"), ("will it rain", "For your city", "weather"), ("100 dollars in euros", "Today's rate", "money numbers travel"), ("15% of 80", "Works out sums", "numbers maths math"), ("12 km to miles", "Changes units", "numbers units travel"), ("define serendipity", "The dictionary", "words language"), ("translate good morning to Spanish", "On this Mac", "words language travel"), ("directions to the airport", "Google Maps", "travel maps"),
         ("fix the grammar", "Corrects the selected text", "typing writing editing selected text grammar spelling"), ("make this more polite", "Or shorter, simpler, friendlier, formal", "typing writing editing selected text"), ("summarize this", "What the selected text says, in short", "reading selected text writing"), ("write an email to my boss saying I'm sick today", "A draft to copy", "writing email message draft"), ("read this to me", "Reads the selected text aloud", "reading selected text words"), ("make this uppercase", "Changes the selected text", "typing writing editing selected text"), ("translate this to French", "Translates the selected text", "selected text words language"),
         ("note call the bank on Monday", "Keeps a note", "notes writing lists remember"), ("add milk and eggs to my shopping list", "Any list you like", "lists shopping notes remember"), ("what's on my shopping list", "Shows or reads it", "lists shopping"),
         ("clipboard", "What you copied, once switched on", "clipboard editing"), ("emoji heart", "Finds an emoji", "typing words"), ("copy text from screen", "Reads text in pictures", "screen clipboard"), ("flip a coin", "Heads or tails", "fun chance"),
-        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("when you hear motion, I mean Notion", "Corrects a word I hear wrong", "lily voice words hearing teach"), ("learn the word Kubernetes", "So that I listen for it", "lily voice words hearing teach"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
+        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("when you hear motion, I mean Notion", "Corrects a word I hear wrong", "lily voice words hearing teach"), ("learn the word Kubernetes", "So that I listen for it", "lily voice words hearing teach"), ("run my good night shortcut", "Anything from Apple's Shortcuts app", "apple shortcuts home lights commands apps"), ("show my shortcuts", "The ones you have", "apple shortcuts commands"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
     ].map { Example(say: $0.0, does: $0.1, about: $0.2) }
 
     /// The examples about something, the closest first. Without a topic, one of each kind.

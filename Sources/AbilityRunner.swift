@@ -1,4 +1,5 @@
 import AppKit
+import Speech
 import SwiftUI
 
 /// Does what Abilities.swift describes.
@@ -8,7 +9,7 @@ enum Abilities {
         let model = BarModel.shared
         // These leave the interface away but are often one of many, so it goes on listening.
         switch a {
-        case .type, .press, .scratch, .pointer, .menu, .menuPath, .place, .halt, .edit, .lastApp: model.staysAwayListening = true
+        case .type, .press, .scratch, .pointer, .menu, .menuPath, .place, .halt, .edit, .lastApp, .findOnPage: model.staysAwayListening = true
         default: break
         }
         switch a {
@@ -61,6 +62,35 @@ enum Abilities {
         case .ask(let t):
             guard let a = model.interpreter.search(t, in: model.settings.defaultSearch) else { return .failed("No search place is set") }
             return await Runner.run([a], interpreter: model.interpreter).first ?? .done("")
+        case .calendar(let j): return await Events.shared.run(j)
+        case .findOnPage(let t):
+            let o = await Typist.press(KeyChord(key: .letter("f"), modifiers: .command), times: 1)
+            guard case .done = o else { return o }
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            return await Typist.type(t)
+        case .shortcut(let j):
+            let (listed, all) = await Runner.process("/usr/bin/shortcuts", ["list"], limit: 15)
+            guard listed == 0 else { return .failed("The Shortcuts app didn't answer") }
+            let names = all.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            guard !names.isEmpty else { return .failed("You have no shortcuts yet. Make one in Apple's Shortcuts app") }
+            func offered(_ n: [String]) -> [Suggestion] { n.map { model.interpreter.describe([.tool(.ability(.shortcut(.run($0, input: ""))))]) } }
+            guard case .run(let said, let input) = j else { return .list("Your shortcuts", offered(names.sorted { $0.localizedStandardCompare($1) == .orderedAscending })) }
+            guard let name = ShortcutJob.pick(said, names) else {
+                let word = said.lowercased().split(separator: " ").map(String.init)
+                let near = names.filter { n in word.contains { $0.count > 2 && n.lowercased().contains($0) } }
+                return near.isEmpty ? .failed("No shortcut is called \u{201C}\(said)\u{201D}. Say \u{201C}show my shortcuts\u{201D} to see them") : .list("Which one?", offered(near))
+            }
+            var arguments = ["run", name]
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("lily-\(UUID().uuidString).txt")
+            defer { try? FileManager.default.removeItem(at: file) }
+            if !input.isEmpty {
+                do { try Data(input.utf8).write(to: file, options: .atomic) } catch { return .failed("The words couldn't be handed over") }
+                arguments += ["--input-path", file.path]
+            }
+            let (code, text) = await Runner.process("/usr/bin/shortcuts", arguments)
+            let answer = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard code == 0 else { return .failed(answer.isEmpty ? "\(name) didn't finish" : String(answer.prefix(200))) }
+            return .done(answer.isEmpty ? "\(name) is done" : String(answer.prefix(400)))
         case .words(let j):
             switch j {
             case .mean(let a, let b):
@@ -84,6 +114,10 @@ enum Abilities {
         case .type(let t): return await Typist.type(t)
         case .press(let k, let n, _): return await Typist.press(k, times: n)
         case .scratch: return await Typist.scratch()
+        case .dictateIn(let said):
+            let known = SFSpeechRecognizer.supportedLocales().map { $0.identifier.replacingOccurrences(of: "_", with: "-") }.sorted()
+            guard let id = Tongue.find(said, Locale.current.identifier, known) else { return .failed("This Mac can't listen in \(said.capitalized)") }
+            return model.startDictating(in: id)
         case .dictate(let on): return on ? model.startDictating() : { model.stopDictating(); return .done("Stopped dictating") }()
         }
     }

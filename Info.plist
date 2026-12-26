@@ -7,13 +7,13 @@
   <key>CFBundleDisplayName</key><string>Lily</string>
   <key>CFBundleExecutable</key><string>Lily</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.6</string>
-  <key>CFBundleVersion</key><string>7</string>
+  <key>CFBundleShortVersionString</key><string>1.7</string>
+  <key>CFBundleVersion</key><string>8</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSCalendarsFullAccessUsageDescription</key><string>Lily shows your upcoming events and never changes them.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Lily shows your upcoming events and adds the ones you ask for. It never changes or deletes any.</string>
   <key>NSDesktopFolderUsageDescription</key><string>Lily shows your recent screenshots and the files you search for.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Lily opens and shows the files you search for.</string>
   <key>NSDownloadsFolderUsageDescription</key><string>Lily opens and shows the files you search for.</string>

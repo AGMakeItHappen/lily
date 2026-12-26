@@ -111,7 +111,7 @@ final class VoiceTrainer: ObservableObject {
         task?.cancel()
         task = nil
         // What it makes of the name is only looked at when that can be done on this Mac.
-        if let r = SFSpeechRecognizer() ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")), r.isAvailable, r.supportsOnDeviceRecognition {
+        if let r = Listener.english(), r.isAvailable, r.supportsOnDeviceRecognition {
             request.requiresOnDeviceRecognition = true
             task = Listener.recognize(r, request) { [weak self] words, _, _ in if let self, let words, mine == self.round { self.heard = words } }
         }

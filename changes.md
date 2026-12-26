@@ -2,6 +2,21 @@
 
 Every change to Lily, newest first.
 
+## 1.7 (26 December 2026)
+
+New:
+
+- **Your calendar by voice.** `join my next meeting` opens its video link. `am I free tomorrow` and `my schedule for Friday` show a day.
+  `schedule lunch with Sam on Friday at 1` or `book a call tomorrow from 3 to 4:30 pm` adds an event and tells you if you already have something then.
+- **Apple Shortcuts.** `run my good night shortcut` runs what you made in the Shortcuts app, with words for it if you like. `show my shortcuts` lists them. It
+  never runs one it isn't sure about.
+- **Dictating in other languages.** `dictate in Spanish`, or any other language your Mac can listen in.
+- **Find on this page.** `find pizza on this page` uses the search of the app in front.
+
+Fixed:
+
+- On a Mac that isn't set to English, Lily listened in the Mac's own language and understood no command. It now always listens for commands in English.
+
 ## 1.6 (26 December 2026)
 
 New:

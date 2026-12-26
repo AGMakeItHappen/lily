@@ -29,17 +29,27 @@ final class Listener {
     private var silence: Timer?
     private var text = ""
     private var hints: [String] = []
+    private var language: String?
     private var called = false
     private var calledNames: [String] = []
     private var session = 0
     private var quickFailures = 0
     private var startedAt = Date()
 
-    func start(hints: [String], waitingFor names: [String] = [], voice: VoiceProfile = VoiceProfile()) async {
+    /// For commands. One that works without the internet comes first.
+    static func english() -> SFSpeechRecognizer? {
+        let known = SFSpeechRecognizer.supportedLocales().map { $0.identifier.replacingOccurrences(of: "_", with: "-") }
+        let own = SFSpeechRecognizer()?.locale.identifier ?? Locale.current.identifier
+        let all = Tongue.english(own, known).compactMap { SFSpeechRecognizer(locale: Locale(identifier: $0)) }
+        return all.first { $0.supportsOnDeviceRecognition } ?? all.first
+    }
+
+    func start(hints: [String], waitingFor names: [String] = [], voice: VoiceProfile = VoiceProfile(), language: String? = nil) async {
         guard !isListening else { return }
         isListening = true
         waitingFor = names
         self.hints = hints
+        self.language = language
         self.voice = voice
         checked = ""
         capture.sound.use(!names.isEmpty && !voice.names.isEmpty)
@@ -59,10 +69,10 @@ final class Listener {
     private func begin() {
         let mine = session
         startedAt = Date()
-        guard let recognizer = SFSpeechRecognizer() ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")), recognizer.isAvailable
+        guard let recognizer = language.map({ SFSpeechRecognizer(locale: Locale(identifier: $0)) }) ?? Listener.english(), recognizer.isAvailable
         else { return fail("Speech recognition isn't available right now") }
         if !waitingFor.isEmpty, !recognizer.supportsOnDeviceRecognition {
-            return fail("Your Mac can't listen for a name privately in this language. The microphone button still works")
+            return fail("Your Mac can't listen for a name privately yet. Switch on Dictation in System Settings > Keyboard and add English there. The microphone button works without it")
         }
 
         let request = SFSpeechAudioBufferRecognitionRequest()

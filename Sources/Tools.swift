@@ -237,7 +237,7 @@ enum Translator {
 
 // MARK: - Calendar
 
-/// Reads events, and never changes them.
+/// Reads events and adds the ones asked for. It never changes or deletes any.
 @MainActor
 final class Events: ObservableObject {
     static let shared = Events()
@@ -246,7 +246,7 @@ final class Events: ObservableObject {
     private let store = EKEventStore()
 
     static var isAllowed: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
-    static let needsPermission = "Allow Lily to read your calendar in System Settings > Privacy & Security > Calendars"
+    static let needsPermission = "Allow Lily to use your calendar in System Settings > Privacy & Security > Calendars"
 
     func ask() async -> Bool {
         if Events.isAllowed { return true }
@@ -266,6 +266,49 @@ final class Events: ObservableObject {
                 return Item(id: "\(n)|\(e.eventIdentifier ?? "")", title: e.title ?? "Untitled", when: day + time,
                             link: Interpreter.meetingLink([e.url?.absoluteString, e.location, e.notes]), color: e.calendar?.color)
             }
+    }
+
+    private func events(_ from: Date, _ to: Date) -> [EKEvent] {
+        store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: nil)).filter { $0.status != .canceled }.sorted { $0.startDate < $1.startDate }
+    }
+
+    func run(_ job: CalendarJob) async -> Outcome {
+        guard await ask() else { return .failed(Events.needsPermission) }
+        let now = Date(), calendar = Calendar.current
+        func time(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
+        switch job {
+        case .join:
+            // One that runs now, or starts within the day. The one that starts closest to now comes first.
+            let near = events(now.addingTimeInterval(-60), now.addingTimeInterval(86400)).filter { !$0.isAllDay && $0.endDate > now }
+            let links = near.compactMap { e in Interpreter.meetingLink([e.url?.absoluteString, e.location, e.notes]).map { (e, $0) } }
+            guard let (e, link) = links.min(by: { abs($0.0.startDate.timeIntervalSince(now)) < abs($1.0.startDate.timeIntervalSince(now)) }) else { return .failed("No meeting with a video link in the next 24 hours") }
+            guard NSWorkspace.shared.open(link) else { return .failed("The link of \(e.title ?? "that meeting") didn't open") }
+            return .done("Joining \(e.title ?? "the meeting")")
+        case .next:
+            guard let e = events(now, now.addingTimeInterval(14 * 86400)).first(where: { $0.startDate > now && !$0.isAllDay }) else { return .done("Nothing in the next two weeks") }
+            let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: e.startDate)).day ?? 0
+            let minutes = Int(e.startDate.timeIntervalSince(now) / 60)
+            return .done("\(e.title ?? "Untitled") " + (minutes < 60 ? "in \(max(minutes, 1)) minute\(minutes <= 1 ? "" : "s")" : "\(CalendarJob.name(days)) at \(time(e.startDate))"))
+        case .day(let n):
+            guard let day = calendar.date(byAdding: .day, value: n, to: calendar.startOfDay(for: now)), let end = calendar.date(byAdding: .day, value: 1, to: day) else { return .failed("I don't know that day") }
+            let found = events(day, end)
+            let name = CalendarJob.name(n)
+            guard !found.isEmpty else { return .done("Nothing is on your calendar \(name)") }
+            let rows = found.prefix(12).map { e in Card.Row(symbol: "calendar", title: e.title ?? "Untitled", detail: e.isAllDay ? "All day" : "\(time(e.startDate)) to \(time(e.endDate))") }
+            Speaker.shared.say("\(found.count == 1 ? "One thing" : "\(found.count) things") \(name). " + found.prefix(5).map { "\($0.title ?? "Untitled")" + ($0.isAllDay ? "" : " at \(time($0.startDate))") }.joined(separator: ", "))
+            return Selection.show("", name.hasPrefix("on ") ? String(name.dropFirst(3)) : name.prefix(1).uppercased() + name.dropFirst(), rows)
+        case .add(let r, let seconds):
+            guard let start = r.date else { return .failed("For when? Say \u{201C}schedule lunch on Friday at 1\u{201D}") }
+            guard r.hasTime ? start > now : start >= calendar.startOfDay(for: now) else { return .failed("That time has already passed: \(r.when())") }
+            guard let home = store.defaultCalendarForNewEvents else { return .failed("Open Calendar once and make a calendar first") }
+            let end = r.hasTime ? start.addingTimeInterval(seconds) : start
+            let clash = r.hasTime ? events(start, end).first { !$0.isAllDay && $0.startDate < end && $0.endDate > start } : nil
+            let e = EKEvent(eventStore: store)
+            e.title = r.title; e.calendar = home; e.startDate = start; e.endDate = end; e.isAllDay = !r.hasTime
+            do { try store.save(e, span: .thisEvent, commit: true) } catch { return .failed("It couldn't be saved: \(error.localizedDescription)") }
+            refresh()
+            return .done("Added \(r.title), \(r.when())" + (clash.map { ". You also have \($0.title ?? "something") then" } ?? ""))
+        }
     }
 
     /// What is left of today, for the briefing.

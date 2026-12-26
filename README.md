@@ -77,7 +77,12 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `read this to me` / `translate this to French` / `define this` / `how many words is this` | Works with the text you selected. Open Lily to stop the reading |
 | `make this uppercase` / `make this title case` | Changes the selected text |
 | `replace hello with goodbye` / `select the last 3 words` / `go to the end of the line` / `delete the word very` | Edits what you are writing |
+| `dictate in Spanish` | Types what you say in another language. Lily types until you stay quiet for a while |
+| `find pizza on this page` | Uses the search of the app in front |
 | `spell capital s a m` / `how do you spell necessary` | Types letter by letter, or shows and says the letters |
+| `join my next meeting` / `when is my next meeting` / `am I free tomorrow` | Opens the video link, or shows the calendar |
+| `schedule lunch with Sam on Friday at 1` / `book a call tomorrow from 3 to 4 pm` | Adds an event, and says so if you already have something then |
+| `run my good night shortcut` / `show my shortcuts` | Anything you made in Apple's Shortcuts app, such as lights at home |
 | `switch back` | The app you used before this one |
 | `when you hear motion, I mean Notion` / `learn the word Kubernetes` / `my words` | Corrects words Lily hears wrong |
 | `fix the grammar` / `make this more polite` / `turn this into bullet points` | Rewrites the selected text (needs Apple Intelligence) |
@@ -141,6 +146,8 @@ Settings > Automatic has keyboard shortcuts for commands, routines that run at a
 - While Lily waits for its name, your Mac turns speech into text by itself, and macOS shows its orange dot. If your Mac can't do that for your
   language, Lily says so instead of sending sound away to wait for the name.
 - Settings > Voice can learn how you say the name, from five tries. It keeps measurements of the sound, never a recording.
+- Speech becomes text on your Mac if it can do that for the language. Otherwise the microphone button and dictation use Apple's servers, and the name isn't listened for.
+- Lily understands commands in English, on a Mac in any language.
 - Guesses, summaries and rewriting use Apple's language model on your Mac (macOS 26 or later with Apple Intelligence). That text isn't sent anywhere.
   You can switch guesses off in Settings > General.
 - Notes and lists are plain text files in `~/Library/Application Support/Lily/Lists`.

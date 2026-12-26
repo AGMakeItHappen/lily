@@ -450,7 +450,7 @@ able(.homeCity("Paris"), "my city is Paris", "I live in Paris"); check(WeatherQu
 // Said in other ways
 for (t, plain) in [("could you please open Safari for me", "open Safari"), ("I want to open Discord", "open Discord"), ("would you mind closing Discord", "close Discord"), ("fire up Blender", "open Blender"), ("get rid of Safari", "close Safari"), ("shut down Discord", "close Discord"), ("take me to github.com", "open github.com"), ("open the Notes app", "open Notes"),
                    ("turn it up a bit", "volume up"), ("I can't hear anything", "volume up"), ("it\u{2019}s too loud", "volume down"), ("set volume to fifty percent", "volume 50"), ("turn the volume up to 80", "volume 80"), ("max volume", "volume 100"), ("turn off the sound", "mute"), ("skip this song", "next song"), ("go back a song", "previous song"),
-                   ("it's too dark", "brightness up"), ("make this as big as possible", "maximize"), ("make this bigger", "make the window larger"), ("push this window to the right", "right half"), ("show me pictures of cats", "images of cats"), ("find information about whales", "search whales"), ("I'd like to listen to jazz", "play jazz"), ("what's 20 percent of 90", "20% of 90"), ("what's on my calendar today", "events"), ("okay so open Safari then", "open Safari")] {
+                   ("it's too dark", "brightness up"), ("make this as big as possible", "maximize"), ("make this bigger", "make the window larger"), ("push this window to the right", "right half"), ("show me pictures of cats", "images of cats"), ("find information about whales", "search whales"), ("I'd like to listen to jazz", "play jazz"), ("what's 20 percent of 90", "20% of 90"), ("show me my events", "events"), ("okay so open Safari then", "open Safari")] {
     check(i.parse(t) != nil && i.parse(t) == i.parse(plain), "\(t) -> \(String(describing: i.parse(t)))")
 }
 expect("volume up by 25", [.system(.changeVolume(25))]); expect("lower the volume by twenty", [.system(.changeVolume(-20))])
@@ -517,6 +517,30 @@ check(Brain.fits("weather in Berlin", "should I take a coat to Berlin") && Brain
 for (g, s) in [("add milk to my shopping list", "I'm hungry"), ("weather in PARIS", "how tall is the tower"), ("open WEBSITE", "get the browser"), ("NONE", "nice film"), ("", "x")] { check(!Brain.fits(g, s), "a bad guess: \(g)") }
 for t in ["empty the trash", "restart", "close everything", "terminal ls", "clear my shopping list", "open blorptastic"] { check(!Brain.isSafe(i.parse(t) ?? []), "never offered: \(t)") }
 check(Brain.isSafe(i.parse("volume 30")!), "offered")
+// The calendar
+able(.calendar(.join), "join my meeting", "join the next meeting", "join my zoom call"); able(.calendar(.next), "when is my next meeting", "what's my next event"); able(.calendar(.day(1)), "what's on my calendar tomorrow", "events tomorrow", "am I free tomorrow", "do I have anything tomorrow", "what's my schedule for tomorrow"); able(.calendar(.day(0)), "do I have any meetings today")
+do {
+    let c = Calendar(identifier: .gregorian);
+    let now = c.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 10))! // a Saturday
+    func at(_ d: Int, _ h: Int, _ m: Int = 0, month: Int = 12, year: Int = 2026) -> Date { c.date(from: DateComponents(year: year, month: month, day: d, hour: h, minute: m))! }
+    for (say, title, date, hasTime, seconds) in [("schedule lunch with Sam on Friday at 1", "Lunch with Sam", at(1, 13, month: 1, year: 2027), true, 3600.0), ("add lunch with Sam to my calendar on friday at 1pm", "Lunch with Sam", at(1, 13, month: 1, year: 2027), true, 3600), ("add lunch with Sam to my calendar friday at 1pm", "Lunch with Sam", at(1, 13, month: 1, year: 2027), true, 3600),
+                                                 ("schedule a meeting with Ana tomorrow at 3 for 30 minutes", "Meeting with Ana", at(27, 15), true, 1800), ("create an event dentist on monday at 10 am", "Dentist", at(28, 10), true, 3600), ("book a team call tomorrow from 3 to 4:30 pm", "Team call", at(27, 15), true, 5400), ("add an event called Mum's birthday on 3 January", "Mum's birthday", at(3, 0, month: 1, year: 2027), false, 3600)] {
+        let got = CalendarJob.parse(say, now: now, calendar: c)
+        check(got == .add(Reminder(title: title, date: date, hasTime: hasTime), seconds), "\(say) -> \(String(describing: got))")
+    }
+    check(CalendarJob.parse("schedule a meeting with Ana", now: now, calendar: c) == nil && CalendarJob.parse("my schedule for friday", now: now, calendar: c) == .day(6) && CalendarJob.parse("am I free on saturday", now: now, calendar: c) == .day(0) && CalendarJob.parse("am i free next saturday", now: now, calendar: c) == .day(7), "days")
+}
+able(.findOnPage("pizza"), "find pizza on this page", "search this page for pizza"); check(i.parse("make a list called events") != nil && i.parse("add milk to my shopping list")?.first == .tool(.ability(.list(.add(["Milk"], "shopping")))), "lists stay lists \(String(describing: i.parse("add milk to my shopping list")))")
+// Languages
+let tongues = ["de-DE", "en-GB", "en-IN", "en-US", "es-ES", "es-MX", "fr-CA", "fr-FR", "hi-IN", "hi-IN-translit", "ja-JP", "pt-BR", "pt-PT", "zh-CN"]
+check(Tongue.english("en_IN", tongues) == ["en-IN", "en-US", "en-GB"] && Tongue.english("de-DE", tongues) == ["en-US", "en-GB"] && Tongue.english("hi_GB", tongues) == ["en-GB", "en-US"], "English on any Mac")
+for (say, mac, id) in [("Spanish", "en_US", "es-ES"), ("spanish", "es_MX", "es-MX"), ("hindi", "en_IN", "hi-IN"), ("french", "en_CA", "fr-CA"), ("brazilian portuguese", "pt_PT", "pt-BR"), ("mandarin", "en_US", "zh-CN"), ("english", "en_US", "en-US")] { check(Tongue.find(say, mac, tongues) == id, "\(say) on \(mac): \(Tongue.find(say, mac, tongues) ?? "none")") }
+check(Tongue.find("klingon", "en_US", tongues) == nil && Tongue.find("korean", "en_US", tongues) == nil, "languages it can't hear"); able(.dictateIn("spanish"), "dictate in Spanish", "start dictating in spanish", "Spanish dictation"); able(.dictate(true), "start dictation"); able(.dictate(false), "stop dictation")
+// Apple shortcuts
+func cuts(_ j: ShortcutJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.shortcut(j)))]) } }
+cuts(.run("good night", input: ""), "run the shortcut good night", "run my good night shortcut", "shortcut good night", "start shortcut called good night"); cuts(.run("log water", input: "two glasses"), "run my log water shortcut with two glasses", "run shortcut log water with the text two glasses"); cuts(.list, "show my shortcuts", "what shortcuts do I have")
+let mine = ["Good Night", "Good Morning \u{2600}", "Lights Off", "Lights On", "Log water"]
+check(ShortcutJob.pick("good night", mine) == "Good Night" && ShortcutJob.pick("good morning", mine) == "Good Morning \u{2600}" && ShortcutJob.pick("lights", mine) == nil && ShortcutJob.pick("good knight", mine) == nil && ShortcutJob.pick("", mine) == nil, "only a sure shortcut runs")
 // Words heard wrong
 able(.words(.mean("motion", "Notion")), "when you hear motion, I mean Notion", "when you hear motion I mean Notion", "when I say motion I mean Notion", "whenever you hear the word motion, it should be Notion"); able(.words(.learn("Kubernetes")), "learn the word Kubernetes", "add Kubernetes to my vocabulary"); able(.words(.forget("Notion")), "forget the word Notion"); able(.words(.show), "show my words", "which words do you know")
 check(taught("when I say study time, open Notes")?.phrase == "study time" && WordJob.parse("when you hear to, I mean two") == nil, "still teaches")
@@ -529,7 +553,7 @@ func edits(_ j: EditJob, _ says: String...) { for s in says { expect(s, [.tool(.
 edits(.move(.word, 3, forward: false), "go left 3 words", "go back three words"); edits(.edge(.end, selecting: false), "go to the end of the line"); edits(.select(.word, 3, forward: false), "select the last 3 words", "select the last three words"); edits(.select(.line, 1, forward: true), "select the next line")
 edits(.around(.paragraph), "select this paragraph"); edits(.delete(.word, 2, forward: false), "delete the last 2 words"); edits(.find("hello", .select), "select the word hello"); edits(.find("hello", .after), "go after hello"); edits(.find("hello", .remove), "delete the word hello")
 edits(.replace("hello", "goodbye"), "replace hello with goodbye", "change the word hello to goodbye"); edits(.spell("cat"), "spell c a t", "spell C, A, T", "spell see a tea"); edits(.spell("Sam7"), "spell capital s alpha mike seven"); edits(.letters("necessary"), "spell necessary", "how do you spell necessary", "how is necessary spelled")
-for t in ["switch back", "previous app", "go back to the last app", "switch apps"] { able(.lastApp, t) }
+check(i.parse("show me the trash") == [.openPath("/Users/me/.Trash")], "the Trash"); for t in ["switch back", "previous app", "go back to the last app", "switch apps"] { able(.lastApp, t) }
 check(i.parse("go back")?.first.map { if case .tool(.ability(.press)) = $0 { return true }; return false } == true && i.parse("how do you do") == nil, "still a page back")
 for j in [EditJob.move(.word, 3, forward: false), .around(.line), .delete(.line, 1, forward: false), .select(.paragraph, 2, forward: true)] { check(!j.keys.isEmpty && !j.title.isEmpty, "keys for \(j)") }
 let essay = "The cat sat. Another cat ran. Concatenate it\u{2019}s fine."

@@ -536,12 +536,15 @@ final class BarModel: ObservableObject {
 
     @Published private(set) var dictating = false
     private var pauses = 0
+    /// Such as "es-ES". Nil is the language of the commands.
+    private var dictatesIn: String?
 
     /// Types every sentence into the app in front until told to stop, or until nothing was said twice.
-    func startDictating() -> Outcome {
+    func startDictating(in language: String? = nil) -> Outcome {
         guard settings.micOn else { return .failed("The microphone is off. Say or press Mic on first") }
         guard Clicker.isAllowed else { return Clicker.askForPermission() }
         dictating = true
+        dictatesIn = language
         spoke = true
         pauses = 0
         staysAway = true
@@ -564,7 +567,7 @@ final class BarModel: ObservableObject {
         text = ""
         listening = true
         VoicePill.show()
-        Task { await listener.start(hints: hints) }
+        Task { await listener.start(hints: dictatesIn == nil ? hints : [], language: dictatesIn) }
     }
 
     private func dictated(_ words: String) {
