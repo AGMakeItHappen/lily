@@ -650,6 +650,8 @@ struct Settings: Codable, Equatable {
     var words: [String: String] = [:]
     /// "play" means the library of Apple's Music app instead of Spotify.
     var usesAppleMusic: Bool = false
+    /// The model of this Mac tidies up what is dictated.
+    var polishes: Bool = false
     /// For weather without a place.
     var homeCity: String = ""
     /// Called by name, it shows a small bar instead of covering the screen.
@@ -765,6 +767,7 @@ struct Settings: Codable, Equatable {
         guesses = try c.decodeIfPresent(Bool.self, forKey: .guesses) ?? d.guesses
         words = try c.decodeIfPresent([String: String].self, forKey: .words) ?? d.words
         usesAppleMusic = try c.decodeIfPresent(Bool.self, forKey: .usesAppleMusic) ?? d.usesAppleMusic
+        polishes = try c.decodeIfPresent(Bool.self, forKey: .polishes) ?? d.polishes
         homeCity = try c.decodeIfPresent(String.self, forKey: .homeCity) ?? d.homeCity
         followsUp = try c.decodeIfPresent(Bool.self, forKey: .followsUp) ?? d.followsUp
         smallWhenCalled = try c.decodeIfPresent(Bool.self, forKey: .smallWhenCalled) ?? d.smallWhenCalled
@@ -1412,7 +1415,7 @@ struct Interpreter {
     /// Two things in one sentence, if both halves mean something by themselves.
     private func compound(_ raw: String, _ joins: [String]) -> [Action]? {
         let text = prepare(raw), low = text.lowercased()
-        guard text.count < 300, joins.contains(where: { low.contains($0) }), verbatim(raw) == nil, Teaching.parse(text, self) == nil, customMatch(text) == nil else { return nil }
+        guard text.count < 300, joins.contains(where: { low.contains($0) }), verbatim(raw) == nil, Teaching.parse(text, self) == nil, RoutineJob.parse(text, self) == nil, customMatch(text) == nil else { return nil }
         func clear(_ a: [Action]?) -> [Action]? {
             guard let a, !a.contains(where: {
                 switch $0 {
@@ -1453,6 +1456,7 @@ struct Interpreter {
         if text.isEmpty { return nil }
         if let (c, q) = customMatch(text) { return [.runCommand(c, query: q)] }
         if let j = WordJob.parse(text) { return [.tool(.ability(.words(j)))] }
+        if let j = RoutineJob.parse(text, self) { return [.tool(.ability(.routine(j)))] }
         if let t = Teaching.parse(text, self) { return [.tool(.ability(.teach(t)))] }
         // These keep every character as it was typed.
         if let t = verbatim(raw) { return [.tool(t)] }

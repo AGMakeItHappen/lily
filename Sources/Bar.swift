@@ -568,7 +568,7 @@ final class BarModel: ObservableObject {
         text = ""
         listening = true
         VoicePill.show()
-        Task { await listener.start(hints: dictatesIn == nil ? hints : [], language: dictatesIn) }
+        Task { await listener.start(hints: dictatesIn == nil ? hints : [], language: dictatesIn, dictates: true) }
     }
 
     private func dictated(_ words: String) {
@@ -582,7 +582,10 @@ final class BarModel: ObservableObject {
             switch order {
             case .stop, .nothing: break
             case .scratch: if case .failed(let why) = await Typist.scratch() { problem = why }
-            case .text(let t): if case .failed(let why) = await Typist.type(t) { problem = why }
+            case .text(var t):
+                if settings.polishes, Brain.isReady, dictatesIn == nil, t.split(separator: " ").count > 3,
+                   let new = try? await Brain.ask(t.trimmingCharacters(in: .whitespaces), Dictation.polishing, longest: 400, seconds: 6), Dictation.isSame(t, new) { t = new + " " }
+                if case .failed(let why) = await Typist.type(t) { problem = why }
             }
             staysAway = false
             if let problem { dictating = false; VoicePill.reply(problem, problem: true); waitForName(); return }

@@ -72,6 +72,29 @@ enum Abilities {
             guard case .done = o else { return o }
             try? await Task.sleep(nanoseconds: 250_000_000)
             return await Typist.type(t)
+        case .checkup: return Checkup.run()
+        case .speak(let t):
+            Speaker.shared.say(t, always: true)
+            if !model.active { VoicePill.reply(t, problem: false) }
+            return .done(model.active ? t : "")
+        case .polish(let on):
+            if on, let why = Brain.why { return .failed(why) }
+            model.change { $0.polishes = on }
+            return .done(on ? "I'll tidy up what you dictate" : "I'll type what you dictate as you say it")
+        case .routine(.add(let command, let hour, let minute, let days)):
+            guard model.settings.routines.count < 50 else { return .failed("That is as many routines as I can keep") }
+            let r = Routine(command: command, hour: hour, minute: minute, days: days)
+            if model.settings.routines.contains(where: { $0.command.lowercased() == command.lowercased() && $0.hour == hour && $0.minute == minute && $0.days == days }) { return .done("That is a routine already") }
+            model.change { $0.routines.append(r) }
+            // Typing, clicking and scripts with nobody there need a tick by hand.
+            let careful = model.interpreter.parse(command)?.contains(where: \.isPowerful) ?? false
+            return .done("\(RoutineJob.when(days).prefix(1).uppercased() + RoutineJob.when(days).dropFirst()) at \(r.time): \(command)." + (careful ? " Allow it to run by itself in Settings > Automatic first" : ""))
+        case .routine(.remove(let words)):
+            let key = Interpreter.squash(words), found = model.settings.routines.filter { let c = Interpreter.squash($0.command); return !key.isEmpty && (c.contains(key) || key.contains(c)) }
+            guard let r = found.first else { return .failed("No routine does \u{201C}\(words)\u{201D}. Say \u{201C}routines\u{201D} to see them") }
+            guard found.count == 1 else { return .failed("\(found.count) routines fit that. Delete the right one in Settings > Automatic") }
+            model.change { $0.routines.removeAll { $0.id == r.id } }
+            return .done("Deleted the routine \u{201C}\(r.command)\u{201D}")
         case .page(let j): return await PageText.run(j)
         case .music(.use(let apple)):
             model.change { $0.usesAppleMusic = apple }

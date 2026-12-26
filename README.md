@@ -86,6 +86,10 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `read this page` / `how long is this article` | Out loud, or in words and minutes |
 | `play my workout playlist on Apple Music` / `use Apple Music` | Plays from your library in Music. After `use Apple Music`, a plain `play` does too |
 | `stop listening for 30 minutes` / `mic off` | Rests the microphone |
+| `every weekday at 9 open Notes` / `every day at 3 remind me to drink water` / `routines` | Does it by itself while Lily is open |
+| `clean dictation on` | Takes slips and false starts out of what you dictate (needs Apple Intelligence) |
+| `say dinner is ready` | Says it out loud |
+| `check permissions` | What works, what doesn't, and where to switch it on |
 | `run my good night shortcut` / `show my shortcuts` | Anything you made in Apple's Shortcuts app, such as lights at home |
 | `switch back` | The app you used before this one |
 | `when you hear motion, I mean Notion` / `learn the word Kubernetes` / `my words` | Corrects words Lily hears wrong |

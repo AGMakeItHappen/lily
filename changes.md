@@ -2,6 +2,17 @@
 
 Every change to Lily, newest first.
 
+## 1.9 (26 December 2026)
+
+New:
+
+- **Routines by voice.** `every weekday at 9 open Notes`, `volume 20 every Monday and Wednesday at 9 pm`, `every day at 3 remind me to drink water`. Say `routines` to
+  see them and `delete the routine open Notes` to end one. Anything that types, clicks or runs scripts still needs your tick in Settings > Automatic.
+- **Cleaner dictation.** "Um", "uh" and doubled words are left out, and `question mark`, `full stop` and `open quote` become signs. `clean dictation on` also takes out
+  false starts, with Apple's model on your Mac. Anything it changes too much is typed as you said it.
+- **Check permissions.** Shows what works, what doesn't, what each permission is for, and opens the right setting. Also when you ask "why can't you click".
+- **Saying things out loud.** `say dinner is ready`, by itself or in a routine.
+
 ## 1.8 (26 December 2026)
 
 New:

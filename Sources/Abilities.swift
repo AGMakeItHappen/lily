@@ -50,6 +50,12 @@ enum Ability: Hashable {
     case words(WordJob)
     case calendar(CalendarJob)
     case findOnPage(String)
+    case routine(RoutineJob)
+    case checkup
+    /// Says something out loud.
+    case speak(String)
+    /// Whether what is dictated is tidied up by the model of this Mac.
+    case polish(Bool)
     case page(PageJob)
     case music(MusicJob)
     /// Doesn't listen for this many seconds.
@@ -92,6 +98,10 @@ enum Ability: Hashable {
         case .edit(let j): return j.title
         case .lastApp: return "Go back to the last app"
         case .words(let j): return j.title
+        case .checkup: return "Check what Lily may use"
+        case .routine(let j): return j.title
+        case .speak(let t): return "Say \u{201C}\(t)\u{201D}"
+        case .polish(let on): return on ? "Tidy up what I dictate" : "Type what I dictate as I say it"
         case .page(let j): return j.title
         case .music(let j): return j.title
         case .rest(let s): return "Stop listening for \(Span.words(s))"
@@ -131,6 +141,10 @@ enum Ability: Hashable {
         case .edit: return "In the text you are writing"
         case .lastApp: return "The one you used before this"
         case .words: return "For whatever I hear wrong"
+        case .checkup: return "Permissions, and what each is for"
+        case .routine: return "A routine. Lily has to be open"
+        case .speak: return "Out loud"
+        case .polish: return "Apple Intelligence, on this Mac"
         case .page(.ask): return "Apple Intelligence, on this Mac"
         case .page: return "The page in front"
         case .music: return "Apple Music"
@@ -172,6 +186,10 @@ enum Ability: Hashable {
         case .edit: return "character.cursor.ibeam"
         case .lastApp: return "arrow.uturn.backward.square"
         case .words: return "ear"
+        case .checkup: return "checklist.checked"
+        case .routine: return "calendar.badge.clock"
+        case .speak: return "speaker.wave.2.bubble"
+        case .polish: return "wand.and.stars"
         case .page: return "doc.text.magnifyingglass"
         case .music: return "music.note"
         case .rest: return "mic.slash"
@@ -202,7 +220,7 @@ enum Ability: Hashable {
         }
         if said("(?:go |be |stay )(?:small|compact)|(?:small|compact|mini) mode") { return .small(true) }
         if said("(?:go |be |stay )(?:big|full)|full mode") { return .small(false) }
-        if let g = Interpreter.groups("(?:start |begin )?(?:dictating|dictation|dictate|take dictation|typing)(?: mode)? in (?!the |my |this )([a-z]+(?: [a-z]+)?)|(?:start |begin )?([a-z]+(?: [a-z]+)?) dictation", text), !["start", "stop", "begin", "end", "finish", "take", "the", "my"].contains((g[1] + g[2]).lowercased()) { return .dictateIn((g[1] + g[2]).lowercased()) }
+        if let g = Interpreter.groups("(?:start |begin )?(?:dictating|dictation|dictate|take dictation|typing)(?: mode)? in (?!the |my |this )([a-z]+(?: [a-z]+)?)|(?:start |begin )?([a-z]+(?: [a-z]+)?) dictation", text), !["start", "stop", "begin", "end", "finish", "take", "the", "my", "clean", "tidy", "polished", "smart", "plain", "normal", "exact"].contains((g[1] + g[2]).lowercased()) { return .dictateIn((g[1] + g[2]).lowercased()) }
         if said("(?:start |begin )?(?:dictating|dictation|dictate)(?: mode)?|take (?:a )?dictation|type (?:what|everything) i say") { return .dictate(true) }
         if said("(?:stop|end|finish) (?:dictating|dictation|typing)|dictation off") { return .dictate(false) }
         if let m = MoneyQuestion.parse(text) { return .money(m) }
@@ -211,6 +229,10 @@ enum Ability: Hashable {
         if said("(?:who|what) are you|what(?:'s| is) your name|introduce yourself") { return .guide("") }
         if said("(?:turn|switch) off (?:the |my )?(?:screen|display|monitor)|(?:screen|display) off|turn (?:the |my )?(?:screen|display) off") { return .mac(.screenOff) }
         if said("stop|halt|freeze|whoa|stop (?:moving|scrolling|ringing|the (?:mouse|pointer|cursor|alarm sound|ringing|noise)|there|now)") { return .halt }
+        if let g = Interpreter.groups("(?:say|announce) (?:the words? )?(.+)|(?:say|read) out loud:? (.+)", text), Interpreter.groups("(?:this|that|it|something|the clipboard|again|selection|the selection)|.+ (?:again|in [a-z]+|louder|slower|faster)|(?:louder|slower|faster)", g[1] + g[2]) == nil { return .speak(g[1] + g[2]) }
+        if said("(?:(?:turn|switch) on |start |use )?(?:clean|tidy|polished|smart) (?:dictation|dictating|typing)(?: on)?|(?:clean|tidy) up (?:my |what i )?(?:dictation|dictate)|polish my dictation") { return .polish(true) }
+        if said("(?:(?:turn|switch) off |stop )(?:clean|tidy|polished|smart) (?:dictation|dictating|typing)|(?:clean|tidy|polished|smart) (?:dictation|dictating|typing) off|(?:plain|normal|exact) dictation") { return .polish(false) }
+        if said("(?:show |check |fix )?(?:the |my |your |lily's )*permissions?|(?:check ?up|check yourself|diagnose(?: yourself)?|are you (?:ok|okay|working|set up)|is everything (?:working|set up|ok|okay)|what(?:'s| is) (?:not working|missing)|why (?:can't|cannot|don't|won't) you (?:click|type|hear me|hear|listen|work|see|move the mouse).*|(?:you're|it's|this is) not working|this (?:doesn't|does not) work)") { return .checkup }
         if let j = PageJob.parse(text) { return .page(j) }
         if let j = MusicJob.parse(text) { return .music(j) }
         if let g = Interpreter.groups("(?:stop listening|don't listen|do not listen|be quiet|rest|sleep|pause|mic off|turn (?:the )?(?:mic|microphone) off|turn off (?:the |your )?(?:mic|microphone))(?: to me)? for (\(Span.pattern))", text), let s = Span.parse(g[1]), (10...86400).contains(s) { return .rest(s) }
@@ -441,13 +463,39 @@ enum Tongue {
 enum Dictation: Equatable {
     case text(String), scratch, stop, nothing
 
+    /// Leaves out what nobody means to write, and puts in the signs that were said.
+    static func tidy(_ text: String) -> String {
+        var t = text
+        func swap(_ pattern: String, _ to: String) { t = t.replacingOccurrences(of: pattern, with: to, options: [.regularExpression, .caseInsensitive]) }
+        swap("(?<![\\p{L}\\p{N}'-])(?:u+m+|u+h+|e+r+m+|h+m{2,}|u+h+m+)(?![\\p{L}\\p{N}'-])[,.\u{2026}]* *", "")
+        swap("\\b(the|a|i|to|and|of|in|we|is|it|you)(?: \\1\\b)+", "$1")
+        for (said, sign) in [("question mark", "?"), ("exclamation (?:mark|point)", "!"), ("full stop", "."), ("semi-?colon", ";")] { swap("[,.]? *\\b\(said)\\b[,.?!]?", sign) }
+        swap("\\bopen (?:quotes?|quotation marks?)\\b[,.]? *", "\u{201C}")
+        swap("[,]? *\\b(?:close|end) (?:quotes?|quotation marks?)\\b", "\u{201D}")
+        swap(" +([,.;:!?])", "$1"); swap("  +", " ")
+        t = t.trimmingCharacters(in: .whitespaces)
+        // A sentence that began with "um" still begins with a capital.
+        if let a = text.first(where: \.isLetter), a.isUppercase, let b = t.first, b.isLowercase { t = String(b).uppercased() + t.dropFirst() }
+        return t
+    }
+
+    /// Whether the model only tidied up, and didn't answer or write something of its own.
+    static func isSame(_ said: String, _ new: String) -> Bool {
+        func words(_ s: String) -> [String] { s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init) }
+        let a = words(said), b = words(new)
+        guard !b.isEmpty, b.count <= a.count + 3, b.count * 5 >= a.count * 2 else { return false }
+        let known = Set(a.map { $0.prefix(4) })
+        return b.filter { known.contains($0.prefix(4)) }.count * 10 >= b.count * 7
+    }
+
     static func parse(_ raw: String) -> Dictation {
         let t = raw.trimmingCharacters(in: .whitespacesAndNewlines), plain = Interpreter.clean(t)
         if plain.isEmpty { return .nothing }
         if Interpreter.groups("(?:stop|end|finish) (?:dictating|dictation|typing)|stop listening|that's (?:all|it)", plain) != nil { return .stop }
         if Interpreter.groups("(?:scratch|delete|erase) that|take that back|undo that", plain) != nil { return .scratch }
         // "new line" and "new paragraph" can stand anywhere.
-        var out = t
+        var out = tidy(t)
+        if out.isEmpty { return .nothing }
         for (said, sign) in [("[,.]? *new paragraph[,.]? *", "\n\n"), ("[,.]? *new line[,.]? *", "\n")] { out = out.replacingOccurrences(of: said, with: sign, options: [.regularExpression, .caseInsensitive]) }
         return .text(out.hasSuffix("\n") ? out : out + " ")
     }
@@ -505,7 +553,7 @@ struct Teaching: Hashable {
 
     private static func make(_ rawPhrase: String, _ rawWork: String, _ i: Interpreter) -> Teaching? {
         let phrase = rawPhrase.trimmingCharacters(in: CharacterSet(charactersIn: " ,.:\"'\u{201C}\u{201D}\u{2018}\u{2019}")), work = Interpreter.clean(rawWork)
-        guard Interpreter.squash(phrase).count >= 2, phrase.count <= 60, !phrase.contains("{"), !phrase.lowercased().contains(" i say "), let actions = i.parse(work), !actions.isEmpty else { return nil }
+        guard Interpreter.squash(phrase).count >= 2, phrase.count <= 60, !phrase.lowercased().hasSuffix(" i"), !phrase.contains("{"), !phrase.lowercased().contains(" i say "), let actions = i.parse(work), !actions.isEmpty else { return nil }
         for a in actions {
             switch a {
             case .notFound, .tool(.ability(.teach)), .tool(.ability(.thanks)), .tool(.ability(.ask)): return nil
@@ -672,7 +720,7 @@ enum TimerRequest: Hashable {
         return nil
     }
 
-    private static func time(_ t: String, morning: Bool) -> (Int, Int)? {
+    static func time(_ t: String, morning: Bool) -> (Int, Int)? {
         let day = "(?:(?: (?:today|tomorrow|this))?(?: (?:in the )?(morning|afternoon|evening))?(?: (?:tonight|tomorrow|today))?)"
         if let g = Interpreter.groups("(tomorrow morning|tomorrow evening|tomorrow|today|tonight|this evening) (?:at )?(.+)", t) { return time(g[2] + (g[1].lowercased().contains("morning") ? " in the morning" : g[1].lowercased().contains("evening") || g[1].lowercased() == "tonight" ? " in the evening" : ""), morning: morning) }
         if Interpreter.groups("(?:noon|midday)", t) != nil { return (12, 0) }
@@ -818,7 +866,7 @@ enum Guide {
         ("open youtube", "Opens a website", "websites internet open"), ("search cute cats", "Searches the web", "search internet google"), ("search wikipedia for foxes", "Searches in one place", "search internet"), ("videos about origami", "Shows videos here", "search youtube videos"), ("images of cats", "Finds pictures", "search internet pictures"),
         ("find resume", "Finds files by name", "search files documents"), ("open downloads", "Opens a folder", "files folders open"),
         ("show numbers", "Numbers everything you can click", "clicking mouse hands free"), ("show grid", "Click anywhere without a mouse", "clicking mouse hands free"), ("click Save", "Clicks a word on the screen", "clicking mouse hands free"), ("scroll down", "Scrolls the app in front", "scrolling mouse hands free"), ("keep scrolling", "Until you say stop. Also faster and slower", "scrolling mouse hands free reading"), ("move the mouse left 200", "Or up, down and right", "mouse pointer hands free"), ("start moving the mouse up", "Until you say stop", "mouse pointer hands free"), ("drag right 300", "Holds the button on the way", "mouse pointer dragging hands free"),
-        ("menu export as PDF", "Finds a command in the menus", "menus hands free apps"), ("type Hello there", "Types in the app in front", "typing writing keyboard hands free"), ("start dictating", "Types all you say", "typing writing dictation hands free"), ("dictate in Spanish", "Types what you say in another language", "typing writing dictation language hands free"), ("press command S", "Presses keys", "typing keyboard shortcuts hands free"), ("copy that", "Everyday shortcuts by name", "typing editing keyboard clipboard"), ("replace hello with goodbye", "Changes a word you wrote", "typing writing editing hands free"), ("select the last 3 words", "Also lines and paragraphs", "typing writing editing hands free"), ("delete the last 2 words", "Or go left 5 words", "typing writing editing hands free"), ("spell capital s a m", "Types letter by letter", "typing writing spelling hands free"), ("how do you spell necessary", "Shows and says the letters", "words language spelling"), ("switch back", "Goes to the app you used before", "apps windows switch"),
+        ("menu export as PDF", "Finds a command in the menus", "menus hands free apps"), ("type Hello there", "Types in the app in front", "typing writing keyboard hands free"), ("start dictating", "Types all you say", "typing writing dictation hands free"), ("dictate in Spanish", "Types what you say in another language", "typing writing dictation language hands free"), ("clean dictation on", "Takes out slips and false starts", "typing writing dictation hands free"), ("press command S", "Presses keys", "typing keyboard shortcuts hands free"), ("copy that", "Everyday shortcuts by name", "typing editing keyboard clipboard"), ("replace hello with goodbye", "Changes a word you wrote", "typing writing editing hands free"), ("select the last 3 words", "Also lines and paragraphs", "typing writing editing hands free"), ("delete the last 2 words", "Or go left 5 words", "typing writing editing hands free"), ("spell capital s a m", "Types letter by letter", "typing writing spelling hands free"), ("how do you spell necessary", "Shows and says the letters", "words language spelling"), ("switch back", "Goes to the app you used before", "apps windows switch"),
         ("undo", "Takes back the last change", "typing editing"),
         ("new tab", "In a browser or Finder", "tabs browser internet"), ("go back", "One page back", "tabs browser internet"),
         ("volume 40", "Sets the volume", "sound volume music"), ("mute", "Silences the Mac", "sound volume music"), ("pause", "Pauses or plays", "sound music playing"), ("next song", "Skips", "sound music playing"), ("play lofi", "Finds music", "sound music spotify playing"), ("what song is this", "On Spotify or Apple Music", "sound music spotify apple"), ("use Apple Music", "Then \u{201C}play\u{201D} means your library there", "sound music apple"), ("play my workout playlist on Apple Music", "From your library", "sound music apple playing"), ("stop listening for 30 minutes", "Or \u{201C}mic off\u{201D}", "lily voice microphone privacy"),
@@ -830,7 +878,7 @@ enum Guide {
         ("fix the grammar", "Corrects the selected text", "typing writing editing selected text grammar spelling"), ("make this more polite", "Or shorter, simpler, friendlier, formal", "typing writing editing selected text"), ("summarize this", "The selected text, or the whole page", "reading selected text writing page article internet"), ("what does this page say about prices", "Answers from the page in front", "reading page article internet questions"), ("read this page", "Out loud", "reading page article internet"), ("how long is this article", "In words and minutes", "reading page article internet"), ("write an email to my boss saying I'm sick today", "A draft to copy", "writing email message draft"), ("read this to me", "Reads the selected text aloud", "reading selected text words"), ("make this uppercase", "Changes the selected text", "typing writing editing selected text"), ("translate this to French", "Translates the selected text", "selected text words language"),
         ("note call the bank on Monday", "Keeps a note", "notes writing lists remember"), ("add milk and eggs to my shopping list", "Any list you like", "lists shopping notes remember"), ("what's on my shopping list", "Shows or reads it", "lists shopping"),
         ("clipboard", "What you copied, once switched on", "clipboard editing"), ("emoji heart", "Finds an emoji", "typing words"), ("copy text from screen", "Reads text in pictures", "screen clipboard"), ("flip a coin", "Heads or tails", "fun chance"),
-        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("when you hear motion, I mean Notion", "Corrects a word I hear wrong", "lily voice words hearing teach"), ("learn the word Kubernetes", "So that I listen for it", "lily voice words hearing teach"), ("run my good night shortcut", "Anything from Apple's Shortcuts app", "apple shortcuts home lights commands apps"), ("show my shortcuts", "The ones you have", "apple shortcuts commands"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
+        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("every weekday at 9 open Notes", "Does it by itself, at that time", "routines time commands automatic every day"), ("every day at 3 remind me to drink water", "Says it out loud", "routines time reminders automatic every day"), ("routines", "What runs by itself", "routines commands automatic"), ("say dinner is ready", "Out loud", "lily voice speak"), ("when you hear motion, I mean Notion", "Corrects a word I hear wrong", "lily voice words hearing teach"), ("learn the word Kubernetes", "So that I listen for it", "lily voice words hearing teach"), ("run my good night shortcut", "Anything from Apple's Shortcuts app", "apple shortcuts home lights commands apps"), ("show my shortcuts", "The ones you have", "apple shortcuts commands"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check permissions", "What works, what doesn't and how to fix it", "lily help permissions microphone"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
     ]
 
     /// The examples about something, the closest first. Without a topic, one of each kind.

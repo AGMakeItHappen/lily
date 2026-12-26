@@ -30,6 +30,7 @@ final class Listener {
     private var text = ""
     private var hints: [String] = []
     private var language: String?
+    private var dictates = false
     private var called = false
     private var calledNames: [String] = []
     private var session = 0
@@ -44,12 +45,13 @@ final class Listener {
         return all.first { $0.supportsOnDeviceRecognition } ?? all.first
     }
 
-    func start(hints: [String], waitingFor names: [String] = [], voice: VoiceProfile = VoiceProfile(), language: String? = nil) async {
+    func start(hints: [String], waitingFor names: [String] = [], voice: VoiceProfile = VoiceProfile(), language: String? = nil, dictates: Bool = false) async {
         guard !isListening else { return }
         isListening = true
         waitingFor = names
         self.hints = hints
         self.language = language
+        self.dictates = dictates
         self.voice = voice
         checked = ""
         capture.sound.use(!names.isEmpty && !voice.names.isEmpty)
@@ -77,6 +79,7 @@ final class Listener {
 
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
+        request.addsPunctuation = dictates
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
         request.contextualStrings = Array(hints.prefix(100))
         self.request = request
