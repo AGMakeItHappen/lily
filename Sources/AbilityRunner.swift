@@ -47,6 +47,19 @@ enum Abilities {
             return .list(topic.isEmpty ? "Some things to say. Add a topic for more, such as \u{201C}what can I say about windows\u{201D}" : "About \(topic). Return puts one in the box", found.prefix(9).map {
                 Suggestion(title: $0.say, detail: $0.does, symbol: "lightbulb.fill", actions: [.tool(.ability(.tryOut($0.say)))], key: "guide" + $0.say)
             })
+        case .guideIn(let wanted):
+            let name = wanted.isEmpty ? GuardedInput.frontApp()?.localizedName ?? "" : wanted
+            guard !name.isEmpty else { return .failed("No app is in front") }
+            // Commands made for this app come first.
+            var all: [(say: String, does: String)] = []
+            for c in BarModel.shared.store.commands where c.command.app != nil && c.command.fits(name) && all.count < 4 {
+                if let p = c.command.phrases.first { all.append((p.replacingOccurrences(of: "{query}", with: "\u{2026}"), c.command.name)) }
+            }
+            for say in Guide.here(name) { all.append((say, Guide.all.first(where: { $0.say == say })?.does ?? "")) }
+            let rows: [Suggestion] = all.prefix(9).map { row in
+                Suggestion(title: row.say, detail: row.does, symbol: "lightbulb.fill", actions: [.tool(.ability(.tryOut(row.say)))], key: "guide" + row.say)
+            }
+            return .list("In \(name). Return puts one in the box", rows)
         case .tryOut: return .done("")
         case .list(let l): return Lists.run(l)
         case .place(let p): return await Layouts.place(p)
@@ -76,6 +89,7 @@ enum Abilities {
         case .later(.add(let c, let s)): return Later.shared.add(c, s)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .lesson(let j): return BarModel.shared.lesson.do(j).map { .done($0) } ?? .failed("No lesson is going on. Say \u{201C}start the lesson\u{201D}")
         case .sounds(let on):
             BarModel.shared.change { $0.sounds = on }
             if on { BarModel.shared.chime(good: true) }

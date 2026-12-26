@@ -7,6 +7,8 @@ Every change to Lily, newest first.
 New:
 
 - **Sounds.** `sounds on` plays a soft sound when Lily hears its name and another when something didn't work, so you needn't look. They are off until you ask.
+- **A lesson.** `start the lesson` gives you seven things to try by voice or by typing, and goes on to the next once each one worked.
+- **What fits this app.** `what can I say here` lists what is useful in the app in front, with the commands you made for it first.
 
 Changed:
 

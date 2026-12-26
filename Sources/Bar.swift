@@ -254,8 +254,9 @@ final class BarModel: ObservableObject {
         busy = true
         show("Working\u{2026}", error: false)
         Task {
-            let results = await Runner.run(s.actions, interpreter: interpreter)
+            var results = await Runner.run(s.actions, interpreter: interpreter)
             busy = false
+            if !background, !results.contains(where: { if case .failed = $0 { return true }; return false }), let line = lesson.ran(s.actions) { results.append(.done(line)) }
             finish(results, stay: stay)
         }
     }
@@ -279,6 +280,8 @@ final class BarModel: ObservableObject {
         text = ""
         run(interpreter.describe([.runFilled(a.command, query: a.query, values: a.values)]))
     }
+
+    var lesson = Lesson()
 
     /// For "again".
     private var last: Suggestion?

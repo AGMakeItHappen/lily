@@ -37,6 +37,7 @@ windows have **not** been tried on Intel or on versions before macOS 27, and not
 
 ## What you can say or type
 
+New here? Say "start the lesson" for seven things to try, one after the other.
 Not sure? Say "what can I say", or "what can I say about windows".
 
 By voice, put "Lily" in front: "Lily, open Safari". Typed, leave it out. Small typos are fine, and `and` joins commands: `open Mail and close Safari`.
@@ -191,6 +192,8 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `what did you say` | Says the last answer again |
 | `say dinner is ready` | Says it out loud |
 | `sounds on` | A soft sound when Lily hears its name, and another when something didn't work |
+| `what can I say here` / `what can I say in Safari` | What fits that app, with your own commands for it first |
+| `start the lesson` / `skip this step` / `stop the lesson` | Seven things to try, each once the last one worked |
 | `history` / `routines` / `spoken replies on` / `versions` / `check for updates` | Lily itself |
 <!-- /commands -->
 

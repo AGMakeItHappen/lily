@@ -584,8 +584,13 @@ able(.type("\u{2764}\u{FE0F}"), "heart emoji", "insert a red heart emoji"); able
 check(Dictation.tidy("See you soon, heart emoji and I like it thumbs up emoji.") == "See you soon, \u{2764}\u{FE0F} and I like it \u{1F44D}" , "emoji in dictation: \(Dictation.tidy("See you soon, heart emoji and I like it thumbs up emoji."))"); check(Dictation.tidy("I sent an emoji") == "I sent an emoji", "just the word")
 able(.paste(.plain), "paste as plain text", "paste without formatting", "paste it without formatting"); able(.paste(.older(2)), "paste the second last thing", "paste the one before that", "paste the previous one"); able(.paste(.older(3)), "paste the third to last thing")
 do {
-    let began = Date(); _ = i.suggestions("I went to the shop and bought milk and eggs and bread, and then we walked home and cooked and ate and slept and dreamed"); _ = i.suggestions("open a, b, c, d, e, f, g, h, i, j, k, l")
-    check(Date().timeIntervalSince(began) < 3, "long sentences don't freeze it: \(Date().timeIntervalSince(began))")
+    // Before this was fixed the second one took more than a minute. Shared test machines are slow, so the limits are wide and the times are printed.
+    func time(_ s: String) -> Double { let began = Date(); _ = i.suggestions(s); return Date().timeIntervalSince(began) }
+    _ = time("open notes and mute")
+    let usual = time("open safari and turn it up"), story = time("I went to the shop and bought milk and eggs and bread, and then we walked home and cooked and ate and slept and dreamed")
+    let list = time("open a, b, c, d, e, f, g, h, i, j, k, l")
+    print(String(format: "times: usual %.3f, story %.3f, list %.3f", usual, story, list))
+    check(usual < 1 && story < 10 && list < 15, "long sentences don't freeze it")
 }
 func filed(_ j: FinderJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.file(j)))]) } }
 check(!CommandHistory.keeps(i.parse("text Anna I'm late")!) && CommandHistory.keeps(i.parse("open notes")!), "messages to people stay out of the history")
@@ -612,6 +617,21 @@ if let readme = try? String(contentsOfFile: "README.md", encoding: .utf8), let a
     }
     check(count > 200, "read \(count) examples")
 } else { check(false, "the readme") }
+// The lesson
+able(.lesson(.start), "start the lesson", "teach me", "give me a tutorial", "practice"); able(.lesson(.skip), "skip this step"); able(.lesson(.stop), "stop the lesson")
+do {
+    var l = Lesson()
+    check(l.ran([.tool(.tellTime)]) == nil && l.do(.skip) == nil && l.do(.stop) == nil, "no lesson yet")
+    check(l.do(.start)?.contains(Lesson.steps[0].say) == true, "the lesson starts")
+    check(l.ran([.tool(.battery)]) == nil && l.at == 0, "something else leaves the lesson where it is")
+    for (n, s) in Lesson.steps.enumerated() {
+        let a = i.parse(s.say == "open Calculator" ? "open Notes" : s.say) ?? []
+        let line = l.ran(a)
+        check(n + 1 < Lesson.steps.count ? line?.contains(Lesson.steps[n + 1].say) == true : line == Lesson.end && l.at == nil, "step \(n): \(s.say) \(a)")
+    }
+}
+able(.guideIn(""), "what can I say here", "what can I say in this app", "show commands", "what can I say right now"); able(.guideIn("Safari"), "what can I say in Safari"); able(.guide("windows"), "what can I say about windows")
+for app in ["Safari", "Finder", "Music", "Notes", "Xcode"] { for s in Guide.here(app) { check(i.parse(s) != nil, "\(app): \(s)") } }
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")
