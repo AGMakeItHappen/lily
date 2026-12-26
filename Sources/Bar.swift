@@ -505,6 +505,7 @@ final class BarModel: ObservableObject {
         if listening { listener.finish(); return }
         guard !busy, !VoiceTrainer.shared.active else { return }
         guard settings.micOn else { show("The microphone is off. Press Mic off to turn it on", error: false); return }
+        wake()
         Speaker.shared.stop()
         listener.cancel()
         Mics.shared.use(settings.microphone, quietly: true)
@@ -625,12 +626,36 @@ final class BarModel: ObservableObject {
         waitForName()
     }
 
+    /// Until when the microphone rests.
+    @Published private(set) var restsUntil: Date?
+    private var resting = 0
+
+    func rest(for seconds: Double) -> Outcome {
+        guard settings.micOn else { return .done("The microphone is already off") }
+        let until = Date().addingTimeInterval(seconds)
+        restsUntil = until
+        resting += 1
+        let mine = resting
+        spoke = false
+        listener.cancel()
+        waiting = false
+        DispatchQueue.main.asyncAfter(wallDeadline: .now() + seconds) { MainActor.assumeIsolated { if self.resting == mine { self.wake() } } }
+        return .done("I'm not listening until \(until.formatted(date: .omitted, time: .shortened)). Press the microphone to talk to me sooner")
+    }
+
+    func wake() {
+        guard restsUntil != nil else { return }
+        restsUntil = nil
+        resting += 1
+        waitForName()
+    }
+
     /// Starts or stops waiting for the assistant's name, to match the settings.
     func waitForName() {
         if listening || dictating || VoiceTrainer.shared.active { return }
         listener.cancel()
         Mics.shared.use(settings.microphone, quietly: true)
-        if Speaker.shared.isSpeaking { waiting = false; return }
+        if Speaker.shared.isSpeaking || restsUntil != nil { waiting = false; return }
         // Without its microphone it waits for that to come back, and the interface says so.
         waiting = settings.micOn && settings.listensForName && !settings.names.isEmpty && Mics.shared.current != nil
         if waiting { Task { if waiting { await listener.start(hints: hints, waitingFor: settings.names, voice: voice) } } }
@@ -671,7 +696,7 @@ final class BarModel: ObservableObject {
         if let problem = apply(s) { show(problem, error: true) }
     }
 
-    func setMic(_ on: Bool) { change { $0.micOn = on } }
+    func setMic(_ on: Bool) { wake(); change { $0.micOn = on } }
     func setPinned(_ on: Bool) { change { $0.pinned = on }; panelsMoved() }
 
     /// A pinned interface steps aside for this app's windows, and comes back when they close.

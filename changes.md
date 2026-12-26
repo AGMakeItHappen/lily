@@ -2,6 +2,20 @@
 
 Every change to Lily, newest first.
 
+## 1.8 (26 December 2026)
+
+New:
+
+- **The page you are reading.** `summarize this page`, `what does this page say about prices`, `ask this page who wrote it`. Apple's model on your Mac answers from
+  the page and nothing is sent anywhere. `read this page` reads it out loud and `how long is this article` tells you how long it takes.
+- **Apple Music.** `play my workout playlist on Apple Music` plays from your library. Say `use Apple Music` once and a plain `play` means it, too.
+  `what song is this` names what plays there.
+- **Resting the microphone.** `stop listening for 30 minutes` switches off waiting for the name, and it comes back by itself.
+
+Better:
+
+- Settings > Names starts with the words Lily hears wrong.
+
 ## 1.7 (26 December 2026)
 
 New:

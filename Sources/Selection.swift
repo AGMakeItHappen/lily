@@ -79,14 +79,24 @@ enum Writer {
         if case .draft(let t) = job { text = "Write \(t)" } else {
             switch await Selection.selected() {
             case .success(let t): text = t
-            case .failure(let why): return why.permission ? Clicker.askForPermission() : .failed(why.text)
+            case .failure(let why):
+                if why.permission { return Clicker.askForPermission() }
+                // Without a selection, the page itself is meant.
+                guard job == .summarize || job == .explain, case .success(let t) = await PageText.read() else { return .failed(why.text) }
+                text = t
             }
         }
         var replaces = false
         if case .rewrite = job { replaces = true } else if job == .fix { replaces = true }
         // The model reads about 4000 pieces of words at once, and what it writes counts too.
-        guard text.count <= (replaces ? 5000 : 9000) else { return .failed("That is too much text at once. Select a part of it") }
         do {
+            if !replaces, text.count > 8000, job == .summarize || job == .explain {
+                // Every part by itself first, and then all of it from those.
+                var short: [String] = []
+                for part in Pages.cut(text, 7000).prefix(6) { short.append(try await Brain.ask(job.prompt(part), WriteJob.summarize.instructions, longest: 220)) }
+                text = short.joined(separator: "\n")
+            }
+            guard text.count <= (replaces ? 5000 : 9000) else { return .failed("That is too much text at once. Select a part of it") }
             let new = try await Brain.ask(job.prompt(text), job.instructions, longest: replaces ? 1800 : 900)
             guard !new.isEmpty else { return .failed("Nothing came back") }
             if replaces {

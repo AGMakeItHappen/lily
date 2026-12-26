@@ -648,6 +648,8 @@ struct Settings: Codable, Equatable {
     var guesses: Bool = true
     /// What is heard wrong, in small letters, and what is meant.
     var words: [String: String] = [:]
+    /// "play" means the library of Apple's Music app instead of Spotify.
+    var usesAppleMusic: Bool = false
     /// For weather without a place.
     var homeCity: String = ""
     /// Called by name, it shows a small bar instead of covering the screen.
@@ -762,6 +764,7 @@ struct Settings: Codable, Equatable {
         keepsHistory = try c.decodeIfPresent(Bool.self, forKey: .keepsHistory) ?? d.keepsHistory
         guesses = try c.decodeIfPresent(Bool.self, forKey: .guesses) ?? d.guesses
         words = try c.decodeIfPresent([String: String].self, forKey: .words) ?? d.words
+        usesAppleMusic = try c.decodeIfPresent(Bool.self, forKey: .usesAppleMusic) ?? d.usesAppleMusic
         homeCity = try c.decodeIfPresent(String.self, forKey: .homeCity) ?? d.homeCity
         followsUp = try c.decodeIfPresent(Bool.self, forKey: .followsUp) ?? d.followsUp
         smallWhenCalled = try c.decodeIfPresent(Bool.self, forKey: .smallWhenCalled) ?? d.smallWhenCalled
@@ -1481,6 +1484,7 @@ struct Interpreter {
             if let u = settings.websites[place].flatMap({ URL(string: $0) }) ?? searchURL("", engine: place).flatMap({ URL(string: "https://\($0.host ?? "")") }) { return [.openURL(u)] }
         }
         if let s = parseSearch(text), let a = search(s.query, in: s.engine) { return [a] }
+        if let played, settings.usesAppleMusic { return [.tool(.ability(.music(MusicJob.plain(played))))] }
         if let played { return [settings.searches["spotify"] == nil ? .showVideos(played) : .tool(.spotify(played))] }
         if let plan = ClickParser.parse(text) { return [.click(plan)] }
         if let cut = Interpreter.firstJoin(text), let plan = ClickParser.parse(String(text[..<cut.lowerBound])),

@@ -67,6 +67,14 @@ enum AppTests {
             let got = edited(job, essay, at)
             check(got.0 == text && got.1 == chosen, "\(job.title): \(got)")
         }
+        for (words, list) in [("rain \"quoted\" \\ slash\nline", false), ("workout", true)] {
+            let s = NSAppleScript(source: AppleMusic.script(play: words, playlist: list)); var why: NSDictionary?
+            check(s?.compileAndReturnError(&why) == true, "the script for Music: \(why ?? [:])")
+        }
+        check(NSAppleScript(source: AppleMusic.song)?.compileAndReturnError(nil) == true && !AppleMusic.quoted("a\" & quit & \"").contains("a\" &"), "words can't become a script")
+        model.change { $0.micOn = true; $0.listensForName = false }
+        if case .done(let t) = model.rest(for: 60) { check(model.restsUntil != nil && t.contains("until"), "rests: \(t)") } else { check(false, "rests") }
+        model.wake(); check(model.restsUntil == nil, "and wakes"); model.change { $0.micOn = false; $0.listensForName = true }
         check(Typist.knowsLetters, "every letter is on the keyboard in use")
         Hotkey.shared.pause()
         print("\(passed) passed, \(failed) failed")
@@ -294,7 +302,7 @@ enum AppTests {
             model.change { $0.theme = theme; $0.widgets = [WidgetItem(.notes, value: "Water the plants\nPost the letter"), WidgetItem(.calculator), WidgetItem(.actions, right: true), WidgetItem(.timer, right: true)]; $0.backdrop = 0.6; $0.panelOpacity = 0.95; $0.drift = "none" }
             let state = SettingsState(); state.load()
             let look = Look(model.settings)
-            for (tab, name) in [(7, "voice"), (3, "general")] { state.tab = tab; save(offscreen(SettingsView(state: state).background(look.theme.surfaceColor), 860, 640), "\(theme)-\(name)") }
+            for (tab, name) in [(7, "voice"), (3, "general"), (1, "names")] { state.tab = tab; save(offscreen(SettingsView(state: state).background(look.theme.surfaceColor), 860, 640), "\(theme)-\(name)") }
             model.active = true
             model.text = "fluffy cats"
             save(offscreen(InterfaceView(model: model).background(LinearGradient(colors: [Color(red: 0.36, green: 0.52, blue: 0.5), Color(red: 0.16, green: 0.24, blue: 0.3)], startPoint: .top, endPoint: .bottom)), 1512, 982), "\(theme)-interface")

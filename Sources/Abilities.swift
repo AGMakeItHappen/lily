@@ -50,6 +50,10 @@ enum Ability: Hashable {
     case words(WordJob)
     case calendar(CalendarJob)
     case findOnPage(String)
+    case page(PageJob)
+    case music(MusicJob)
+    /// Doesn't listen for this many seconds.
+    case rest(Double)
     case shortcut(ShortcutJob)
 
     var title: String {
@@ -72,7 +76,7 @@ enum Ability: Hashable {
         case .timer(let t): return t.title
         case .mac(let m): return m.title
         case .clock(let c): return "Tell the time in \(c)"
-        case .song: return "Name the song on Spotify"
+        case .song: return "Name the song that plays"
         case .again(let n): return n == 1 ? "Do the last thing again" : "Do the last thing \(n) more times"
         case .guide(let t): return t.isEmpty ? "Show what I can do" : "Show what I can do with \u{201C}\(t)\u{201D}"
         case .tryOut(let t): return t
@@ -88,6 +92,9 @@ enum Ability: Hashable {
         case .edit(let j): return j.title
         case .lastApp: return "Go back to the last app"
         case .words(let j): return j.title
+        case .page(let j): return j.title
+        case .music(let j): return j.title
+        case .rest(let s): return "Stop listening for \(Span.words(s))"
         case .shortcut(let j): return j.title
         case .calendar(let j): return j.title
         case .findOnPage(let t): return "Find \u{201C}\(t)\u{201D} on this page"
@@ -124,6 +131,10 @@ enum Ability: Hashable {
         case .edit: return "In the text you are writing"
         case .lastApp: return "The one you used before this"
         case .words: return "For whatever I hear wrong"
+        case .page(.ask): return "Apple Intelligence, on this Mac"
+        case .page: return "The page in front"
+        case .music: return "Apple Music"
+        case .rest: return "Lily's microphone"
         case .shortcut: return "Apple Shortcuts"
         case .calendar(let j): return j.detail
         case .findOnPage: return "In the app in front"
@@ -161,6 +172,9 @@ enum Ability: Hashable {
         case .edit: return "character.cursor.ibeam"
         case .lastApp: return "arrow.uturn.backward.square"
         case .words: return "ear"
+        case .page: return "doc.text.magnifyingglass"
+        case .music: return "music.note"
+        case .rest: return "mic.slash"
         case .shortcut: return "square.2.layers.3d"
         case .calendar(.join): return "video.fill"
         case .calendar(.add): return "calendar.badge.plus"
@@ -197,6 +211,9 @@ enum Ability: Hashable {
         if said("(?:who|what) are you|what(?:'s| is) your name|introduce yourself") { return .guide("") }
         if said("(?:turn|switch) off (?:the |my )?(?:screen|display|monitor)|(?:screen|display) off|turn (?:the |my )?(?:screen|display) off") { return .mac(.screenOff) }
         if said("stop|halt|freeze|whoa|stop (?:moving|scrolling|ringing|the (?:mouse|pointer|cursor|alarm sound|ringing|noise)|there|now)") { return .halt }
+        if let j = PageJob.parse(text) { return .page(j) }
+        if let j = MusicJob.parse(text) { return .music(j) }
+        if let g = Interpreter.groups("(?:stop listening|don't listen|do not listen|be quiet|rest|sleep|pause|mic off|turn (?:the )?(?:mic|microphone) off|turn off (?:the |your )?(?:mic|microphone))(?: to me)? for (\(Span.pattern))", text), let s = Span.parse(g[1]), (10...86400).contains(s) { return .rest(s) }
         if let j = ShortcutJob.parse(text) { return .shortcut(j) }
         if let j = CalendarJob.parse(text) { return .calendar(j) }
         if let g = Interpreter.groups("(?:find|search(?: for)?|look for) (.+) (?:on|in) (?:this|the) (?:page|document|text|window)|(?:search|look (?:on|in|through)) (?:this|the) (?:page|document|text) for (.+)", text) { return .findOnPage(g[1] + g[2]) }
@@ -804,13 +821,13 @@ enum Guide {
         ("menu export as PDF", "Finds a command in the menus", "menus hands free apps"), ("type Hello there", "Types in the app in front", "typing writing keyboard hands free"), ("start dictating", "Types all you say", "typing writing dictation hands free"), ("dictate in Spanish", "Types what you say in another language", "typing writing dictation language hands free"), ("press command S", "Presses keys", "typing keyboard shortcuts hands free"), ("copy that", "Everyday shortcuts by name", "typing editing keyboard clipboard"), ("replace hello with goodbye", "Changes a word you wrote", "typing writing editing hands free"), ("select the last 3 words", "Also lines and paragraphs", "typing writing editing hands free"), ("delete the last 2 words", "Or go left 5 words", "typing writing editing hands free"), ("spell capital s a m", "Types letter by letter", "typing writing spelling hands free"), ("how do you spell necessary", "Shows and says the letters", "words language spelling"), ("switch back", "Goes to the app you used before", "apps windows switch"),
         ("undo", "Takes back the last change", "typing editing"),
         ("new tab", "In a browser or Finder", "tabs browser internet"), ("go back", "One page back", "tabs browser internet"),
-        ("volume 40", "Sets the volume", "sound volume music"), ("mute", "Silences the Mac", "sound volume music"), ("pause", "Pauses or plays", "sound music playing"), ("next song", "Skips", "sound music playing"), ("play lofi", "Finds music", "sound music spotify playing"), ("what song is this", "Names what Spotify plays", "sound music spotify"),
+        ("volume 40", "Sets the volume", "sound volume music"), ("mute", "Silences the Mac", "sound volume music"), ("pause", "Pauses or plays", "sound music playing"), ("next song", "Skips", "sound music playing"), ("play lofi", "Finds music", "sound music spotify playing"), ("what song is this", "On Spotify or Apple Music", "sound music spotify apple"), ("use Apple Music", "Then \u{201C}play\u{201D} means your library there", "sound music apple"), ("play my workout playlist on Apple Music", "From your library", "sound music apple playing"), ("stop listening for 30 minutes", "Or \u{201C}mic off\u{201D}", "lily voice microphone privacy"),
         ("left half", "Moves the window", "windows screen layout"), ("maximize", "Fills the screen", "windows screen layout"), ("Safari on the left and Notes on the right", "Two apps side by side", "windows screen layout apps"), ("save this layout as work", "Then \u{201C}work layout\u{201D} brings it back", "windows screen layout"), ("left third", "Also two thirds, top and bottom", "windows screen layout"), ("switch window notes", "Finds an open window", "windows"), ("show desktop", "Hides every app", "windows screen"),
         ("brightness up", "Makes the screen brighter", "screen mac"), ("dark mode", "Changes the look of the Mac", "screen mac look theme"), ("keep my mac awake for 2 hours", "Stops it from sleeping", "mac sleep power battery"), ("lock", "Locks the screen", "mac sleep power"), ("take a screenshot", "Opens the screenshot tool", "screen pictures mac"), ("wifi off", "Switches Wi-Fi", "mac network internet"), ("empty the trash", "Asks first", "mac files"), ("restart", "Asks first", "mac power"), ("battery", "How much is left", "mac power battery"),
         ("timer 10 minutes", "Counts down", "time timers alarms"), ("set a 10 minute pasta timer", "As many as you like, by name", "time timers alarms"), ("how much time is left", "Checks your timers", "time timers"), ("wake me up at 7", "Sets an alarm", "time timers alarms"), ("remind me to call mum at 6pm tomorrow", "Goes to Reminders", "time reminders calendar"), ("events", "What is on your calendar", "time calendar"), ("briefing", "Your day at a glance", "time calendar day"), ("focus for 25 minutes", "Hides distracting apps", "time work focus"), ("what time is it in Tokyo", "Clocks elsewhere", "time world travel"),
         ("join my next meeting", "Opens its video link", "time calendar meetings"), ("schedule lunch with Sam on Friday at 1", "Adds it to your calendar", "time calendar meetings"), ("am I free tomorrow", "What is on that day", "time calendar meetings"), ("find pizza on this page", "Uses the app's own search", "search internet reading apps"),
         ("weather in Paris tomorrow", "The forecast", "weather travel"), ("will it rain", "For your city", "weather"), ("100 dollars in euros", "Today's rate", "money numbers travel"), ("15% of 80", "Works out sums", "numbers maths math"), ("12 km to miles", "Changes units", "numbers units travel"), ("define serendipity", "The dictionary", "words language"), ("translate good morning to Spanish", "On this Mac", "words language travel"), ("directions to the airport", "Google Maps", "travel maps"),
-        ("fix the grammar", "Corrects the selected text", "typing writing editing selected text grammar spelling"), ("make this more polite", "Or shorter, simpler, friendlier, formal", "typing writing editing selected text"), ("summarize this", "What the selected text says, in short", "reading selected text writing"), ("write an email to my boss saying I'm sick today", "A draft to copy", "writing email message draft"), ("read this to me", "Reads the selected text aloud", "reading selected text words"), ("make this uppercase", "Changes the selected text", "typing writing editing selected text"), ("translate this to French", "Translates the selected text", "selected text words language"),
+        ("fix the grammar", "Corrects the selected text", "typing writing editing selected text grammar spelling"), ("make this more polite", "Or shorter, simpler, friendlier, formal", "typing writing editing selected text"), ("summarize this", "The selected text, or the whole page", "reading selected text writing page article internet"), ("what does this page say about prices", "Answers from the page in front", "reading page article internet questions"), ("read this page", "Out loud", "reading page article internet"), ("how long is this article", "In words and minutes", "reading page article internet"), ("write an email to my boss saying I'm sick today", "A draft to copy", "writing email message draft"), ("read this to me", "Reads the selected text aloud", "reading selected text words"), ("make this uppercase", "Changes the selected text", "typing writing editing selected text"), ("translate this to French", "Translates the selected text", "selected text words language"),
         ("note call the bank on Monday", "Keeps a note", "notes writing lists remember"), ("add milk and eggs to my shopping list", "Any list you like", "lists shopping notes remember"), ("what's on my shopping list", "Shows or reads it", "lists shopping"),
         ("clipboard", "What you copied, once switched on", "clipboard editing"), ("emoji heart", "Finds an emoji", "typing words"), ("copy text from screen", "Reads text in pictures", "screen clipboard"), ("flip a coin", "Heads or tails", "fun chance"),
         ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("when you hear motion, I mean Notion", "Corrects a word I hear wrong", "lily voice words hearing teach"), ("learn the word Kubernetes", "So that I listen for it", "lily voice words hearing teach"), ("run my good night shortcut", "Anything from Apple's Shortcuts app", "apple shortcuts home lights commands apps"), ("show my shortcuts", "The ones you have", "apple shortcuts commands"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
@@ -1098,7 +1115,7 @@ enum WriteJob: Hashable {
         switch self {
         case .fix: return "Correct the selected text"
         case .rewrite(let s): return s.hasPrefix("into ") || s.hasPrefix("in ") ? "Rewrite the selected text \(s)" : "Make the selected text \(s)"
-        case .summarize: return "Summarize the selected text"
+        case .summarize: return "Summarize the selected text or this page"
         case .explain: return "Explain the selected text"
         case .answer(let t): return "Write a reply saying \(t)"
         case .draft(let t): return "Write \(t)"
@@ -1122,5 +1139,97 @@ enum WriteJob: Hashable {
         case .answer(let t): return "Write a short, natural reply to the message the person gives you. The reply should say: \(t). Answer with the reply alone."
         case .draft: return "Write what the person asks for, ready to use. Keep it short unless they ask for something long. Leave out facts you don't know instead of inventing them. Answer with the text alone."
         }
+    }
+}
+
+/// Music from Apple's Music app, and which app "play" means.
+enum MusicJob: Hashable {
+    case play(String, playlist: Bool), use(apple: Bool)
+
+    static func parse(_ text: String) -> MusicJob? {
+        func groups(_ p: String) -> [String]? { Interpreter.groups(p, text) }
+        let place = "(?:on|in|from|with|using) (?:apple music|itunes|the music app|music|my (?:music )?library)"
+        if let g = groups("(?:use|switch to|play (?:my )?music (?:with|on|from)|i use|always use) (apple music|spotify)(?: (?:for|to play) music)?") { return .use(apple: g[1].lowercased() != "spotify") }
+        if let g = groups("(?:play|put on|start|shuffle|listen to) (?:my |the )?(?:playlist (?:called |named )?(.+?)|(.+?) playlist) \(place)") { return .play(g[1] + g[2], playlist: true) }
+        if let g = groups("(?:play|put on|listen to|find|search(?: for)?) (?:some |me |the song |the album )?(.+?) \(place)") { return .play(g[1], playlist: false) }
+        return nil
+    }
+
+    /// For somebody who uses Apple Music: what "play" means without naming the app.
+    static func plain(_ played: String) -> MusicJob {
+        if let g = Interpreter.groups("(?:my |the )?(?:playlist (?:called |named )?(.+)|(.+) playlist)", played) { return .play(g[1] + g[2], playlist: true) }
+        return .play(played, playlist: false)
+    }
+
+    var title: String {
+        switch self {
+        case .play(let w, let list): return "Play " + (list ? "the playlist " : "") + "\u{201C}\(w)\u{201D} in Music"
+        case .use(let apple): return "Play music with \(apple ? "Apple Music" : "Spotify") from now on"
+        }
+    }
+}
+
+/// Things to do with the whole page in front.
+enum PageJob: Hashable {
+    case read, count, ask(String)
+
+    static func parse(_ text: String) -> PageJob? {
+        let page = "(?:this|the) (?:whole |entire |web ?)?(?:page|article|document|site|website|web ?page|story)"
+        func groups(_ p: String) -> [String]? { Interpreter.groups(p, text) }
+        if groups("read(?: me)?(?: out)? \(page)(?: (?:out loud|aloud|to me|out))*") != nil { return .read }
+        if groups("how long is \(page)(?: to read)?|how (?:long|many minutes) (?:does it|will it|would it) take to read \(page)|(?:how many words (?:are |does )?(?:in |on )?|count the words (?:in|on|of) )\(page)(?: have)?") != nil { return .count }
+        if let g = groups("(what|who|when|where|why|how|does|is|did) (.*?) ?(?:\(page)) (?:say|says|mention|mentions|tell(?: me| us)?|talk) ?(about )?(.*)") {
+            let rest = g[4].trimmingCharacters(in: .whitespaces)
+            return .ask(rest.isEmpty ? text : g[1].lowercased() == "what" ? "What does it say about \(rest)?" : text)
+        }
+        if let g = groups("(?:ask|search) \(page)[,:]? (?:for |about )?((?:what|who|when|where|why|how|does|is|did|are|which) .+)") { return .ask(g[1]) }
+        if let g = groups("(?:according to|on|in|from) \(page),? ((?:what|who|when|where|why|how|does|is|did|are|which) .+)") ?? groups("((?:what|who|when|where|why|how|does|is|did|are|which) .+) (?:according to|on|in) \(page)") { return .ask(g[1]) }
+        return nil
+    }
+
+    var title: String {
+        switch self {
+        case .read: return "Read this page aloud"
+        case .count: return "See how long this page is"
+        case .ask(let q): return "Look on this page: \(q)"
+        }
+    }
+}
+
+enum Pages {
+    /// Sentences come in pieces, with every link and bold word by itself.
+    static func join(_ parts: [String]) -> String {
+        var out = ""
+        for p in parts {
+            if p == "\n" { if !out.hasSuffix("\n"), !out.isEmpty { out += "\n" }; continue }
+            let t = p.replacingOccurrences(of: "\u{A0}", with: " ")
+            guard !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+            if let a = out.last, let b = t.first, !a.isWhitespace, !b.isWhitespace, !",.;:!?)]\u{2019}'".contains(b), !"([\u{201C}".contains(a) { out += " " }
+            out += t
+        }
+        return out.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Pieces of at most this size, cut between paragraphs or sentences where that is possible.
+    static func cut(_ text: String, _ size: Int) -> [String] {
+        var out: [String] = [], rest = Substring(text)
+        while rest.count > size {
+            let part = rest.prefix(size), late = part.dropFirst(size / 2)
+            let end = late.lastIndex(of: "\n") ?? late.lastIndex(of: ".").map { part.index(after: $0) } ?? late.lastIndex(of: " ") ?? part.endIndex
+            out.append(String(rest[..<end])); rest = rest[end...].drop { $0.isWhitespace }
+        }
+        if !rest.isEmpty { out.append(String(rest)) }
+        return out
+    }
+
+    /// The parts of a long text that have most to do with a question, in the order they stand in.
+    static func about(_ question: String, in text: String, longest: Int) -> String {
+        guard text.count > longest else { return text }
+        let small: Set<String> = ["what", "when", "where", "which", "does", "this", "that", "about", "page", "with", "from", "have", "there"]
+        let words = question.lowercased().split { !$0.isLetter && !$0.isNumber }.map { String($0.prefix(6)) }.filter { $0.count > 2 && !small.contains($0) }
+        let pieces = cut(text, 800)
+        let scored = pieces.enumerated().map { n, p -> (Int, Int) in let low = p.lowercased(); return (n, words.filter { low.contains($0) }.count * 100 - n) }
+        let kept = Set(scored.sorted { $0.1 > $1.1 }.prefix(longest / 820).map(\.0))
+        return pieces.enumerated().filter { kept.contains($0.offset) }.map(\.element).joined(separator: "\n")
     }
 }

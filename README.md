@@ -82,6 +82,10 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `spell capital s a m` / `how do you spell necessary` | Types letter by letter, or shows and says the letters |
 | `join my next meeting` / `when is my next meeting` / `am I free tomorrow` | Opens the video link, or shows the calendar |
 | `schedule lunch with Sam on Friday at 1` / `book a call tomorrow from 3 to 4 pm` | Adds an event, and says so if you already have something then |
+| `summarize this page` / `what does this page say about prices` / `ask this page who wrote it` | Reads the page in front and answers (needs Apple Intelligence) |
+| `read this page` / `how long is this article` | Out loud, or in words and minutes |
+| `play my workout playlist on Apple Music` / `use Apple Music` | Plays from your library in Music. After `use Apple Music`, a plain `play` does too |
+| `stop listening for 30 minutes` / `mic off` | Rests the microphone |
 | `run my good night shortcut` / `show my shortcuts` | Anything you made in Apple's Shortcuts app, such as lights at home |
 | `switch back` | The app you used before this one |
 | `when you hear motion, I mean Notion` / `learn the word Kubernetes` / `my words` | Corrects words Lily hears wrong |

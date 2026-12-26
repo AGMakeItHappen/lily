@@ -562,11 +562,11 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    pairs("Words heard wrong", "What I hear, and what you mean by it. The same word twice only makes me listen for it", $state.words, (\.words, \.words), "motion", "Notion")
                     pairs("App nicknames", "\u{201C}open chrome\u{201D} opens Google Chrome", $state.nicknames, (\.nicknames, \.nicknames), "chrome", "Google Chrome")
                     pairs("Websites", "\u{201C}open youtube\u{201D} opens the site", $state.websites, (\.websites, \.websites), "youtube", "https://www.youtube.com")
                     pairs("Places to search", "\u{201C}youtube lofi\u{201D} or \u{201C}search youtube for lofi\u{201D}", $state.searches, (\.searches, \.searches),
                           "youtube", "https://www.youtube.com/results?search_query={query}")
-                    pairs("Words heard wrong", "What I hear, and what you mean by it. The same word twice only makes me listen for it", $state.words, (\.words, \.words), "motion", "Notion")
                 }
                 .padding(.trailing, 8)
             }
@@ -832,6 +832,7 @@ struct SettingsView: View {
                 Button("Clear") { BarModel.shared.clearHistory(); state.note = "History cleared." }
             }
             Toggle("When I say something unclear, let Apple Intelligence on this Mac guess what I mean", isOn: set(\.guesses)).disabled(!Brain.isReady)
+            Toggle("\u{201C}Play\u{201D} means my library in Apple Music, not Spotify", isOn: set(\.usesAppleMusic))
             Toggle("After a spoken command, listen a few seconds for the next one without the name", isOn: set(\.followsUp))
             Toggle("When I call it by name, show a small bar instead of the whole interface", isOn: set(\.smallWhenCalled))
             Toggle("Speak replies out loud", isOn: set(\.speaksReplies))

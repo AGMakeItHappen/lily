@@ -32,9 +32,13 @@ enum Abilities {
             await SpotifyApp.shared.refresh()
             switch SpotifyApp.shared.state {
             case .playing(let n): return .done("\(n.title) by \(n.artist)")
-            case .closed: return .failed("Spotify isn't open. I can only name what plays there")
+            case .closed where !AppleMusic.isOpen: return .failed("Neither Spotify nor Music is open. I can only name what plays there")
             case .refused, .needsPermission: return .failed("I need permission to ask Spotify. Say \u{201C}spotify next\u{201D} once, and macOS will ask you")
-            default: return .failed("Nothing is playing on Spotify")
+            default:
+                guard AppleMusic.isOpen else { return .failed("Nothing is playing on Spotify") }
+                let (name, code) = await AppleMusic.ask(AppleMusic.song)
+                if let name, !name.isEmpty { return .done(name) }
+                return .failed(code == -1743 ? AppleMusic.refused : "Nothing is playing that I can name")
             }
         case .again: return .failed("There is nothing to do again yet")
         case .guide(let topic):
@@ -68,6 +72,12 @@ enum Abilities {
             guard case .done = o else { return o }
             try? await Task.sleep(nanoseconds: 250_000_000)
             return await Typist.type(t)
+        case .page(let j): return await PageText.run(j)
+        case .music(.use(let apple)):
+            model.change { $0.usesAppleMusic = apple }
+            return .done("\u{201C}Play\u{201D} now means \(apple ? "your library in Apple Music" : "Spotify")")
+        case .music(.play(let words, let list)): return await AppleMusic.play(words, playlist: list)
+        case .rest(let s): return model.rest(for: s)
         case .shortcut(let j):
             let (listed, all) = await Runner.process("/usr/bin/shortcuts", ["list"], limit: 15)
             guard listed == 0 else { return .failed("The Shortcuts app didn't answer") }

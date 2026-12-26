@@ -360,7 +360,7 @@ for t in ["play redstone on youtube", "watch redstone on YouTube", "find redston
 web("search reddit for mac tips", "reddit.com", "=mac tips"); web("mac tips on reddit", "reddit.com", "=mac tips"); web("buy a mouse on amazon", "amazon.", "=a mouse"); web("search amazon for a mouse", "amazon.", "=a mouse")
 web("images of cats", "google.com", "q=cats"); web("google images of cats", "google.com", "q=cats"); web("show me cats on google images", "google.com", "q=cats"); web("news about space", "news.google.com", "=space")
 web("watch dark on netflix", "netflix.com", "=dark"); web("search stack overflow for swift", "stackoverflow.com", "=swift"); web("google why is the sky blue", "google.com", "=why is the sky blue"); web("search the web for cats", "google.com", "=cats")
-web("play hello on apple music", "music.apple.com", "=hello"); web("directions to the airport", "google.com", "=the airport"); web("find hades on steam", "steampowered", "=hades")
+web("directions to the airport", "google.com", "=the airport"); web("find hades on steam", "steampowered", "=hades")
 expect("steam support center", nil); expect("play minecraft", [.openApp(app("Minecraft"))]); expect("play music", [.system(.media(.playPause))]); expect("play some music", [.system(.media(.playPause))])
 expect("open steam", [.openApp(app("Steam"))]); expect("search youtube", [url("https://www.youtube.com")]); expect("search spotify", [url("https://open.spotify.com")])
 var i4 = i; i4.apps.append(app("Spotify")); check(i4.parse("search spotify") == [.openApp(app("Spotify"))] && i4.parse("open spotify") == [.openApp(app("Spotify"))], "nothing to look for opens it")
@@ -531,6 +531,21 @@ do {
     check(CalendarJob.parse("schedule a meeting with Ana", now: now, calendar: c) == nil && CalendarJob.parse("my schedule for friday", now: now, calendar: c) == .day(6) && CalendarJob.parse("am I free on saturday", now: now, calendar: c) == .day(0) && CalendarJob.parse("am i free next saturday", now: now, calendar: c) == .day(7), "days")
 }
 able(.findOnPage("pizza"), "find pizza on this page", "search this page for pizza"); check(i.parse("make a list called events") != nil && i.parse("add milk to my shopping list")?.first == .tool(.ability(.list(.add(["Milk"], "shopping")))), "lists stay lists \(String(describing: i.parse("add milk to my shopping list")))")
+// The page in front
+func paged(_ j: PageJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.page(j)))]) } }
+paged(.read, "read this page", "read this article to me", "read the page out loud"); paged(.count, "how long is this article", "how many words are on this page"); paged(.ask("What does it say about prices?"), "what does this page say about prices"); paged(.ask("who wrote it"), "ask this page who wrote it", "according to this page, who wrote it"); writes(.summarize, "summarize this page", "summarize the article")
+check(Pages.join(["Hello", "world", ".", "\n", "\n", "A ", "link", "(", "here", ")", " "]) == "Hello world.\nA link (here)", "joined \(Pages.join(["Hello", "world", ".", "\n", "\n", "A ", "link", "(", "here", ")", " "]))")
+do { let long = (1...200).map { "Sentence number \($0) says a thing." }.joined(separator: " ") + "\nThe zebra lives in Kenya."
+    let cut = Pages.cut(long, 500)
+    check(cut.allSatisfy { $0.count <= 500 } && cut.joined(separator: " ").filter { !$0.isWhitespace } == long.filter { !$0.isWhitespace }, "nothing is lost when cutting"); check(Pages.cut(String(repeating: "x", count: 1200), 500).count == 3 && Pages.cut("", 5).isEmpty, "odd texts")
+    let near = Pages.about("where does the zebra live", in: long, longest: 2000); check(near.contains("Kenya") && near.count <= 2100, "the part that matters") }
+// Music and the microphone
+able(.music(.play("workout", playlist: true)), "play my workout playlist on Apple Music", "play the playlist workout in Apple Music"); able(.music(.play("blue in green", playlist: false)), "play blue in green on Apple Music", "play blue in green from my library"); able(.music(.use(apple: true)), "use Apple Music"); able(.music(.use(apple: false)), "use Spotify")
+expect("play blue in green", [.tool(.spotify("blue in green"))])
+do { var s = Settings.standard; s.usesAppleMusic = true
+    let j = Interpreter(apps: i.apps, running: [], commands: [], settings: s, home: "/Users/me")
+    check(j.parse("play blue in green") == [.tool(.ability(.music(.play("blue in green", playlist: false))))] && j.parse("play my workout playlist") == [.tool(.ability(.music(.play("workout", playlist: true))))] && j.parse("play blue in green on Spotify") == [.tool(.spotify("blue in green"))], "Apple Music by default") }
+able(.rest(1800), "stop listening for 30 minutes", "don't listen for half an hour"); expect("mic off", [.system(.mic(false))]); expect("start listening again", [.system(.mic(true))])
 // Languages
 let tongues = ["de-DE", "en-GB", "en-IN", "en-US", "es-ES", "es-MX", "fr-CA", "fr-FR", "hi-IN", "hi-IN-translit", "ja-JP", "pt-BR", "pt-PT", "zh-CN"]
 check(Tongue.english("en_IN", tongues) == ["en-IN", "en-US", "en-GB"] && Tongue.english("de-DE", tongues) == ["en-US", "en-GB"] && Tongue.english("hi_GB", tongues) == ["en-GB", "en-US"], "English on any Mac")

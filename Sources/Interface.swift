@@ -198,6 +198,7 @@ struct CoreView: View {
         if model.listening { return "Listening" }
         if model.busy { return "Working" }
         if !model.settings.micOn { return "Mic off" }
+        if let t = model.restsUntil { return "Resting until \(t.formatted(date: .omitted, time: .shortened))" }
         if mics.current == nil { return "No microphone" }
         return model.waiting ? "Say my name" : "Ready"
     }
