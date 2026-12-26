@@ -2,6 +2,21 @@
 
 Every change to Lily, newest first.
 
+## 3.0 (26 December 2026)
+
+New:
+
+- **Precise editing.** `insert very before good`, `put a comma after hello`, `capitalize the word london`, `select from hello to goodbye` and `delete the last sentence`.
+- **Tidying lines.** `sort these lines`, `number these lines`, `make this a list`, `remove duplicate lines`, `remove empty lines`, `join these lines` and `put this in quotes`.
+- **Adding up.** `add up these numbers` gives the total of what is selected.
+- **Names for programmers.** `camel case hello world`, and snake, kebab, pascal and constant case.
+
+Fixed:
+
+- Rewriting several selected lines in a chat pressed Return between them, which could send half a message. They are pasted in one piece now, and what you had copied
+  comes back.
+- Understanding long sentences takes about half as long.
+
 ## 2.9 (26 December 2026)
 
 New:
@@ -56,7 +71,7 @@ New:
 
 Fixed:
 
-- A long sentence with many "and"s could freeze the bar for seconds, or minutes. It now takes less than a tenth of a second.
+- A long sentence with many "and"s could freeze the bar for seconds, or minutes. It now takes a fraction of a second, longer on older Macs.
 
 ## 2.4 (26 December 2026)
 

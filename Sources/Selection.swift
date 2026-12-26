@@ -31,8 +31,26 @@ enum Selection {
             let new = TextTools.change(text, how)
             // Typing over a selection replaces it, and the app's own Undo brings it back.
             if new == text { return .done("It already is") }
-            return isEditable() ? await Typist.type(new) : show(new, "The new text")
+            return isEditable() ? await Typist.place(new) : show(new, "The new text")
         }
+    }
+
+    static func run(_ job: LineJob) async -> Outcome {
+        let text: String
+        switch await selected() {
+        case .success(let t): text = t
+        case .failure(let why): return why.permission ? Clicker.askForPermission() : .failed(why.text)
+        }
+        if job == .sum {
+            guard let t = LineJob.total(text) else { return .failed("There are no numbers in the selection") }
+            let f = NumberFormatter()
+            f.numberStyle = .decimal; f.maximumFractionDigits = 6
+            return .done("\(f.string(from: NSNumber(value: t.sum)) ?? "\(t.sum)"), from \(t.count) number\(t.count == 1 ? "" : "s")")
+        }
+        guard text.count <= 50_000 else { return .failed("That is too much text to change at once") }
+        guard let new = job.change(text) else { return .failed("Select more than one line first") }
+        if new == text { return .done("It already is") }
+        return isEditable() ? await Typist.place(new) : show(new, "The new text")
     }
 
     /// Whether typing would replace what is selected. On a web page it can't, and in a terminal it could run something.
@@ -102,7 +120,7 @@ enum Writer {
             if replaces {
                 if new == text { return .done("It is fine as it is") }
                 // Only if the same words are still selected, or it would type over something else.
-                if GuardedInput.frontApp()?.processIdentifier == app, Selection.isEditable(), case .success(let now) = await Selection.selected(), now == text { return await Typist.type(new) }
+                if GuardedInput.frontApp()?.processIdentifier == app, Selection.isEditable(), case .success(let now) = await Selection.selected(), now == text { return await Typist.place(new) }
             }
             let name: String
             switch job { case .summarize: name = "In short"; case .explain: name = "What it means"; case .answer: name = "Your reply"; case .draft: name = "Your draft"; default: name = "The new text" }

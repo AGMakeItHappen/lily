@@ -13,7 +13,7 @@ enum WordJob: Hashable {
         }
         if let g = Interpreter.groups("(?:learn|add|remember) (?:the |a |this )?(?:new )?(?:word|name) (.+)|add (.+) to (?:the |my |your )?(?:vocabulary|dictionary|words)", text) {
             let w = tidy(g[1] + g[2])
-            return Vocabulary.fits(w, w) ? .learn(w) : nil
+            return Vocabulary.fits(w, w) && !w.lowercased().contains(" before ") && !w.lowercased().contains(" after ") ? .learn(w) : nil
         }
         if let g = Interpreter.groups("forget (?:the |my )?(?:word|name) (.+)", text) { return .forget(tidy(g[1])) }
         if Interpreter.groups("(?:show |list |open |what are )?(?:me )?(?:my|your|the) (?:words|vocabulary)|(?:what|which) words (?:do|did) you (?:know|learn)", text) != nil { return .show }

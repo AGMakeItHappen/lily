@@ -36,6 +36,13 @@ enum SelfCheck {
         model.text = "open safari"
         guard !model.suggestions.isEmpty else { print("Understood nothing"); exit(1) }
         draw("the interface", InterfaceView(model: model))
+        // How long this Mac thinks about a sentence of the usual kind, and about the longest list there is.
+        for words in ["open safari and turn it up", "open a, b, c, d, e, f, g, h, i, j, k, l"] {
+            _ = model.interpreter.suggestions("mute")
+            let began = Date()
+            _ = model.interpreter.suggestions(words)
+            print(String(format: "Understood %d words in %.3f seconds", words.split(separator: " ").count, Date().timeIntervalSince(began)))
+        }
         for tab in 0..<8 { state.tab = tab; draw("settings \(tab + 1)", SettingsView(state: state)) }
         draw("the welcome window", WelcomeView(model: model, finish: {}))
         let v = ProcessInfo.processInfo.operatingSystemVersion

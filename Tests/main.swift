@@ -653,6 +653,24 @@ do {
 able(.stay, "keep listening", "stay with me", "listen to me", "hands free mode"); able(.newName("Jasmine"), "call yourself Jasmine", "your name is Jasmine", "change your name to jasmine", "answer to Jasmine too")
 check(Ability.endsStaying("that's all") && Ability.endsStaying("Stop listening.") && Ability.endsStaying("okay I'm done, thanks".replacingOccurrences(of: ",", with: "")) && !Ability.endsStaying("stop the music") && !Ability.endsStaying("that's not what I meant"), "ends it")
 if case .tool(.ability(.newName))? = i.parse("your name is a b")?.first { check(false, "too short for a name") }
+// Tidying lines, and more precise editing
+for (j, s) in [(LineJob.sort, ["sort these lines", "alphabetize this list"]), (.unique, ["remove duplicate lines", "remove the duplicates"]), (.number, ["number these lines"]), (.bullets, ["make this a list", "turn these lines into a list"]), (.join, ["join these lines"]), (.trim, ["remove empty lines", "trim this"]),
+               (.quotes, ["put this in quotes"]), (.brackets, ["wrap this in brackets"]), (.sum, ["add up these numbers", "what's the total of these numbers"]), (.backwards, ["reverse these lines"])] { for t in s { able(.lines(j), t) } }
+check(LineJob.sort.change("b10\na\nb9\n") == "a\nb9\nb10\n" && LineJob.unique.change("a\nb\na") == "a\nb" && LineJob.number.change("- x\n\ny") == "1. x\n\n2. y" && LineJob.bullets.change("1. x\ny") == "\u{2022} x\n\u{2022} y", "lines")
+check(LineJob.join.change("a \n b\n\nc") == "a b c" && LineJob.trim.change("  a   b\n\nc ") == "  a b\nc" && LineJob.quotes.change(" hi ") == " \"hi\" " && LineJob.sort.change("one") == nil, "lines 2")
+check(LineJob.total("Rent $1,250.50\nfood -50\nv2 a3 7")?.sum == 1207.5 && LineJob.total("none") == nil, "total \(String(describing: LineJob.total("Rent $1,250.50\nfood -50\nv2 a3 7")))")
+able(.type("helloWorld"), "camel case hello world"); able(.type("hello_big_world"), "snake case hello big world"); able(.type("HELLO WORLD"), "all caps hello world"); able(.type("MAX_SIZE"), "constant case max size")
+func edits(_ j: EditJob, _ says: String...) { for s in says { able(.edit(j), s) } }
+edits(.insert("very", near: "good", before: true), "insert very before good", "add the word very before good"); edits(.insert(",", near: "hello", before: false), "put a comma after hello", "add a comma after the word hello")
+edits(.span("hello", "goodbye", removes: false), "select from hello to goodbye"); edits(.span("hello", nil, removes: true), "delete from hello to the end"); edits(.sentence(last: true, removes: true), "delete the last sentence"); edits(.recase("hello", .title), "capitalize hello", "capitalize the word hello"); edits(.recase("hello", .upper), "uppercase the word hello")
+do {
+    let t = "Good dogs run. The dog is good, and naps. Bye"
+    func after(_ j: EditJob, _ c: Int) -> String? { TextFinder.plan(j, in: t, cursor: c).map { p in p.new.map { (t as NSString).replacingCharacters(in: p.range, with: $0) } ?? (t as NSString).substring(with: p.range) } }
+    check(after(.insert("very", near: "good", before: true), 45) == "Good dogs run. The dog is very good, and naps. Bye", after(.insert("very", near: "good", before: true), 45) ?? "-")
+    check(after(.insert("!", near: "Bye", before: false), 45) == t + "!" && after(.recase("dog", .title), 45) == "Good dogs run. The Dog is good, and naps. Bye", "inserting")
+    check(after(.span("dog", "naps", removes: false), 45) == "dog is good, and naps" && after(.span("The", nil, removes: true), 45) == "Good dogs run. " && after(.span("naps", "dog", removes: true), 45) == nil, "spans \(after(.span("dog", "naps", removes: false), 45) ?? "-")")
+    check(after(.sentence(last: true, removes: true), 41) == "Good dogs run. Bye" && after(.sentence(last: false, removes: false), 3) == "Good dogs run.", "sentences \(after(.sentence(last: true, removes: true), 41) ?? "-")")
+}
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")
@@ -738,7 +756,6 @@ for (a, b) in [("open motion", "open Notion"), ("Open Motion, and get hub.", "Op
 check(Vocabulary.fix("cost", ["cost": "$1 \\1"]) == "$1 \\1" && Vocabulary.fix("a", [:]) == "a" && Vocabulary.fix("a", ["": "b"]) == "a", "odd corrections")
 check(!CommandHistory.keeps(i.parse("spell s e c")!) && !CommandHistory.keeps(i.parse("replace a1 with b1")!), "what is written isn't kept")
 // Editing by voice
-func edits(_ j: EditJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.edit(j)))]) } }
 edits(.move(.word, 3, forward: false), "go left 3 words", "go back three words"); edits(.edge(.end, selecting: false), "go to the end of the line"); edits(.select(.word, 3, forward: false), "select the last 3 words", "select the last three words"); edits(.select(.line, 1, forward: true), "select the next line")
 edits(.around(.paragraph), "select this paragraph"); edits(.delete(.word, 2, forward: false), "delete the last 2 words"); edits(.find("hello", .select), "select the word hello"); edits(.find("hello", .after), "go after hello"); edits(.find("hello", .remove), "delete the word hello")
 edits(.replace("hello", "goodbye"), "replace hello with goodbye", "change the word hello to goodbye"); edits(.spell("cat"), "spell c a t", "spell C, A, T", "spell see a tea"); edits(.spell("Sam7"), "spell capital s alpha mike seven"); edits(.letters("necessary"), "spell necessary", "how do you spell necessary", "how is necessary spelled")

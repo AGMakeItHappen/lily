@@ -122,6 +122,11 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `type Hello, how are you?` / `start dictating` / `scratch that` | Types in the app in front. Dictating goes on until you say `stop dictating` |
 | `press command shift T` / `press down five times` / `press enter` | Presses keys |
 | `copy that` / `paste` / `undo` / `new tab` / `close tab` / `refresh` / `go back` / `full screen` / `zoom in` / `go to the top` | Everyday shortcuts, by name |
+| `insert very before good` / `put a comma after hello` / `capitalize the word london` | Changes words that are already there |
+| `select from hello to goodbye` / `delete the last sentence` | Whole stretches of text |
+| `sort these lines` / `number these lines` / `make this a list` / `remove duplicate lines` / `join these lines` | Tidies the selected lines |
+| `put this in quotes` / `add up these numbers` | Works on the selection too |
+| `camel case hello world` / `snake case max size` / `all caps sale` | Types names the way programmers write them |
 | `go to the second tab` / `last tab` / `new document` | Moves around in the app in front |
 | `replace hello with goodbye` / `select the last 3 words` / `go to the end of the line` / `delete the word very` | Edits what you are writing |
 | `spell capital s a m` / `how do you spell necessary` | Types letter by letter, or shows and says the letters |

@@ -48,6 +48,29 @@ enum Typist {
         return .done("")
     }
 
+    /// Puts text where the selection is. Lines are pasted in one piece, because typing Return would send half a message in a chat.
+    static func place(_ text: String) async -> Outcome {
+        guard text.contains("\n") else { return await type(text) }
+        if let why = await ready() { return .failed(why) }
+        let board = NSPasteboard.general
+        let old: [NSPasteboardItem] = (board.pasteboardItems ?? []).map { item in
+            let copy = NSPasteboardItem()
+            for t in item.types { if let d = item.data(forType: t) { copy.setData(d, forType: t) } }
+            return copy
+        }
+        board.clearContents()
+        board.setString(text, forType: .string)
+        // Clipboard histories leave this one out.
+        board.setString("", forType: .init("org.nspasteboard.TransientType"))
+        let mine = board.changeCount
+        let sent = press(.command("v"))
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        // What was copied before comes back, unless something new was copied meanwhile.
+        if board.changeCount == mine { board.clearContents(); if !old.isEmpty { board.writeObjects(old) } }
+        last = 0
+        return sent ? .done("") : .failed(GuardedInput.refusal)
+    }
+
     static func scratch() async -> Outcome {
         guard last > 0 else { return .failed("There is nothing to take back") }
         if let why = await ready() { return .failed(why) }

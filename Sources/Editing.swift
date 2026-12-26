@@ -13,6 +13,12 @@ enum EditJob: Hashable {
     case delete(Unit, Int, forward: Bool)
     case find(String, Spot)
     case replace(String, String)
+    /// New words next to some that are there.
+    case insert(String, near: String, before: Bool)
+    case recase(String, SelectionJob.Case)
+    /// From some words to others, or to the end if there are none.
+    case span(String, String?, removes: Bool)
+    case sentence(last: Bool, removes: Bool)
     case spell(String)
     case letters(String)
 
@@ -39,6 +45,24 @@ enum EditJob: Hashable {
         if let g = groups("(?:select|highlight) (?:the |this |that |the current |the whole )(word|line|paragraph)") { return .around(unit(g[1])) }
         if let g = groups("(?:delete|erase|remove) (?:the )?(last|previous|next) \(number)\(units)"), let n = count(g[2]) { return .delete(unit(g[3]), n, forward: g[1].lowercased() == "next") }
         if let g = groups("(?:replace|swap)(?: the (?:words?|text))? (.+?) (?:with|by|for)(?: the (?:words?|text))? (.+)|(?:change|correct)(?: the)? words? (.+?) (?:to|into) (.+)") { return .replace(g[1] + g[3], g[2] + g[4]) }
+        let these = "(?:the )?(?:(?:words?|text|phrase) )?"
+        if let g = groups("(?:select|highlight|delete|erase|remove)(?: everything| all)? from \(these)(.+?) (?:to|until|through|till) (?:(?:the )?(end)(?: of (?:the |this )?(?:text|page|document))?|\(these)(.+))") {
+            return .span(g[1], g[2].isEmpty ? g[3] : nil, removes: !["s", "h"].contains(text.prefix(1).lowercased()))
+        }
+        if let g = groups("(select|highlight|delete|erase|remove) (?:the |this )?(last|previous|current|whole|this)? ?sentence") {
+            return .sentence(last: ["last", "previous"].contains(g[2].lowercased()), removes: !["select", "highlight"].contains(g[1].lowercased()))
+        }
+        if let g = groups("(?:insert|put|add) (?:a |an |the )?(comma|new line|line break|period|full stop|dot|question mark|exclamation mark|exclamation point|colon|semicolon|dash|hyphen) (before|after) \(these)(.+)") {
+            let marks = ["comma": ",", "new line": "\n", "line break": "\n", "period": ".", "full stop": ".", "dot": ".", "question mark": "?", "exclamation mark": "!", "exclamation point": "!", "colon": ":", "semicolon": ";", "dash": " -", "hyphen": "-"]
+            return .insert(marks[g[1].lowercased()] ?? ",", near: g[3], before: g[2].lowercased() == "before")
+        }
+        if let g = groups("(?:insert (?:the )?(?:(?:words?|text|phrase) )?|(?:put|add) (?:the )?(?:words?|text|phrase) )(.+?) (before|after|in front of|behind) \(these)(.+)") {
+            return .insert(g[1], near: g[3], before: ["before", "in front of"].contains(g[2].lowercased()))
+        }
+        if let g = groups("(capitali[sz]e|uppercase|upper case|lowercase|lower case|all caps) (?:the )?(?:words?|phrase|name) (.+)|(capitali[sz]e) (?!(?:this|that|it|the|my|all|each|every|everything)\\b)([^ ]+)") {
+            let how = (g[1] + g[3]).lowercased()
+            return .recase(g[2] + g[4], how.hasPrefix("cap") ? .title : how.hasPrefix("low") ? .lower : .upper)
+        }
         if let g = groups("(?:select|highlight)(?: the)? (?:words?|text|phrase) (.+)") { return .find(g[1], .select) }
         if let g = groups("(?:delete|erase|remove)(?: the)? (?:words?|text|phrase) (.+)") { return .find(g[1], .remove) }
         if let g = groups("(?:go|move|jump|put the cursor|insert)(?: to)?(?: right)? (before|after)(?: the)?(?: words?)? (.+)") { return .find(g[2], g[1].lowercased() == "before" ? .before : .after) }
@@ -60,6 +84,10 @@ enum EditJob: Hashable {
         case .delete(let u, let n, let f): return "Delete the \(f ? "next" : "last") " + (n == 1 ? u.rawValue : some(n, u))
         case .find(let t, let s): return (s == .select ? "Select" : s == .remove ? "Delete" : s == .before ? "Go before" : "Go after") + " \u{201C}\(t)\u{201D}"
         case .replace(let a, let b): return "Replace \u{201C}\(a)\u{201D} with \u{201C}\(b)\u{201D}"
+        case .insert(let t, let n, let b): return "Put " + (t == "\n" ? "a new line" : "\u{201C}\(t.trimmingCharacters(in: .whitespaces))\u{201D}") + " \(b ? "before" : "after") \u{201C}\(n)\u{201D}"
+        case .recase(let w, let c): return "Write \u{201C}\(w)\u{201D} \(c == .title ? "with a capital" : c == .lower ? "in lowercase" : "in capitals")"
+        case .span(let a, let b, let r): return "\(r ? "Delete" : "Select") from \u{201C}\(a)\u{201D} to " + (b.map { "\u{201C}\($0)\u{201D}" } ?? "the end")
+        case .sentence(let l, let r): return "\(r ? "Delete" : "Select") \(l ? "the last" : "this") sentence"
         case .spell(let s): return "Type \u{201C}\(s)\u{201D}"
         case .letters(let w): return "Spell \u{201C}\(w)\u{201D}"
         }
@@ -87,7 +115,7 @@ enum EditJob: Hashable {
         case .delete(.character, let n, let f): return [(f ? forward : delete, n)]
         case .delete(.word, let n, let f): return [(KeyChord(key: f ? forward.key : delete.key, modifiers: .option), n)]
         case .delete(let u, let n, let f): return [(arrow(u, f, .shift), n), (delete, 1)]
-        case .find, .replace, .spell, .letters: return []
+        case .find, .replace, .spell, .letters, .insert, .recase, .span, .sentence: return []
         }
     }
 }
@@ -135,6 +163,51 @@ enum TextFinder {
             if let best = found.last(where: { NSMaxRange($0) <= cursor }) ?? found.first { return best }
         }
         return nil
+    }
+
+    /// What to select, and what goes there instead. Nothing instead means it stays as it is.
+    struct Plan: Equatable { var range: NSRange; var new: String? }
+
+    static func plan(_ job: EditJob, in text: String, cursor: Int) -> Plan? {
+        let all = text as NSString
+        func find(_ w: String) -> NSRange? { range(of: w, in: text, cursor: cursor) }
+        switch job {
+        case .find(let w, let spot):
+            guard let r = find(w) else { return nil }
+            switch spot {
+            case .select: return Plan(range: r)
+            case .remove: return Plan(range: r, new: "")
+            case .before: return Plan(range: NSRange(location: r.location, length: 0))
+            case .after: return Plan(range: NSRange(location: NSMaxRange(r), length: 0))
+            }
+        case .replace(let a, let b): return find(a).map { Plan(range: $0, new: like(all.substring(with: $0), b)) }
+        case .insert(let t, let near, let before):
+            guard let r = find(near) else { return nil }
+            // A comma belongs to the word in front of it.
+            let mark = !t.contains { $0.isLetter || $0.isNumber }, old = all.substring(with: r)
+            return Plan(range: r, new: before ? t + (t == "-" || t == "\n" ? "" : " ") + old : old + (mark ? "" : " ") + t)
+        case .recase(let w, let how): return find(w).map { Plan(range: $0, new: TextTools.change(all.substring(with: $0), how)) }
+        case .span(let a, let b, let removes):
+            guard let from = find(a) else { return nil }
+            var end = all.length
+            if let b {
+                // The end has to come after the start.
+                let rest = all.substring(from: NSMaxRange(from))
+                guard let to = range(of: b, in: rest, cursor: 0) else { return nil }
+                end = NSMaxRange(from) + NSMaxRange(to)
+            }
+            return Plan(range: NSRange(location: from.location, length: end - from.location), new: removes ? "" : nil)
+        case .sentence(let last, let removes):
+            var found: [NSRange] = []
+            all.enumerateSubstrings(in: NSRange(location: 0, length: all.length), options: [.bySentences, .substringNotRequired]) { _, r, _, _ in found.append(r) }
+            // The one the cursor is in, or right behind.
+            guard let at = found.lastIndex(where: { $0.location < cursor }) ?? (found.isEmpty ? nil : 0) else { return nil }
+            _ = last
+            var r = found[at]
+            if !removes { while r.length > 0, all.substring(with: NSRange(location: NSMaxRange(r) - 1, length: 1)).allSatisfy(\.isWhitespace) { r.length -= 1 } }
+            return r.length > 0 ? Plan(range: r, new: removes ? "" : nil) : nil
+        default: return nil
+        }
     }
 
     /// A word that starts big is replaced by one that starts big.

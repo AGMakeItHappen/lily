@@ -10,15 +10,14 @@ enum Editor {
             Speaker.shared.say(letters.joined(separator: ", "))
             return Selection.show(letters.joined(separator: " "), w)
         case .spell(let s): return await Typist.type(s)
-        case .find(let t, let spot): return await find(t, spot, nil)
-        case .replace(let a, let b): return await find(a, .select, b)
+        case .find, .replace, .insert, .recase, .span, .sentence: return await change(job)
         default:
             for (k, n) in job.keys { let o = await Typist.press(k, times: n); if case .done = o { continue }; return o }
             return .done("")
         }
     }
 
-    private static func find(_ words: String, _ spot: EditJob.Spot, _ new: String?) async -> Outcome {
+    private static func change(_ job: EditJob) async -> Outcome {
         guard AXIsProcessTrusted() else { return Clicker.askForPermission() }
         guard let app = GuardedInput.frontApp() else { return .failed("No app is in front") }
         if GuardedInput.isProtected(app.processIdentifier) { return .failed(GuardedInput.refusal) }
@@ -31,16 +30,22 @@ enum Editor {
         guard let text = GuardedInput.read(field, kAXValueAttribute) as? String, text.utf16.count < 500_000 else { return .failed(cannot) }
         var cursor = CFRange(location: text.utf16.count, length: 0)
         if let r = GuardedInput.read(field, kAXSelectedTextRangeAttribute), CFGetTypeID(r) == AXValueGetTypeID() { AXValueGetValue(r as! AXValue, .cfRange, &cursor) }
-        guard let found = TextFinder.range(of: words, in: text, cursor: cursor.location + cursor.length) else { return .failed("I can't find \u{201C}\(words)\u{201D} in this text") }
-        let old = (text as NSString).substring(with: found)
-        var target = CFRange(location: spot == .after ? NSMaxRange(found) : found.location, length: spot == .before || spot == .after ? 0 : found.length)
+        guard let plan = TextFinder.plan(job, in: text, cursor: cursor.location + cursor.length) else {
+            switch job {
+            case .find(let w, _), .replace(let w, _), .insert(_, let w, _), .recase(let w, _): return .failed("I can't find \u{201C}\(w)\u{201D} in this text")
+            default: return .failed("I can't find that in this text")
+            }
+        }
+        let old = (text as NSString).substring(with: plan.range)
+        var target = CFRange(location: plan.range.location, length: plan.range.length)
         guard let value = AXValueCreate(.cfRange, &target), AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, value) == .success else { return .failed(cannot) }
-        if spot == .before || spot == .after || spot == .select && new == nil { BarModel.shared.hide(); BarModel.shared.staysAway = true; return .done("") }
-        // Nothing is typed unless exactly that word is selected now.
+        guard let new = plan.new else { BarModel.shared.hide(); BarModel.shared.staysAway = true; return .done("") }
+        if new == old { return .done("It already is") }
+        // Nothing is typed unless exactly those words are selected now.
         try? await Task.sleep(nanoseconds: 60_000_000)
         guard Selection.isEditable(), case .success(let now) = await Selection.selected(), now == old else { return .failed(cannot) }
-        if spot == .remove { return await Typist.press(KeyChord(key: .named(51, "Delete")), times: 1) }
-        return await Typist.type(TextFinder.like(old, new ?? ""))
+        if new.isEmpty { return await Typist.press(KeyChord(key: .named(51, "Delete")), times: 1) }
+        return await Typist.place(new)
     }
 }
 
