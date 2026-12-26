@@ -450,7 +450,7 @@ able(.homeCity("Paris"), "my city is Paris", "I live in Paris"); check(WeatherQu
 // Said in other ways
 for (t, plain) in [("could you please open Safari for me", "open Safari"), ("I want to open Discord", "open Discord"), ("would you mind closing Discord", "close Discord"), ("fire up Blender", "open Blender"), ("get rid of Safari", "close Safari"), ("shut down Discord", "close Discord"), ("take me to github.com", "open github.com"), ("open the Notes app", "open Notes"),
                    ("turn it up a bit", "volume up"), ("I can't hear anything", "volume up"), ("it\u{2019}s too loud", "volume down"), ("set volume to fifty percent", "volume 50"), ("turn the volume up to 80", "volume 80"), ("max volume", "volume 100"), ("turn off the sound", "mute"), ("skip this song", "next song"), ("go back a song", "previous song"),
-                   ("it's too dark", "brightness up"), ("make this window bigger", "maximize"), ("push this window to the right", "right half"), ("show me pictures of cats", "images of cats"), ("find information about whales", "search whales"), ("I'd like to listen to jazz", "play jazz"), ("what's 20 percent of 90", "20% of 90"), ("what's on my calendar today", "events"), ("okay so open Safari then", "open Safari")] {
+                   ("it's too dark", "brightness up"), ("make this as big as possible", "maximize"), ("make this bigger", "make the window larger"), ("push this window to the right", "right half"), ("show me pictures of cats", "images of cats"), ("find information about whales", "search whales"), ("I'd like to listen to jazz", "play jazz"), ("what's 20 percent of 90", "20% of 90"), ("what's on my calendar today", "events"), ("okay so open Safari then", "open Safari")] {
     check(i.parse(t) != nil && i.parse(t) == i.parse(plain), "\(t) -> \(String(describing: i.parse(t)))")
 }
 expect("volume up by 25", [.system(.changeVolume(25))]); expect("lower the volume by twenty", [.system(.changeVolume(-20))])
@@ -476,6 +476,31 @@ check(Guide.find("").count == 9 && Guide.find("windows").first?.about.contains("
 // Questions
 able(.about("Ada Lovelace"), "who was Ada Lovelace", "tell me about Ada Lovelace"); able(.about("black hole"), "what is a black hole"); able(.ask("how tall is mount everest"), "how tall is mount everest"); able(.ask("what is the capital of france"), "what is the capital of france")
 for t in ["what is that", "who is he", "how are you", "what's up", "what's your name", "is it ok"] { check(i.parse(t) == nil, "not a question to look up: \(t) -> \(String(describing: i.parse(t)))") }
+// Selected text
+func chosen(_ j: SelectionJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.selection(j)))]) } }
+chosen(.read, "read this", "read this to me", "read the selected text out loud", "read it aloud"); chosen(.readClipboard, "read the clipboard"); chosen(.count, "how many words is this", "count the words", "word count"); chosen(.define, "define this", "what does this word mean")
+chosen(.translate("french"), "translate this to french", "translate the selection into french"); chosen(.search(""), "search for this", "google this", "look this up"); chosen(.search("youtube"), "search for this on youtube")
+chosen(.change(.upper), "make this uppercase", "turn it into capitals"); chosen(.change(.title), "make this title case", "capitalize this"); chosen(.change(.lower), "lowercase this")
+check(TextTools.change("the LORD of the rings", .title) == "The Lord of the Rings" && TextTools.change("HELLO. HOW ARE YOU? fine", .sentence) == "Hello. How are you? Fine" && TextTools.count("One two, three") == "3 words and 14 characters", "changing text")
+expect("translate good morning to spanish", [.tool(.translate("good morning", "spanish"))])
+// Notes and lists
+func listed(_ l: ListRequest, _ says: String...) { for s in says { expect(s, [.tool(.ability(.list(l)))]) } }
+listed(.add(["Milk"], "shopping"), "add milk to my shopping list", "put milk on the shopping list"); listed(.add(["Milk", "Eggs", "Bread"], "shopping"), "add milk, eggs and bread to my shopping list")
+listed(.add(["Buy milk"], "notes"), "note buy milk", "take a note: buy milk", "make a note to buy milk", "write down buy milk", "write a note saying buy milk"); listed(.show("notes"), "my notes", "read my notes"); listed(.all, "show my lists")
+listed(.show("shopping"), "what's on my shopping list", "show my shopping list", "read the shopping list"); listed(.remove("Milk", "shopping"), "remove milk from my shopping list", "take milk off my shopping list", "cross milk off the shopping list"); listed(.clear("shopping"), "clear my shopping list"); listed(.clear("notes"), "delete all my notes")
+expect("open notes", [.openApp(app("Notes"))]); check(ListRequest.fileName("../x/y") == "---x-y" && ListRequest.parse("list") == nil, "safe names")
+// Side by side, thirds and layouts
+let both = [AppPlace(app: app("Safari"), place: .left), AppPlace(app: app("Notes"), place: .right)]
+able(.place(both), "Safari on the left and Notes on the right", "put Safari on the left, Notes on the right", "Safari and Notes side by side", "put Safari next to Notes", "open Safari and Notes side by side")
+able(.place([AppPlace(app: app("Discord"), place: .rightThird)]), "put Discord in the right third", "move Discord to the right third")
+for (t, p) in [("left third", WindowPlace.leftThird), ("move the window to the middle third", .middleThird), ("right two thirds", .rightTwoThirds), ("top half", .top), ("make the window smaller", .smaller), ("make this window bigger", .larger), ("left half", .left), ("put this on the left", .left), ("move this window to the right", .right)] { expect(t, [.tool(.window(p))]) }
+able(.layout(.save("work")), "save this layout as work", "remember these windows as my work layout"); able(.layout(.restore("work")), "work layout", "restore my work layout", "bring back the layout work"); able(.layout(.forget("work")), "delete the work layout"); able(.layout(.list), "my layouts", "show my layouts")
+do {
+    let area = CGRect(x: 0, y: 25, width: 1500, height: 900), w = CGRect(x: 100, y: 100, width: 600, height: 400)
+    check(WindowPlace.leftThird.frame(for: w, in: [area]) == CGRect(x: 0, y: 25, width: 500, height: 900) && WindowPlace.rightTwoThirds.frame(for: w, in: [area]) == CGRect(x: 500, y: 25, width: 1000, height: 900), "thirds")
+    check(WindowPlace.larger.frame(for: w, in: [area]) == CGRect(x: 40, y: 60, width: 720, height: 480) && WindowPlace.larger.frame(for: area, in: [area]) == area, "larger stays on the display")
+}
+able(.update, "check for updates", "is there a new version", "update yourself", "are you up to date"); check(Version.isNewer("v1.10", than: "1.9") && !Version.isNewer("1.4", than: "1.4") && !Version.isNewer("1.4", than: "1.4.1"), "newer versions")
 // Timers
 for (t, r) in [("set a timer for 5 minutes", TimerRequest.start(300, name: "")), ("timer ten seconds", .start(10, name: "")), ("set a 10 minute pasta timer", .start(600, name: "pasta")), ("start a pasta timer for 1 hour and 20 minutes", .start(4800, name: "pasta")), ("set a timer for 10 minutes for the eggs", .start(600, name: "eggs")),
                ("timer for an hour and a half", .start(5400, name: "")), ("set a timer for half an hour", .start(1800, name: "")), ("set a timer for twenty five minutes", .start(1500, name: "")), ("25 minute timer", .start(1500, name: "")), ("set a timer called tea for 3 minutes", .start(180, name: "tea")),

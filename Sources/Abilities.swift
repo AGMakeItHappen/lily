@@ -33,6 +33,12 @@ enum Ability: Hashable {
     case about(String)
     /// A question that needs more than an encyclopedia.
     case ask(String)
+    case selection(SelectionJob)
+    case list(ListRequest)
+    case place([AppPlace])
+    case layout(LayoutRequest)
+    /// Looks for a newer Lily.
+    case update
 
     var title: String {
         switch self {
@@ -58,6 +64,11 @@ enum Ability: Hashable {
         case .guide(let t): return t.isEmpty ? "Show what I can do" : "Show what I can do with \u{201C}\(t)\u{201D}"
         case .tryOut(let t): return t
         case .about(let t): return "Look up \(t)"
+        case .selection(let j): return j.title
+        case .list(let l): return l.title
+        case .place(let all): return "Put " + ListRequest.join(all.map { "\($0.app.name) \($0.place.short)" })
+        case .layout(let l): return l.title
+        case .update: return "Look for a newer Lily"
         case .ask(let t): return "Search for \u{201C}\(t)\u{201D}"
         case .teach(let t): return "Learn \u{201C}\(t.phrase)\u{201D}"
         }
@@ -80,6 +91,10 @@ enum Ability: Hashable {
         case .guide, .tryOut, .again: return "Lily"
         case .clock, .song: return "Shows it here"
         case .about: return "From Wikipedia"
+        case .list: return "Kept on this Mac"
+        case .place, .layout: return "Windows"
+        case .update: return "Asks github.com"
+        case .selection(let j): return j == .readClipboard ? "Open Lily to stop" : "Select it first"
         case .ask: return "On the web"
         }
     }
@@ -104,6 +119,10 @@ enum Ability: Hashable {
         case .clock: return "globe"
         case .song: return "music.note"
         case .about: return "text.book.closed.fill"
+        case .selection: return "selection.pin.in.out"
+        case .place, .layout: return "rectangle.3.group.fill"
+        case .update: return "arrow.down.circle.fill"
+        case .list(let l): return l == .all ? "list.bullet" : "list.clipboard.fill"
         case .ask: return "magnifyingglass"
         case .again: return "arrow.clockwise"
         case .guide, .tryOut: return "lightbulb.fill"
@@ -112,7 +131,7 @@ enum Ability: Hashable {
 
     /// Whether it may only run by itself when "Let it run scripts and clicks without me" is on.
     var isPowerful: Bool {
-        switch self { case .type, .press, .scratch, .dictate, .menu, .menuPath, .teach: return true; default: return false }
+        switch self { case .type, .press, .scratch, .dictate, .menu, .menuPath, .teach, .selection(.change): return true; default: return false }
     }
 
     static func parse(_ text: String, _ i: Interpreter, now: Date) -> Ability? {
@@ -129,6 +148,11 @@ enum Ability: Hashable {
         if said("(?:stop|end|finish) (?:dictating|dictation|typing)|dictation off") { return .dictate(false) }
         if let m = MoneyQuestion.parse(text) { return .money(m) }
         if let t = TimerRequest.parse(text) { return .timer(t) }
+        if let j = SelectionJob.parse(text) { return .selection(j) }
+        if let l = LayoutRequest.parse(text) { return .layout(l) }
+        if let p = AppPlace.parse(text, i) { return .place(p) }
+        if let l = ListRequest.parse(text) { return .list(l) }
+        if said("(?:check for|get|install|are there(?: any)?|is there an?|any) (?:new )?(?:lily )?(?:updates?|new version|newer version)(?: (?:for|of) (?:lily|you|yourself))?|update (?:lily|yourself)|are you up to date") { return .update }
         if let m = MacSwitch.parse(text) { return .mac(m) }
         if let g = Interpreter.groups("(?:what(?:'s| is|s)? (?:the )?time (?:is it )?|(?:tell me )?(?:the )?time |what time is it )(?:right now )?in (.+)", text) { return .clock(g[1]) }
         if said("(?:what(?:'s| is|s) (?:this song|this|that song|playing|this track|the song)|what song is (?:this|that|playing)|what(?:'s| is) playing(?: now)?|name (?:this|that) (?:song|tune)|who (?:sings|is singing) this|which song is this)(?: called)?") { return .song }
@@ -669,12 +693,14 @@ enum Guide {
         ("menu export as PDF", "Finds a command in the menus", "menus hands free apps"), ("type Hello there", "Types in the app in front", "typing writing keyboard hands free"), ("start dictating", "Types all you say", "typing writing dictation hands free"), ("press command S", "Presses keys", "typing keyboard shortcuts hands free"), ("copy that", "Everyday shortcuts by name", "typing editing keyboard clipboard"), ("undo", "Takes back the last change", "typing editing"),
         ("new tab", "In a browser or Finder", "tabs browser internet"), ("go back", "One page back", "tabs browser internet"),
         ("volume 40", "Sets the volume", "sound volume music"), ("mute", "Silences the Mac", "sound volume music"), ("pause", "Pauses or plays", "sound music playing"), ("next song", "Skips", "sound music playing"), ("play lofi", "Finds music", "sound music spotify playing"), ("what song is this", "Names what Spotify plays", "sound music spotify"),
-        ("left half", "Moves the window", "windows screen layout"), ("maximize", "Fills the screen", "windows screen layout"), ("switch window notes", "Finds an open window", "windows"), ("show desktop", "Hides every app", "windows screen"),
+        ("left half", "Moves the window", "windows screen layout"), ("maximize", "Fills the screen", "windows screen layout"), ("Safari on the left and Notes on the right", "Two apps side by side", "windows screen layout apps"), ("save this layout as work", "Then \u{201C}work layout\u{201D} brings it back", "windows screen layout"), ("left third", "Also two thirds, top and bottom", "windows screen layout"), ("switch window notes", "Finds an open window", "windows"), ("show desktop", "Hides every app", "windows screen"),
         ("brightness up", "Makes the screen brighter", "screen mac"), ("dark mode", "Changes the look of the Mac", "screen mac look theme"), ("keep my mac awake for 2 hours", "Stops it from sleeping", "mac sleep power battery"), ("lock", "Locks the screen", "mac sleep power"), ("take a screenshot", "Opens the screenshot tool", "screen pictures mac"), ("wifi off", "Switches Wi-Fi", "mac network internet"), ("empty the trash", "Asks first", "mac files"), ("restart", "Asks first", "mac power"), ("battery", "How much is left", "mac power battery"),
         ("timer 10 minutes", "Counts down", "time timers alarms"), ("set a 10 minute pasta timer", "As many as you like, by name", "time timers alarms"), ("how much time is left", "Checks your timers", "time timers"), ("wake me up at 7", "Sets an alarm", "time timers alarms"), ("remind me to call mum at 6pm tomorrow", "Goes to Reminders", "time reminders calendar"), ("events", "What is on your calendar", "time calendar"), ("briefing", "Your day at a glance", "time calendar day"), ("focus for 25 minutes", "Hides distracting apps", "time work focus"), ("what time is it in Tokyo", "Clocks elsewhere", "time world travel"),
         ("weather in Paris tomorrow", "The forecast", "weather travel"), ("will it rain", "For your city", "weather"), ("100 dollars in euros", "Today's rate", "money numbers travel"), ("15% of 80", "Works out sums", "numbers maths math"), ("12 km to miles", "Changes units", "numbers units travel"), ("define serendipity", "The dictionary", "words language"), ("translate good morning to Spanish", "On this Mac", "words language travel"), ("directions to the airport", "Google Maps", "travel maps"),
+        ("read this to me", "Reads the selected text aloud", "reading selected text words"), ("make this uppercase", "Changes the selected text", "typing writing editing selected text"), ("translate this to French", "Translates the selected text", "selected text words language"),
+        ("note call the bank on Monday", "Keeps a note", "notes writing lists remember"), ("add milk and eggs to my shopping list", "Any list you like", "lists shopping notes remember"), ("what's on my shopping list", "Shows or reads it", "lists shopping"),
         ("clipboard", "What you copied, once switched on", "clipboard editing"), ("emoji heart", "Finds an emoji", "typing words"), ("copy text from screen", "Reads text in pictures", "screen clipboard"), ("flip a coin", "Heads or tails", "fun chance"),
-        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("settings", "Names, looks, voice and more", "lily"),
+        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
     ].map { Example(say: $0.0, does: $0.1, about: $0.2) }
 
     /// The examples about something, the closest first. Without a topic, one of each kind.
@@ -687,5 +713,188 @@ enum Guide {
             return (e, words.reduce(0) { $0 + (about.contains(stem($1)) ? 2 : 0) + (said.contains(stem($1)) ? 1 : 0) })
         }
         return scored.enumerated().filter { $0.element.1 > 0 }.sorted { ($1.element.1, $0.offset) < ($0.element.1, $1.offset) }.map(\.element.0)
+    }
+}
+
+/// What can be done with selected text.
+enum SelectionJob: Hashable {
+    enum Case: Hashable { case upper, lower, title, sentence }
+    case read, readClipboard, count, define
+    case translate(String), search(String), change(Case)
+
+    static func parse(_ text: String) -> SelectionJob? {
+        let this = "(?:this|that|it|the selection|the selected (?:text|words?)|(?:this|the|that) (?:text|word|sentence|paragraph|selection)|what(?:'s| is| i(?:'ve| have)?) selected)"
+        if Interpreter.groups("(?:read|say|speak)(?: me)? (?:the |my )?(?:clipboard|what i copied)(?: (?:out loud|aloud|to me))?", text) != nil { return .readClipboard }
+        if Interpreter.groups("(?:read|speak)(?: me)?(?: out)? \(this)(?: (?:out loud|aloud|to me|out))*|read (?:out loud|aloud|to me)|speak selection", text) != nil { return .read }
+        if Interpreter.groups("(?:count|how many)(?: the)? (?:words|characters|letters)(?: (?:are |is )?(?:in )?\(this)?)?(?: have)?|word count", text) != nil { return .count }
+        if Interpreter.groups("(?:define|look up|what does) \(this)(?: mean)?", text) != nil { return .define }
+        if let g = Interpreter.groups("(?:translate|put) \(this) (?:in)?to ([a-z ]+)|(?:say|what(?:'s| is)) \(this) in ([a-z]+)", text) { return .translate(g[1].isEmpty ? g[2] : g[1]) }
+        if let g = Interpreter.groups("(?:search|google|look)(?: (?:for|up))? \(this)(?: (?:on|in|up)(?: the)? ?(.+)?)?", text) { return .search(["web", "internet", "google"].contains(g[1].lowercased()) ? "" : g[1].lowercased()) }
+        if let g = Interpreter.groups("(?:make|turn|change|convert|put) \(this)(?: (?:in)?to)?(?: all)? (upper ?case|capitals|caps|capital letters|lower ?case|small letters|title case|sentence case)|(uppercase|lowercase|capitali[sz]e) \(this)", text) {
+            let w = (g[1] + g[2]).lowercased()
+            return .change(w.hasPrefix("low") || w.hasPrefix("small") ? .lower : w.hasPrefix("title") || w.hasPrefix("capitali") ? .title : w.hasPrefix("sentence") ? .sentence : .upper)
+        }
+        return nil
+    }
+
+    var title: String {
+        switch self {
+        case .read: return "Read the selected text aloud"
+        case .readClipboard: return "Read the clipboard aloud"
+        case .count: return "Count the selected words"
+        case .define: return "Define the selected word"
+        case .translate(let l): return "Translate the selected text to \(l.capitalized)"
+        case .search(let p): return "Search for the selected text" + (p.isEmpty ? "" : " on \(p.capitalized)")
+        case .change(let c): return "Put the selected text in " + (c == .upper ? "capitals" : c == .lower ? "lowercase" : c == .title ? "title case" : "sentence case")
+        }
+    }
+}
+
+enum TextTools {
+    static func count(_ t: String) -> String {
+        var words = 0
+        t.enumerateSubstrings(in: t.startIndex..., options: [.byWords, .substringNotRequired]) { _, _, _, _ in words += 1 }
+        let minutes = Double(words) / 230
+        return "\(words) word\(words == 1 ? "" : "s") and \(t.count) character\(t.count == 1 ? "" : "s")" + (minutes >= 1 ? ", about \(Int(minutes.rounded())) min to read" : "")
+    }
+    static func change(_ t: String, _ how: SelectionJob.Case) -> String {
+        switch how {
+        case .upper: return t.uppercased()
+        case .lower: return t.lowercased()
+        case .title:
+            let small: Set<String> = ["a", "an", "the", "and", "or", "but", "of", "in", "on", "at", "to", "for", "with", "by"]
+            var first = true
+            return t.split(separator: " ", omittingEmptySubsequences: false).map { w in
+                defer { if !w.isEmpty { first = false } }
+                let l = w.lowercased()
+                return !first && small.contains(l) ? l : l.prefix(1).uppercased() + l.dropFirst()
+            }.joined(separator: " ")
+        case .sentence:
+            var start = true
+            return String(t.lowercased().flatMap { c -> String in
+                defer { if c.isLetter || c.isNumber { start = false } else if ".!?\n".contains(c) { start = true } }
+                return start && c.isLetter ? c.uppercased() : String(c)
+            })
+        }
+    }
+}
+
+/// Notes, and lists by any name.
+enum ListRequest: Hashable {
+    static let notes = "notes"
+    case add([String], String), show(String), remove(String, String), clear(String), all
+
+    static func parse(_ text: String) -> ListRequest? {
+        func groups(_ p: String) -> [String]? { Interpreter.groups(p, text) }
+        func name(_ s: String) -> String { s.lowercased().trimmingCharacters(in: .whitespaces) }
+        let list = "(?:(?:my|the|a|our) )?(.+?) list"
+        if let g = groups("(?:add|put|write) (.+) (?:to|on|onto) \(list)") { return .add(split(g[1]), name(g[2])) }
+        if let g = groups("(?:add|put) (.+) (?:to|in|on) (?:my |the )?notes") { return .add([tidy(g[1])], notes) }
+        if let g = groups("(?:(?:make|take|add|write|create|leave)(?: me)? (?:a )?(?:quick |new )?note|note(?: down| to self)?|write down|jot down|new note)(?: that says| saying| that| to)?[:,]? (.+)"), !["app", "book"].contains(g[1].lowercased()) { return .add([tidy(g[1])], notes) }
+        if groups("(?:show|read|check|what are|see|list)(?: me)? my notes|my notes") != nil { return .show(notes) }
+        if groups("(?:show|read|what are)(?: me)? (?:all )?(?:my |the )lists|my lists") != nil { return .all }
+        if let g = groups("(?:show|read|check|open|see)(?: me)? (?:my|the|our) (.+?) list|(?:what(?:'s| is|s)|is there anything) on (?:my|the|our) (.+?) list|my (.+?) list") { return .show(name(g[1] + g[2] + g[3])) }
+        if let g = groups("(?:remove|delete|take|cross|tick|check|strike) (?:off )?(.+?) (?:off |out )?(?:from|of|on|off)? ?(?:my|the|our) (.+?) list") { return .remove(tidy(g[1]), name(g[2])) }
+        if let g = groups("(?:remove|delete) (?:the )?(?:note )?(.+?) from (?:my |the )notes|(?:remove|delete) (?:the |my )?note (?:about |called |saying )?(.+)") { return .remove(tidy(g[1] + g[2]), notes) }
+        if let g = groups("(?:clear|empty|delete|erase|wipe) (?:my|the|our) (.+?) list|(?:clear|empty|delete|erase|wipe) (?:all )?(?:of )?(?:my|the) (notes)") { return .clear(name(g[1] + g[2])) }
+        return nil
+    }
+    private static func tidy(_ s: String) -> String {
+        let t = s.trimmingCharacters(in: CharacterSet(charactersIn: " ,.:"))
+        return t.prefix(1).uppercased() + t.dropFirst()
+    }
+    /// "milk, eggs and bread" is three things.
+    private static func split(_ s: String) -> [String] {
+        s.replacingOccurrences(of: ", and ", with: ",", options: .caseInsensitive).replacingOccurrences(of: " and ", with: ",", options: .caseInsensitive).split(separator: ",").map { tidy(String($0)) }.filter { !$0.isEmpty }
+    }
+    static func join(_ all: [String]) -> String { all.count < 2 ? all.first ?? "" : all.dropLast().joined(separator: ", ") + " and " + all.last! }
+    /// A name that is safe for a file.
+    static func fileName(_ s: String) -> String {
+        let t = String(s.lowercased().map { $0.isLetter || $0.isNumber || $0 == " " || $0 == "-" ? $0 : "-" }.prefix(60))
+        return t.isEmpty ? "list" : t
+    }
+
+    var title: String {
+        func called(_ n: String) -> String { n == ListRequest.notes ? "your notes" : "your \(n) list" }
+        switch self {
+        case .add(let i, let n): return n == ListRequest.notes ? "Note: \(i.first ?? "")" : "Add \(ListRequest.join(i)) to \(called(n))"
+        case .show(let n): return "Show \(called(n))"
+        case .remove(let i, let n): return "Take \(i) off \(called(n))"
+        case .clear(let n): return "Clear \(called(n))"
+        case .all: return "Show your lists"
+        }
+    }
+}
+
+extension WindowPlace {
+    /// "in the left half", for the middle of a sentence.
+    var short: String {
+        self == .maximize ? "over the whole screen" : label.replacingOccurrences(of: "Move the window to", with: "in").replacingOccurrences(of: "Center the window", with: "in the middle")
+    }
+}
+
+/// An app and where its window goes.
+struct AppPlace: Hashable {
+    var app: AppEntry
+    var place: WindowPlace
+
+    static func parse(_ text: String, _ i: Interpreter) -> [AppPlace]? {
+        func app(_ s: String) -> AppEntry? { i.matches(s.trimmingCharacters(in: .whitespaces), in: i.apps, atLeast: 80).first?.0 }
+        let lead = "(?:(?:put|place|move|snap|open|show|have|arrange) )?(?:the |my )?"
+        if let g = Interpreter.groups(lead + "(.+?) (?:and|next to|beside|with) (.+?) (?:side by side|next to each other|beside each other)|" + lead + "(.+?) (?:next to|beside) (.+)", text), let a = app(g[1] + g[3]), let b = app(g[2] + g[4]), a != b {
+            return [AppPlace(app: a, place: .left), AppPlace(app: b, place: .right)]
+        }
+        let where_ = "(?:top |bottom |left |right |middle )?(?:left|right|top|bottom|middle|center|centre|third)(?: (?:half|third|two[- ]thirds?|quarter|corner|side))?"
+        var out: [AppPlace] = []
+        for part in text.replacingOccurrences(of: ", and ", with: ",", options: .caseInsensitive).replacingOccurrences(of: " and ", with: ",", options: .caseInsensitive).split(separator: ",") {
+            guard let g = Interpreter.groups(lead + "(.+?) (?:(?:on|to|in|at|onto) (?:the )?)?(\(where_))", part.trimmingCharacters(in: .whitespaces)),
+                  !["window", "this", "it", "this window", "the window", "that"].contains(g[1].lowercased()), let a = app(g[1]), let p = Interpreter.windowPlace("window " + g[2]) else { return nil }
+            out.append(AppPlace(app: a, place: p))
+        }
+        // One app by itself needs a verb, or "Support Center" would be a place.
+        if out.count == 1, Interpreter.groups("(?:put|place|move|snap|arrange) .+", text) == nil { return nil }
+        return out.isEmpty ? nil : out
+    }
+}
+
+enum LayoutRequest: Hashable {
+    case save(String), restore(String), forget(String), list
+
+    static func parse(_ text: String) -> LayoutRequest? {
+        func groups(_ p: String) -> [String]? { Interpreter.groups(p, text) }
+        let kind = "(?:window )?(?:layout|arrangement)"
+        func name(_ s: String) -> String? {
+            let n = s.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " ,.\"'"))
+            return n.isEmpty || ["my", "the", "this", "a", "window", "new"].contains(n) ? nil : n
+        }
+        if let g = groups("(?:save|remember|store|keep) (?:this|the|my|these|current|the current) (?:\(kind)|windows|window positions) (?:as|called|named) (?:the |my )?(.+?)(?: layout)?") { return name(g[1]).map { .save($0) } }
+        if groups("(?:show |list )?(?:me )?(?:my |all )?(?:my )?(?:window )?layouts") != nil { return .list }
+        if let g = groups("(?:delete|forget|remove) (?:the |my )?(.+?) \(kind)|(?:delete|forget|remove) (?:the |my )?\(kind) (?:called )?(.+)") { return name(g[1] + g[2]).map { .forget($0) } }
+        if let g = groups("(?:restore|use|open|load|switch to|bring back|apply) (?:the |my )?\(kind) (?:called )?(.+)|(?:(?:restore|use|open|load|switch to|go to|bring back|apply) )?(?:the |my )?(.+?) \(kind)") {
+            let n = name(g[1] + g[2])
+            return n.flatMap { $0.split(separator: " ").count <= 3 ? .restore($0) : nil }
+        }
+        return nil
+    }
+    var title: String {
+        switch self {
+        case .save(let n): return "Save where the windows are as \u{201C}\(n)\u{201D}"
+        case .restore(let n): return "Bring back the layout \u{201C}\(n)\u{201D}"
+        case .forget(let n): return "Delete the layout \u{201C}\(n)\u{201D}"
+        case .list: return "Show your window layouts"
+        }
+    }
+}
+
+enum Version {
+    /// Whether "v1.10" is newer than "1.9".
+    static func isNewer(_ a: String, than b: String) -> Bool {
+        func parts(_ s: String) -> [Int] { s.split { !$0.isNumber }.map { Int($0) ?? 0 } }
+        let x = parts(a), y = parts(b)
+        for n in 0..<max(x.count, y.count) {
+            let l = n < x.count ? x[n] : 0, r = n < y.count ? y[n] : 0
+            if l != r { return l > r }
+        }
+        return false
     }
 }

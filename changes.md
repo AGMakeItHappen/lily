@@ -2,6 +2,21 @@
 
 Every change to Lily, newest first.
 
+## 1.4 (26 December 2026)
+
+New:
+
+- **Selected text.** `read this to me`, `translate this to French`, `define this`, `how many words is this`, `make this uppercase`. Works in apps that tell
+  macOS what is selected; for others, copy it and say `read the clipboard`.
+- **Notes and lists.** `note call the bank`, `add milk and eggs to my shopping list`, `what's on my shopping list`. Clearing one asks first.
+- **Side by side.** `Safari on the left and Notes on the right` opens and arranges both. Also thirds, two thirds, top and bottom halves, bigger and smaller.
+- **Window layouts.** `save this layout as work`, and later `work layout` opens those apps and puts their windows back.
+- **Updates.** `check for updates` looks for a newer Lily. It never does so by itself.
+
+Fixed:
+
+- Building from source failed with the tools for macOS 15 and 26, in versions 1.1 to 1.3. The downloads were fine.
+
 ## 1.3 (26 December 2026)
 
 New:

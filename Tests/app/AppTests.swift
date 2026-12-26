@@ -31,10 +31,11 @@ enum AppTests {
         asking(model)
         teaching(model, store, { answer = $0 })
         timers()
+        lists(store) { answer = $0 }
         pictures(model)
         if ProcessInfo.processInfo.environment["ONLINE"] != nil {
             func ask(_ a: Ability) -> String { var out: String?; Task { switch await Abilities.run(a) { case .done(let t), .failed(let t): out = t; default: out = "" } }; wait(25) { out != nil }; return out ?? "nothing" }
-            for a in [Ability.money(MoneyQuestion(amount: 100, from: "USD", to: "EUR")), .money(MoneyQuestion(amount: 5, from: "GBP", to: nil)), .weather(WeatherQuestion(city: "Paris")), .weather(WeatherQuestion(kind: .rain, city: "Oslo", day: 1)), .weather(WeatherQuestion()), .weather(WeatherQuestion(city: "Qwxzzz")), .about("Ada Lovelace"), .about("black hole"), .about("mercury"), .about("qwxzzzz"), .clock("Timbuktu"), .clock("Pune")] { print("  ", ask(a)) }
+            for a in [Ability.money(MoneyQuestion(amount: 100, from: "USD", to: "EUR")), .money(MoneyQuestion(amount: 5, from: "GBP", to: nil)), .weather(WeatherQuestion(city: "Paris")), .weather(WeatherQuestion(kind: .rain, city: "Oslo", day: 1)), .weather(WeatherQuestion()), .weather(WeatherQuestion(city: "Qwxzzz")), .about("Ada Lovelace"), .about("black hole"), .about("mercury"), .about("qwxzzzz"), .clock("Timbuktu"), .clock("Pune"), .update] { print("  ", ask(a)) }
         }
         check(Typist.knowsLetters, "every letter is on the keyboard in use")
         Hotkey.shared.pause()
@@ -139,6 +140,15 @@ enum AppTests {
             if tab == 4 { while let last = state.widgets.last { state.remove(last); settle() } } }
         check(saved().nicknames.isEmpty && saved().widgets.isEmpty && w.contentView != nil, "removing the last row again and again")
         model.change { $0 = Settings.standard; $0.micOn = false }
+    }
+
+    @MainActor static func lists(_ store: Store, _ answer: (Bool) -> Void) {
+        func ask(_ r: ListRequest) -> String { switch Lists.run(r) { case .done(let s), .failed(let s): return s; case .list(let s, let all): return "\(all.count): \(s)"; default: return "" } }
+        check(ask(.add(["Milk", "Eggs"], "shopping")) == "Added Milk and Eggs to your shopping list" && ask(.add(["milk"], "shopping")).contains("already"), "added once")
+        check(ask(.show("shopping")).contains("Milk and Eggs") && ask(.remove("egg", "shopping")).contains("Eggs") && ask(.remove("Rice", "shopping")).contains("isn't"), "shown and taken off")
+        check(ask(.add(["Call the bank"], "notes")) == "Noted" && Lists.names() == ["notes", "shopping"], "a note")
+        answer(false); check(ask(.clear("shopping")).contains("as before") && Lists.items("shopping") == ["Milk"], "kept when the answer is no")
+        answer(true); check(ask(.clear("shopping")).contains("Cleared") && Lists.names() == ["notes"], "cleared")
     }
 
     @MainActor static func timers() {

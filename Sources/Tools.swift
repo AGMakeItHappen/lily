@@ -367,7 +367,7 @@ enum Windows {
 
     static func move(_ place: WindowPlace) -> Outcome {
         guard AXIsProcessTrusted() else { return Clicker.askForPermission() }
-        guard let app = GuardedInput.frontApp(), let main = NSScreen.screens.first else { return .failed("No window is in front") }
+        guard let app = GuardedInput.frontApp() else { return .failed("No window is in front") }
         let e = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(e, 1)
         guard let v = GuardedInput.read(e, kAXFocusedWindowAttribute) ?? GuardedInput.read(e, kAXMainWindowAttribute), CFGetTypeID(v) == AXUIElementGetTypeID() else {
@@ -375,18 +375,49 @@ enum Windows {
         }
         let w = v as! AXUIElement
         if GuardedInput.read(w, "AXFullScreen") as? Bool == true { return .failed("That window is full screen. Leave full screen first") }
+        guard let old = frame(w) else { return .failed("That window can't be moved") }
+        guard let new = place.frame(for: old, in: areas()) else { return .failed("There is only one display") }
+        return set(w, new) ? .done("Moved \(app.localizedName ?? "the window")") : .failed("That window can't be moved")
+    }
+
+    /// The usable part of each display, measured from the top left like windows are.
+    static func areas() -> [CGRect] {
+        guard let main = NSScreen.screens.first else { return [] }
+        return NSScreen.screens.map { CGRect(x: $0.visibleFrame.minX, y: main.frame.maxY - $0.visibleFrame.maxY, width: $0.visibleFrame.width, height: $0.visibleFrame.height) }
+    }
+    static func frame(_ w: AXUIElement) -> CGRect? {
         var origin = CGPoint.zero, size = CGSize.zero
         guard let p = GuardedInput.read(w, kAXPositionAttribute), let s = GuardedInput.read(w, kAXSizeAttribute), CFGetTypeID(p) == AXValueGetTypeID(), CFGetTypeID(s) == AXValueGetTypeID(),
-              AXValueGetValue(p as! AXValue, .cgPoint, &origin), AXValueGetValue(s as! AXValue, .cgSize, &size) else { return .failed("That window can't be moved") }
-        let areas = NSScreen.screens.map { CGRect(x: $0.visibleFrame.minX, y: main.frame.maxY - $0.visibleFrame.maxY, width: $0.visibleFrame.width, height: $0.visibleFrame.height) }
-        guard let new = place.frame(for: CGRect(origin: origin, size: size), in: areas) else { return .failed("There is only one display") }
+              AXValueGetValue(p as! AXValue, .cgPoint, &origin), AXValueGetValue(s as! AXValue, .cgSize, &size) else { return nil }
+        return CGRect(origin: origin, size: size)
+    }
+    static func set(_ w: AXUIElement, _ new: CGRect) -> Bool {
         var o = new.origin, z = new.size
-        guard let position = AXValueCreate(.cgPoint, &o), let extent = AXValueCreate(.cgSize, &z) else { return .failed("That window can't be moved") }
+        guard let position = AXValueCreate(.cgPoint, &o), let extent = AXValueCreate(.cgSize, &z) else { return false }
         // Size, place, size: a window near an edge refuses to grow until it has moved.
         AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, extent)
         let moved = AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, position)
         AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, extent)
-        return moved == .success ? .done("Moved \(app.localizedName ?? "the window")") : .failed("That window can't be moved")
+        return moved == .success
+    }
+    /// Ordinary windows that can be seen, the front one first.
+    static func standing(_ pid: pid_t) -> [AXUIElement] {
+        windows(of: pid).filter { GuardedInput.read($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole && GuardedInput.read($0, kAXMinimizedAttribute) as? Bool != true && GuardedInput.read($0, "AXFullScreen") as? Bool != true }
+    }
+    /// Opens the app if needed, or shows it again, and waits until it has a window.
+    static func ready(_ app: URL) async -> pid_t? {
+        guard let running = try? await NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration()) else { return nil }
+        running.unhide()
+        for _ in 0..<30 {
+            if !standing(running.processIdentifier).isEmpty { return running.processIdentifier }
+            if let small = windows(of: running.processIdentifier).first(where: { GuardedInput.read($0, kAXMinimizedAttribute) as? Bool == true }) { AXUIElementSetAttributeValue(small, kAXMinimizedAttribute as CFString, kCFBooleanFalse) }
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        return nil
+    }
+    static func front(_ w: AXUIElement, _ pid: pid_t) {
+        AXUIElementPerformAction(w, kAXRaiseAction as CFString)
+        NSRunningApplication(processIdentifier: pid)?.activate()
     }
 }
 

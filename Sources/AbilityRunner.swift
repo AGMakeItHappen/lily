@@ -38,6 +38,11 @@ enum Abilities {
                 Suggestion(title: $0.say, detail: $0.does, symbol: "lightbulb.fill", actions: [.tool(.ability(.tryOut($0.say)))], key: "guide" + $0.say)
             })
         case .tryOut: return .done("")
+        case .list(let l): return Lists.run(l)
+        case .place(let p): return await Layouts.place(p)
+        case .layout(let l): return await Layouts.run(l)
+        case .update: return await Updates.check()
+        case .selection(let j): return await Selection.run(j)
         case .about(let t): return await Encyclopedia.answer(t)
         case .ask(let t):
             guard let a = model.interpreter.search(t, in: model.settings.defaultSearch) else { return .failed("No search place is set") }

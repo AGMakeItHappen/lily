@@ -60,6 +60,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `again` / `do that three more times` | Repeats the last thing |
 | `hide Safari` / `minimize` / `scroll down` | Windows |
 | `left half` / `top right quarter` / `maximize` / `center the window` / `next display` | Moves the front window |
+| `left third` / `right two thirds` / `top half` / `make this window bigger` | More places and sizes |
+| `Safari on the left and Notes on the right` / `Mail and Calendar side by side` | Opens both if needed and arranges them |
+| `save this layout as work` / `work layout` / `my layouts` | Remembers where the windows are and brings them back |
 | `windows` / `switch window notes` | Finds an open window |
 | `click Save` / `press the Play button` | Finds that word on the screen and clicks it. If several match, you pick |
 | `click in the middle 5 times every 0.5 seconds` | Clicks a place, with timing |
@@ -69,6 +72,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `press command shift T` / `press down five times` / `press enter` | Presses keys |
 | `copy that` / `paste` / `undo` / `new tab` / `close tab` / `refresh` / `go back` / `full screen` / `zoom in` / `go to the top` | Everyday shortcuts, by name |
 | `menu export as PDF` / `choose Save As from the File menu` | Finds a command in the menus of the app in front and chooses it |
+| `read this to me` / `translate this to French` / `define this` / `how many words is this` | Works with the text you selected. Open Lily to stop the reading |
+| `make this uppercase` / `make this title case` | Changes the selected text |
+| `note call the bank` / `add milk and eggs to my shopping list` / `what's on my shopping list` / `take milk off my shopping list` | Notes and lists by any name |
 | `find resume` | Lists files with that name. Space previews one, Tab shows more to do |
 | `12 km to miles` / `15% of 80` / `days until 1 March` / `9 pm EST to IST` | Answers. Return copies |
 | `who is Ada Lovelace` / `what is a black hole` / `tell me about volcanoes` | A short answer from Wikipedia, shown and spoken. Other questions open a search |
@@ -84,7 +90,7 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `emoji heart` / `snippets` / `clipboard` / `copy text from screen` | Finds something and copies it |
 | `terminal ls ~/Desktop` | Runs it and shows the output |
 | `flip a coin` / `roll a dice` / `pick a number between 1 and 10` | Chance |
-| `history` / `routines` / `spoken replies on` / `versions` | Lily itself |
+| `history` / `routines` / `spoken replies on` / `versions` / `check for updates` | Lily itself |
 <!-- /commands -->
 
 **Talking without the name.** After a spoken command Lily listens a few more seconds, so "Lily, open Notes" can be followed by just "new window".
@@ -122,11 +128,13 @@ Settings > Automatic has keyboard shortcuts for commands, routines that run at a
 - While Lily waits for its name, your Mac turns speech into text by itself, and macOS shows its orange dot. If your Mac can't do that for your
   language, Lily says so instead of sending sound away to wait for the name.
 - Settings > Voice can learn how you say the name, from five tries. It keeps measurements of the sound, never a recording.
+- Notes and lists are plain text files in `~/Library/Application Support/Lily/Lists`.
 - Clipboard history is off until you turn it on, lives in memory only, and skips what password managers mark as private.
 - Lily never clicks or types in the apps under "Never click or type in" in Settings > General. Password managers are there from the start.
 - There is no account, no tracking and no server of ours. Searches go to the sites you search. Weather comes from
   open-meteo.com, which is sent the city, and exchange rates from frankfurter.dev, which is sent the two currencies.
-  Short answers come from Wikipedia, which is sent the topic.
+  Short answers come from Wikipedia, which is sent the topic. Lily looks for a new version of itself
+  only when you say `check for updates`.
 
 **Permissions** are asked for only when something needs them: Microphone and Speech Recognition for talking, Accessibility for clicking, typing, scrolling and
 moving windows, Screen Recording for finding words on the screen, Calendar and Reminders for those. On macOS 27.3 and later, clicking uses

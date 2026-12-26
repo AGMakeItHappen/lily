@@ -891,13 +891,14 @@ enum FileJob: Hashable, CaseIterable { case preview, open, reveal, copy, copyPat
 /// Where to put a window.
 enum WindowPlace: Hashable {
     case left, right, topLeft, topRight, bottomLeft, bottomRight, maximize, center, nextDisplay
+    case top, bottom, leftThird, middleThird, rightThird, leftTwoThirds, rightTwoThirds, larger, smaller
 
     /// The new frame. `areas` are the usable parts of the displays, measured from the top left like the window.
     func frame(for w: CGRect, in areas: [CGRect]) -> CGRect? {
         guard !areas.isEmpty else { return nil }
         let middle = CGPoint(x: w.midX, y: w.midY)
         let i = areas.firstIndex { $0.contains(middle) } ?? 0, a = areas[i]
-        let hw = (a.width / 2).rounded(), hh = (a.height / 2).rounded()
+        let hw = (a.width / 2).rounded(), hh = (a.height / 2).rounded(), third = (a.width / 3).rounded()
         switch self {
         case .left: return CGRect(x: a.minX, y: a.minY, width: hw, height: a.height)
         case .right: return CGRect(x: a.minX + hw, y: a.minY, width: a.width - hw, height: a.height)
@@ -906,6 +907,18 @@ enum WindowPlace: Hashable {
         case .bottomLeft: return CGRect(x: a.minX, y: a.minY + hh, width: hw, height: a.height - hh)
         case .bottomRight: return CGRect(x: a.minX + hw, y: a.minY + hh, width: a.width - hw, height: a.height - hh)
         case .maximize: return a
+        case .top: return CGRect(x: a.minX, y: a.minY, width: a.width, height: hh)
+        case .bottom: return CGRect(x: a.minX, y: a.minY + hh, width: a.width, height: a.height - hh)
+        case .leftThird: return CGRect(x: a.minX, y: a.minY, width: third, height: a.height)
+        case .middleThird: return CGRect(x: a.minX + third, y: a.minY, width: a.width - 2 * third, height: a.height)
+        case .rightThird: return CGRect(x: a.maxX - third, y: a.minY, width: third, height: a.height)
+        case .leftTwoThirds: return CGRect(x: a.minX, y: a.minY, width: a.width - third, height: a.height)
+        case .rightTwoThirds: return CGRect(x: a.minX + third, y: a.minY, width: a.width - third, height: a.height)
+        case .larger, .smaller:
+            // Grows around its middle, but stays on the display.
+            let by = self == .larger ? 1.2 : 1 / 1.2
+            let width = min(max(w.width * by, 200), a.width).rounded(), height = min(max(w.height * by, 150), a.height).rounded()
+            return CGRect(x: min(max(w.midX - width / 2, a.minX), a.maxX - width).rounded(), y: min(max(w.midY - height / 2, a.minY), a.maxY - height).rounded(), width: width, height: height)
         case .center:
             let width = min(w.width, a.width), height = min(w.height, a.height)
             return CGRect(x: (a.midX - width / 2).rounded(), y: (a.midY - height / 2).rounded(), width: width, height: height)
@@ -929,6 +942,15 @@ enum WindowPlace: Hashable {
         case .maximize: return "Fill the screen with the window"
         case .center: return "Center the window"
         case .nextDisplay: return "Move the window to the next display"
+        case .top: return "Move the window to the top half"
+        case .bottom: return "Move the window to the bottom half"
+        case .leftThird: return "Move the window to the left third"
+        case .middleThird: return "Move the window to the middle third"
+        case .rightThird: return "Move the window to the right third"
+        case .leftTwoThirds: return "Move the window to the left two thirds"
+        case .rightTwoThirds: return "Move the window to the right two thirds"
+        case .larger: return "Make the window larger"
+        case .smaller: return "Make the window smaller"
         }
     }
 }
@@ -1496,6 +1518,9 @@ struct Interpreter {
         let parts = t.split(separator: " "), called = Interpreter.spellings(of: settings.names)
         if let n = (1..<4).first(where: { $0 < parts.count && called.contains(Interpreter.squash(parts[..<$0].joined())) }) { t = String(t[parts[n].startIndex...]) }
         if let q = Interpreter.groups("terminal[:,]? (.+)", t)?[1] { return .terminal(q) }
+        // "translate this to French" and "write a note saying hello" aren't about those very words.
+        let plain = Interpreter.clean(t)
+        if SelectionJob.parse(plain) != nil || ListRequest.parse(plain) != nil { return nil }
         if let q = Interpreter.groups("(?:type|write)(?: out)?[:,]? (.+)", t)?[1], !["what i say", "everything i say"].contains(Interpreter.clean(q).lowercased()) { return .ability(.type(q)) }
         if let q = Interpreter.groups("large type[:,]? (.+)", t)?[1] ?? Interpreter.groups("show (.+) in large type", t)?[1] { return .largeType(q) }
         return nil
@@ -1573,6 +1598,10 @@ struct Interpreter {
         let tail = moved ? "(?: half| quarter| corner| side)?" : "(?: half| quarter)"
         for (words, place) in [("top left", WindowPlace.topLeft), ("top right", .topRight), ("bottom left", .bottomLeft), ("bottom right", .bottomRight),
                                ("left", .left), ("right", .right)] where said(words + tail) { return place }
+        for (words, place) in [("(?:left|first) two[- ]thirds?|two[- ]thirds? (?:on the )?left", WindowPlace.leftTwoThirds), ("(?:right|last) two[- ]thirds?|two[- ]thirds? (?:on the )?right", .rightTwoThirds),
+                               ("(?:left|first) third", .leftThird), ("(?:middle|cent(?:er|re)|second) third", .middleThird), ("(?:right|last|third) third", .rightThird),
+                               ("top(?: half)" + (moved ? "?" : ""), .top), ("bottom(?: half)" + (moved ? "?" : ""), .bottom),
+                               ("(?:make )?(?:the |this |my )?(?:window )?(?:a (?:bit|little) )?(?:bigger|larger)(?: window)?", .larger), ("(?:make )?(?:the |this |my )?(?:window )?(?:a (?:bit|little) )?smaller(?: window)?", .smaller)] where said(words) { return place }
         if said("maximi[sz]e(?: (?:the |this |my )?window)?") { return .maximize }
         if said("cent(?:er|re) (?:the |this |my )?window") || moved && said("(?:cent(?:er|re)|middle)") { return .center }
         if said("(?:next|other) (?:display|screen|monitor)") { return .nextDisplay }

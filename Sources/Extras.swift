@@ -260,10 +260,10 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     }()
 
     /// Says a reply if they are switched on. `always` is for trying a voice.
-    func say(_ text: String, always: Bool = false) {
+    func say(_ text: String, always: Bool = false, longest: Int = 1200) {
         let s = BarModel.shared.settings
         guard always || s.speaksReplies, !text.isEmpty, !BarModel.shared.listening else { return }
-        let u = AVSpeechUtterance(string: String(text.prefix(1200)))
+        let u = AVSpeechUtterance(string: String(text.prefix(longest)))
         u.rate = Float(s.voiceSpeed)
         if !s.voice.isEmpty { u.voice = AVSpeechSynthesisVoice(identifier: s.voice) }
         current = ObjectIdentifier(u)

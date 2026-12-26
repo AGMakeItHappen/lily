@@ -61,7 +61,8 @@ enum Phrasing {
             ("(?:clear|get out of) (?:the |my )?(?:way|screen)|minimi[sz]e (?:everything|all(?: windows)?)|show (?:me )?(?:the |my )?desktop", "show desktop"),
             // Windows
             ("(?:put|snap|send|push|move) (?:this|it|the window|this window)(?: over)? (?:to|on|onto) (?:the )?(left|right)(?: side| half)?", "$1 half"),
-            ("(?:make|get) (?:this|it|the window|this window) (?:bigger|as big as possible|fill the screen|full size)|fill the screen", "maximize"),
+            ("(?:make|get) (?:this|it|the window|this window) (?:as big as possible|fill the screen|full size)|fill the screen", "maximize"),
+            ("(?:make|get) (?:this|it) (bigger|larger|smaller)", "make the window $1"), ("(?:grow|enlarge) (?:the |this )?window", "make the window larger"), ("shrink (?:the |this )?window", "make the window smaller"),
             ("scroll (up|down) (?:some )?(?:more|further)|(?:go|move|page) (up|down)", "scroll $1$2"),
             // This Mac
             ("(?:turn|switch) (?:on|off) (?:the |my )?bluetooth|(?:the |my )?bluetooth (?:on|off)", "bluetooth settings"),

@@ -144,3 +144,17 @@ enum Sky {
         } catch { return .failed("The weather isn't available right now. Is this Mac online?") }
     }
 }
+
+/// Looks for a newer Lily, only when asked to. It never installs anything by itself.
+@MainActor
+enum Updates {
+    private struct Release: Decodable { var tag_name: String; var html_url: String; var body: String? }
+
+    static func check() async -> Outcome {
+        guard let r: Release = try? await Online.get("api.github.com", "/repos/AGMakeItHappen/lily/releases/latest", [:]) else { return .failed("I couldn't reach GitHub. Is this Mac online?") }
+        let mine = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0", new = r.tag_name.replacingOccurrences(of: "v", with: "")
+        guard Version.isNewer(new, than: mine) else { return .done("You have the newest version, \(mine)") }
+        guard let page = URL(string: r.html_url), page.host == "github.com" else { return .failed("Version \(new) is out, but its page couldn't be found") }
+        return .list("Version \(new) is out, and you have \(mine). Return opens its page", [Suggestion(title: "Get Lily \(new)", detail: page.absoluteString, symbol: "arrow.down.circle.fill", actions: [.openURL(page)], key: "update")])
+    }
+}
