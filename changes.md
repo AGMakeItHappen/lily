@@ -10,6 +10,7 @@ New:
 - **Getting around.** `mission control`, `next desktop`, `previous desktop`, `open spotlight`, `open the settings of this app`, `go to the end of the document`.
 - **How Lily looks.** `use the midnight theme`, `make yourself blue`, `show me the themes`, `follow the seasons`.
 - **One app at a time.** `hide everything except Notes`. `open Safari on the left` and `open Safari full screen` open an app in its place.
+- The readme now says plainly that nobody has tried this version by hand with a real microphone or in other apps yet.
 - **Heights.** `5 foot 10 in cm`, `180 cm in feet and inches`.
 - **Questions about Lily.** `are you recording me`, `what data do you send`, `what version are you`, `which languages do you speak`. Also `what's the volume` and `is dark mode on`.
 

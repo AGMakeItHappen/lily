@@ -24,8 +24,9 @@ System Settings > Privacy & Security, scroll down and press **Open Anyway**.
 After an update macOS may ask for Lily's permissions again, because each build is signed only for itself.
 
 **What was tested:** Lily was built on one Mac with Apple silicon and macOS 27. Each push is also tested by GitHub on
-macOS 15 and 26 and on an Intel Mac: what commands mean, and that the app starts and draws its windows. The microphone, clicking, typing and moving
-windows have **not** been tried on Intel or on versions before macOS 27, and nothing has been tried on macOS 14, which it is built for too. Please open an issue if something doesn't work on yours.
+macOS 15 and 26 and on an Intel Mac: what commands mean, and that the app starts and draws its windows. These are automatic tests. Listening
+through a real microphone, and clicking, typing and moving windows in other apps, have **not** been tried by hand in this version, on any Mac, and
+nothing has been tried on macOS 14, which it is built for too. Please open an issue if something doesn't work on yours.
 
 ## Using it
 
