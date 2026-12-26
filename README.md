@@ -327,3 +327,7 @@ No Xcode project, only `swiftc`. `Sources/Core.swift` turns words into actions a
 - `./build.sh folder universal` builds for both kinds of Mac. `Icon/make.sh` draws the icon again.
 
 What changed in each version is in [changes.md](changes.md).
+
+## License
+
+Lily is free to use, change and share under the [MIT license](LICENSE).

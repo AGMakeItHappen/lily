@@ -4,6 +4,10 @@ Every change to Lily, newest first.
 
 ## Not in a version yet
 
+New:
+
+- Lily has a license, MIT. Anyone may use, change and share it, as long as the copyright notice stays with it.
+
 Fixed:
 
 - The app's own tests opened a Google search in your browser each time they ran. They no longer open any page. This only concerns people who run the tests, not the app.
