@@ -213,7 +213,7 @@ final class BarModel: ObservableObject {
 
     func submit() {
         if listening { listener.finish(); return }
-        spoke = false
+        spoke = staying
         if asking != nil { answer(text); return }
         guard !text.isEmpty || showingFiles, suggestions.indices.contains(selected) else { return }
         run(suggestions[selected])
@@ -366,7 +366,7 @@ final class BarModel: ObservableObject {
         staysAway = false
         let goesOn = staysAwayListening
         staysAwayListening = false
-        defer { if !away || goesOn { followUp() } }
+        defer { if !away || goesOn || staying { followUp() } }
         if !active, !settings.pinned, VoicePill.isShowing, list == nil, files == nil { VoicePill.reply((bad.isEmpty ? good : bad).joined(separator: ". "), problem: !bad.isEmpty); return }
         VoicePill.hide()
         if !active {
@@ -600,7 +600,8 @@ final class BarModel: ObservableObject {
 
     /// Listens for the next command for a few seconds, once this one is out of the way.
     func followUp() {
-        guard spoke, settings.followsUp, settings.micOn, settings.listensForName, !background else { return }
+        if !settings.micOn || !settings.listensForName { staying = false }
+        guard spoke, settings.followsUp || staying, settings.micOn, settings.listensForName, !background else { return }
         Task {
             try? await Task.sleep(nanoseconds: active && !settings.pinned ? 2_000_000_000 : 400_000_000)
             for _ in 0..<60 where busy || Speaker.shared.isSpeaking { try? await Task.sleep(nanoseconds: 250_000_000) }
@@ -635,7 +636,28 @@ final class BarModel: ObservableObject {
             + Array(settings.nicknames.keys) + interpreter.apps.map(\.name)
     }
 
+    /// Listens on through silences, and through talk that isn't meant for it, until told to stop.
+    @Published private(set) var staying = false
+    private var lastUseful = Date()
+
+    func stay() -> Outcome {
+        guard settings.micOn, settings.listensForName else { return .failed("Turn on the microphone and listening for my name first") }
+        staying = true
+        spoke = true
+        lastUseful = Date()
+        return .done("I'm listening. Say \u{201C}that's all\u{201D} when you're done")
+    }
+
+    private func stopStaying() {
+        staying = false
+        text = ""
+        VoicePill.reply("Say my name when you need me", problem: false)
+        if active { putAway() }
+    }
+
     func stopListening() {
+        // The interface going away is no reason to stop, only being told to is.
+        defer { if staying { followUp() } }
         if listening { listener.cancel(); listening = false }
         if following { following = false; VoicePill.hide() }
         waitForName()
@@ -649,6 +671,7 @@ final class BarModel: ObservableObject {
         guard settings.micOn else { return .done("The microphone is already off") }
         let until = Date().addingTimeInterval(seconds)
         restsUntil = until
+        staying = false
         resting += 1
         let mine = resting
         spoke = false
@@ -816,7 +839,7 @@ final class BarModel: ObservableObject {
         else if asking != nil { asking = nil; text = ""; message = "" }
         else if choosingWidgets { choosingWidgets = false }
         else if let p = panel, !p.keepsGoing { closePanel() }
-        else { hide() }
+        else { staying = false; hide() }
     }
 
     func heard(_ said: String) {
@@ -832,8 +855,9 @@ final class BarModel: ObservableObject {
         defer {
             waitForName()
             // While something moves, "stop" must be heard at any moment.
-            if Pointer.shared.isMoving { followUp() }
+            if Pointer.shared.isMoving || staying { followUp() }
         }
+        if staying, Ability.endsStaying(words) { stopStaying(); return }
         if followed, let u = unsure {
             // Only an answer counts now. Anything else leaves the choices where they are.
             let place = interpreter.placeAnswer(words), n = Interpreter.numberAnswer(words)
@@ -842,7 +866,9 @@ final class BarModel: ObservableObject {
             // Nobody asked for this one by name, so only a clear instruction counts and the rest is forgotten.
             let actions = interpreter.parse(words)
             let opensSearch = actions?.contains { if case .tool(.ability(.ask)) = $0 { return true }; return false } ?? false
-            guard actions != nil, !opensSearch, !Ability.isGoodbye(words), !answersOverlay else { text = ""; message = ""; VoicePill.hide(); if active { putAway() }; return }
+            if staying, Date().timeIntervalSince(lastUseful) > 600 { stopStaying(); return }
+            if actions != nil, !opensSearch { lastUseful = Date() }
+            guard actions != nil, !opensSearch, staying || !Ability.isGoodbye(words), !answersOverlay else { text = ""; message = ""; if !staying { VoicePill.hide() }; if active { putAway() }; return }
         }
         if answersOverlay {
             if words.isEmpty { return }

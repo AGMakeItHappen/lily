@@ -122,6 +122,7 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `type Hello, how are you?` / `start dictating` / `scratch that` | Types in the app in front. Dictating goes on until you say `stop dictating` |
 | `press command shift T` / `press down five times` / `press enter` | Presses keys |
 | `copy that` / `paste` / `undo` / `new tab` / `close tab` / `refresh` / `go back` / `full screen` / `zoom in` / `go to the top` | Everyday shortcuts, by name |
+| `go to the second tab` / `last tab` / `new document` | Moves around in the app in front |
 | `replace hello with goodbye` / `select the last 3 words` / `go to the end of the line` / `delete the word very` | Edits what you are writing |
 | `spell capital s a m` / `how do you spell necessary` | Types letter by letter, or shows and says the letters |
 | `heart emoji` / `insert a thumbs up emoji` | Any emoji by name, also in the middle of dictation, on Intel Macs too |
@@ -162,6 +163,7 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 
 | Say or type | What happens |
 | --- | --- |
+| `15 percent tip on 80 dollars` / `split 90 between 4` / `what day is Christmas` | Everyday sums and dates |
 | `12 km to miles` / `15% of 80` / `days until 1 March` / `9 pm EST to IST` | Answers. Return copies |
 | `100 dollars in euros` / `how much is 20 pounds` | Today's exchange rate |
 | `weather in Paris tomorrow` / `will it rain` / `my city is Oslo` | The forecast, spoken or shown. Say your city once and Lily remembers it |
@@ -191,6 +193,8 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `stop listening for 30 minutes` / `mic off` | Rests the microphone |
 | `what did you say` | Says the last answer again |
 | `say dinner is ready` | Says it out loud |
+| `keep listening` | No name needed for the next commands, until you say `that's all` or say nothing useful for ten minutes |
+| `call yourself Jasmine` | One more name to listen for |
 | `sounds on` | A soft sound when Lily hears its name, and another when something didn't work |
 | `what can I say here` / `what can I say in Safari` | What fits that app, with your own commands for it first |
 | `start the lesson` / `skip this step` / `stop the lesson` | Seven things to try, each once the last one worked |

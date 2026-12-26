@@ -1116,9 +1116,7 @@ struct Interpreter {
     static func clean(_ raw: String) -> String {
         var t = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         while let l = t.last, ".!?,".contains(l) { t.removeLast() }
-        for lead in ["please ", "hey ", "can you ", "could you "] where t.lowercased().hasPrefix(lead) {
-            t = String(t.dropFirst(lead.count))
-        }
+        while let lead = ["please ", "hey ", "can you ", "could you "].first(where: { t.lowercased().hasPrefix($0) }) { t = String(t.dropFirst(lead.count)) }
         if t.lowercased().hasSuffix(" please") { t = String(t.dropLast(7)) }
         return t
     }
@@ -1166,9 +1164,9 @@ struct Interpreter {
     /// Cleans the text and drops the assistant's name from the front, for "Lily, open OBS".
     func prepare(_ raw: String) -> String {
         let text = Interpreter.clean(raw), names = settings.names
-        guard let rest = Interpreter.afterName(text, names: names),
-              Interpreter.spellings(of: names).contains(where: { Interpreter.squash(text) == $0 + Interpreter.squash(rest) }) else { return text }
-        return rest
+        // Only at the very front. The rest may mention it.
+        guard let found = Interpreter.findName(text, names: names), found.at == 0 else { return text }
+        return found.rest
     }
 
     /// Lowercase letters and digits only, so "Mine craft" equals "Minecraft".
@@ -1582,11 +1580,13 @@ struct Interpreter {
             return [.clickText(words, kind)]
         }
         if let g = Interpreter.groups("find (?:me )?(?:some )?(?:information|info|something|out) (?:about|on) (.+)", text), let a = search(g[1], in: settings.defaultSearch) { return [a] }
+        // "Find me a recipe" is for the web. A file would be "find my recipe".
+        if let g = Interpreter.groups("(?:find|look up|search) (?:me|us) (?!(?:a |the |my |any )?(?:files?|documents?|folders?) )((?:a |an |some |the best |the cheapest |good )?.+)", text), let a = search(g[1], in: settings.defaultSearch) { return [a] }
         guard let (verb, rest) = Interpreter.leadingVerb(text) else {
             let key = Interpreter.squash(text)
             return settings.snippets.first { !key.isEmpty && Interpreter.squash($0.keyword) == key }.map { [.tool(.copy($0.text, $0.keyword))] }
         }
-        if verb == .find { return [.findFiles(Interpreter.groups("(?:a |the |my |any )?(?:files?|documents?|folders?) (?:called|named) (.+)", rest)?[1] ?? rest)] }
+        if verb == .find { return [.findFiles(Interpreter.groups("(?:me )?(?:a |the |my |any )?(?:files?|documents?|folders?) (?:called|named) (.+)", rest)?[1] ?? rest)] }
         return parseList(verb, rest)
     }
 
@@ -2374,6 +2374,12 @@ enum Answers {
         calendar.timeZone = .current
         func count(_ a: Date, _ b: Date) -> Int { calendar.dateComponents([.day], from: calendar.startOfDay(for: a), to: calendar.startOfDay(for: b)).day ?? 0 }
         func words(_ n: Int) -> String { "\(n) day\(abs(n) == 1 ? "" : "s")" }
+        // "What day is Christmas"
+        if let g = Interpreter.groups("(?:what|which) (?:day|weekday)(?: of the week)? (?:is|was|will be|does|will) (?:the )?(.+?)(?: (?:on|be on|fall on|be|this year))?", t), !["it", "today", "it today"].contains(g[1]), let d = date(g[1], now: now, past: t.contains(" was ")) {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = calendar; f.dateFormat = "EEEE, d MMMM yyyy"
+            return f.string(from: d)
+        }
         for lead in ["how many ", "how ", ""] where t.hasPrefix(lead) {
             let q = t.dropFirst(lead.count)
             // "how long until 5 pm" is hours and minutes, not days.

@@ -94,6 +94,10 @@ enum Phrasing {
             ("(?:read|show|tell|give|open)(?: me)? (?:the |some |today's )?(?:news|headlines)|(?:what(?:'s| is) )?(?:in )?(?:the |today's )?(?:news|headlines)(?: today)?", "open news.google.com"),
             ("(?:take a )?selfie|take (?:a )?(?:photo|picture)(?: of me| with (?:the |my )?(?:camera|webcam))?|(?:open|start|turn on) (?:the |my )?(?:camera|webcam)", "open Photo Booth"), ("(?:record|start recording)(?: (?:my |the )?screen)?|screen recording|take a screenshot of (?:this |a |the )?(?:window|selection|area|part)", "screenshot"),
             ("([0-9.]+) (?:percent|per cent) of ([0-9.]+)|what(?:'s| is) ([0-9.]+) (?:percent|per cent) of ([0-9.]+)", "$1$3% of $2$4"),
+            ("(?:what(?:'s| is) )?(?:a |the )?([0-9.]+) ?(?:%|percent|per cent) (?:tip )(?:on|for|of) [$\u{20AC}\u{A3}]?([0-9.]+)(?: ?(?:dollars|euros|pounds|bucks))?|(?:what(?:'s| is) )?(?:a |the )?tip (?:on|for) [$\u{20AC}\u{A3}]?([0-9.]+)(?: ?(?:dollars|euros|pounds|bucks))? at ([0-9.]+) ?(?:%|percent|per cent)", "$1$4% of $2$3"), ("(?:what(?:'s| is) )?(?:a |the )?tip of ([0-9.]+) ?(?:%|percent) (?:on|for) [$\u{20AC}\u{A3}]?([0-9.]+)(?: ?(?:dollars|euros|pounds|bucks))?", "$1% of $2"),
+            ("(?:split|divide) [$\u{20AC}\u{A3}]?([0-9.]+)(?: ?(?:dollars|euros|pounds|bucks))? (?:between|among|by|into|with) ([0-9]+)(?: (?:people|of us|friends|ways))?|split [$\u{20AC}\u{A3}]?([0-9.]+) ([0-9]+) ways", "$1$3 / $2$4"),
+            ("synonyms? (?:for|of) (.+)", "define $1"), ("make it brighter|brighter", "brightness up"), ("make it (?:darker|dimmer)|dimmer", "brightness down"),
+            ("(?:open |make |create |start )?(?:a )?(?:new |blank )(?:document|file)", "new window"),
             // The widest one, so it has to stay last.
             ("(?:fire|boot|load|start|bring|pull|pop) up (?:the |my )?(.+)|(?:bring|take|get) me (?:to )?(?:the |my )?(.+)|(?:jump|head|change|move) (?:over )?to (?:the |my )?(.+)|(?:use|see|check|view) (?:the |my )?(.+)|(?:open|launch|start) (?:the )?(.+?) (?:app|application|program|website|site)|show(?: me)? (?:the |my )?(.+)", "open $1$2$3$4$5$6"),
         ]

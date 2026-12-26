@@ -89,6 +89,13 @@ enum Abilities {
         case .later(.add(let c, let s)): return Later.shared.add(c, s)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .stay: return BarModel.shared.stay()
+        case .newName(let n):
+            let names = BarModel.shared.settings.names
+            if Interpreter.spellings(of: names).contains(Interpreter.squash(n)) { return .done("I already answer to \(n)") }
+            guard names.count < 6 else { return .failed("I have enough names. Take one off in Settings first") }
+            BarModel.shared.change { $0.otherNames = ($0.otherNames.isEmpty ? "" : $0.otherNames + ", ") + n }
+            return .done("I answer to \(n) now, and still to \(ListRequest.join(names))")
         case .lesson(let j): return BarModel.shared.lesson.do(j).map { .done($0) } ?? .failed("No lesson is going on. Say \u{201C}start the lesson\u{201D}")
         case .sounds(let on):
             BarModel.shared.change { $0.sounds = on }

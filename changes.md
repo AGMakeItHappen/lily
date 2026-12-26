@@ -2,6 +2,20 @@
 
 Every change to Lily, newest first.
 
+## 2.8 (26 December 2026)
+
+New:
+
+- **Keep listening.** `keep listening` takes one command after the other without the name, however long you wait in between, and ignores what isn't a command.
+  `that's all` ends it, and so do ten minutes without one.
+- **Your own name for it.** `call yourself Jasmine` adds a name to listen for.
+- **More everyday sentences.** `15 percent tip on 80 dollars`, `split 90 between 4`, `what day is Christmas`, `go to the second tab`, `new document`,
+  `make it brighter`, `synonyms for happy`, and `find me a recipe for pancakes` now searches the web.
+
+Fixed:
+
+- Typing `Lily, can you please open Notes` wasn't understood, though saying it was.
+
 ## 2.7 (26 December 2026)
 
 New:

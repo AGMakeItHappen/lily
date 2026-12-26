@@ -632,6 +632,20 @@ do {
 }
 able(.guideIn(""), "what can I say here", "what can I say in this app", "show commands", "what can I say right now"); able(.guideIn("Safari"), "what can I say in Safari"); able(.guide("windows"), "what can I say about windows")
 for app in ["Safari", "Finder", "Music", "Notes", "Xcode"] { for s in Guide.here(app) { check(i.parse(s) != nil, "\(app): \(s)") } }
+// More everyday sentences
+expect("a tip of 20% on 50", i.parse("20% of 50")!); expect("get me to youtube", i.parse("open youtube")!); expect("find me the file called budget", [.findFiles("budget")])
+check(i.parse("lily can you please open notes for me") == i.parse("open notes"), "polite after the name")
+expect("find me a recipe for pancakes", i.parse("search a recipe for pancakes")!); expect("split 90 between 4", i.parse("90 / 4")!); expect("what's 15 percent tip on 80 dollars", i.parse("15% of 80")!); 
+expect("make it brighter", [.system(.brightness(true))]); expect("synonyms for happy", [.tool(.define("happy"))])
+able(.press(.command("2"), 1, "Tab 2"), "switch to the second tab", "go to tab 2", "tab two"); able(.press(.command("9"), 1, "Last tab"), "go to the last tab")
+do {
+    let at = Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 4))!
+    if case .copy(let t, _)? = i.toolAction("what day is christmas", now: at) { check(t == "Friday, 25 December 2026", t) } else { check(false, "what day is Christmas") }
+}
+// Listening on, and names
+able(.stay, "keep listening", "stay with me", "listen to me", "hands free mode"); able(.newName("Jasmine"), "call yourself Jasmine", "your name is Jasmine", "change your name to jasmine", "answer to Jasmine too")
+check(Ability.endsStaying("that's all") && Ability.endsStaying("Stop listening.") && Ability.endsStaying("okay I'm done, thanks".replacingOccurrences(of: ",", with: "")) && !Ability.endsStaying("stop the music") && !Ability.endsStaying("that's not what I meant"), "ends it")
+if case .tool(.ability(.newName))? = i.parse("your name is a b")?.first { check(false, "too short for a name") }
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")
