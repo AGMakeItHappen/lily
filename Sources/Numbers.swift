@@ -70,6 +70,19 @@ enum NumberOverlay {
         switch a {
         case .close: close()
         case .back: if !state.back() { close() } else { BarModel.shared.listenOn() }
+        case .drag(let a, let b):
+            let points: [CGPoint]
+            switch state.kind {
+            case .numbers(let all): points = all
+            case .grid(let g): points = (1...9).map { let c = GridPlace.cell($0, of: g.area); return CGPoint(x: c.midX, y: c.midY) }
+            }
+            guard points.indices.contains(a - 1), points.indices.contains(b - 1) else { state.note = "There is no \(max(a, b))"; BarModel.shared.listenOn(); return }
+            close()
+            BarModel.shared.stopListening()
+            Task {
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                if case .failed(let why) = await Pointer.shared.drag(points[a - 1], points[b - 1]) { BarModel.shared.reveal(); BarModel.shared.show(why, error: true) } else { BarModel.shared.followUp() }
+            }
         case .here(let kind): if case .grid(let g) = state.kind { press(CGPoint(x: g.area.midX, y: g.area.midY), kind) }
         case .pick(let n, let kind):
             switch state.kind {

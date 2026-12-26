@@ -77,6 +77,7 @@ enum AppTests {
         if case .done(let t) = model.rest(for: 60) { check(model.restsUntil != nil && t.contains("until"), "rests: \(t)") } else { check(false, "rests") }
         model.wake(); check(model.restsUntil == nil, "and wakes"); model.change { $0.micOn = false; $0.listensForName = true }
         if case .list(let t, let rows) = Checkup.run() { check(rows.count == 8 && !t.isEmpty && rows.allSatisfy { r in if case .tool(.pane(_, let id))? = r.actions.first { return URL(string: "x-apple.systempreferences:\(id)") != nil }; return false }, "the checkup: \(t)") } else { check(false, "the checkup") }
+        if case .done = Later.shared.add("throwaway nothing", 3600), case .done(let t) = Later.shared.list(), case .done = Later.shared.cancel("throwaway") { check(t.contains("throwaway") && Later.shared.items.isEmpty, "planned and cancelled") } else { check(false, "planned") }
         check(Typist.knowsLetters, "every letter is on the keyboard in use")
         Hotkey.shared.pause()
         print("\(passed) passed, \(failed) failed")

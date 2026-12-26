@@ -532,6 +532,40 @@ do {
 }
 able(.findOnPage("pizza"), "find pizza on this page", "search this page for pizza"); check(i.parse("make a list called events") != nil && i.parse("add milk to my shopping list")?.first == .tool(.ability(.list(.add(["Milk"], "shopping")))), "lists stay lists \(String(describing: i.parse("add milk to my shopping list")))")
 able(.checkup, "check permissions", "is everything working", "why can't you click", "are you working"); check(i.parse("fix my typos") == [.tool(.ability(.write(.fix)))], "not a checkup")
+// Later, again and again
+func late(_ c: String, _ n: Double, _ says: String...) { for s in says { expect(s, [.tool(.ability(.later(.add(c, n))))]) } }
+late("go to sleep", 1800, "go to sleep in 30 minutes", "in half an hour go to sleep"); late("mute", 600, "mute in 10 minutes", "in 10 minutes, mute", "mute after 10 minutes"); late("dark mode", 3600, "dark mode in an hour"); able(.later(.list), "what's planned"); able(.later(.cancel("")), "cancel what's planned", "cancel everything planned"); able(.wait(2), "wait 2 seconds")
+check(i.parse("timer in 10 minutes").map { !$0.contains { if case .tool(.ability(.later)) = $0 { return true }; return false } } ?? true && LaterJob.parse("restart in 10 minutes", i) == nil && LaterJob.parse("type hello in 10 minutes", i) == nil && LaterJob.parse("empty the trash in 5 minutes", i) == nil && LaterJob.parse("chat in 10 minutes", i) == nil, "only what can run by itself")
+expect("next song 3 times", Array(repeating: i.parse("next song")![0], count: 3)); expect("new tab twice", Array(repeating: i.parse("new tab")![0], count: 2)); check(i.parse("restart 3 times") == nil || i.parse("restart 3 times")!.count < 2, "not that twice")
+late("open notes and mute", 600, "in 10 minutes open notes and mute"); check(LaterJob.parse("log out in 10 minutes", i) == nil && LaterJob.parse("close everything in 10 minutes", i) == nil, "nothing that asks first")
+expect("mute, wait 2 seconds and unmute", [.system(.mute(true)), .tool(.ability(.wait(2))), .system(.mute(false))])
+check(OverlayAnswer.parse("drag 3 to 14") == .drag(3, 14) && OverlayAnswer.parse("move twelve onto five") == .drag(12, 5) && OverlayAnswer.parse("drag 3 to 3") == nil && OverlayAnswer.parse("click 12") == .pick(12, .left), "dragging between numbers")
+// Files
+func filed(_ j: FinderJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.file(j)))]) } }
+filed(.latest("downloads", show: false), "open my latest download", "open the last download", "open what I just downloaded"); filed(.latest("screenshots", show: false), "open the last screenshot"); filed(.latest("downloads", show: true), "show recent downloads", "what did I download today"); filed(.latest("documents", show: false), "open the newest file in documents"); filed(.recent, "show recent files", "recent files")
+filed(.newFolder("taxes", "desktop"), "new folder called taxes on the desktop", "make a folder called taxes"); filed(.newFolder("New folder", "documents"), "create a new folder in documents"); filed(.move("documents"), "move this to documents", "move these files to the documents folder", "put this file in documents"); filed(.copy("desktop"), "copy this file to the desktop")
+filed(.rename("report"), "rename this to report", "rename this file to report"); filed(.trash, "trash this file", "delete these files", "move this to the trash"); filed(.size, "how big is this file"); filed(.putBack, "put it back", "undo the move")
+for t in ["move this to the left", "move this to the other screen", "delete this", "call this number", "put this in capitals", "copy that"] { check(!(i.parse(t) ?? []).contains { if case .tool(.ability(.file)) = $0 { return true }; return false }, "not about files: \(t) -> \(String(describing: i.parse(t)))") }
+do {
+    let m = FileManager.default, home = m.temporaryDirectory.appendingPathComponent("lily-files-\(UUID().uuidString)")
+    defer { try? m.removeItem(at: home) }
+    for f in ["Desktop/Old Taxes", "Documents", "Downloads"] { try! m.createDirectory(at: home.appendingPathComponent(f), withIntermediateDirectories: true) }
+    func put(_ p: String, _ t: String = "x") -> URL { let u = home.appendingPathComponent(p); try! Data(t.utf8).write(to: u); return u }
+    func has(_ p: String) -> Bool { m.fileExists(atPath: home.appendingPathComponent(p).path) }
+    func why(_ f: () throws -> Void) -> String { do { try f(); return "" } catch { return (error as? Files.Problem)?.text ?? "other" } }
+    let a = put("Desktop/a.txt", "one"); _ = put("Documents/a.txt", "two"); let docs = Files.folder("documents", home: home)!
+    check(Files.folder("old taxes", home: home)?.lastPathComponent == "Old Taxes" && Files.folder("nowhere", home: home) == nil, "folders by name")
+    let moved = try! Files.move([a], to: docs); check(moved[0].to.lastPathComponent == "a 2.txt" && !has("Desktop/a.txt") && (try? String(contentsOf: home.appendingPathComponent("Documents/a.txt"), encoding: .utf8)) == "two", "nothing is written over")
+    check(try! Files.move([moved[0].to], to: docs).isEmpty, "already there")
+    let r = try! Files.rename(moved[0].to, to: "Report"); check(r.to.lastPathComponent == "Report.txt" && has("Documents/Report.txt"), "keeps the ending")
+    check(why { _ = try Files.rename(r.to, to: "a") }.contains("already") && why { _ = try Files.rename(r.to, to: "../x") } != "" && why { _ = try Files.rename(r.to, to: ".hidden") } != "" && has("Documents/Report.txt"), "bad names")
+    check(try! Files.rename(r.to, to: "report").to.lastPathComponent == "report.txt", "only the capitals")
+    let taxes = home.appendingPathComponent("Desktop/Old Taxes"), inner = try! Files.create("inner", in: taxes); check(inner.lastPathComponent == "Inner" && why { _ = try Files.move([taxes], to: inner) }.contains("itself") && has("Desktop/Old Taxes/Inner"), "not into itself")
+    let b = put("Desktop/b.txt"); check(why { _ = try Files.move([b, home.appendingPathComponent("Desktop/gone.txt")], to: docs) } != "" && has("Desktop/b.txt") && !has("Documents/b.txt"), "all or none")
+    check(try! Files.move([b], to: docs, copying: true).count == 1 && has("Desktop/b.txt") && has("Documents/b.txt"), "copied")
+    _ = put("Downloads/one.pdf"); usleep(1_100_000); _ = put("Downloads/two.pdf"); _ = put("Downloads/three.crdownload"); check(try! Files.newest(in: home.appendingPathComponent("Downloads"), 5).map(\.lastPathComponent) == ["two.pdf", "one.pdf"], "the newest first \((try? Files.newest(in: home.appendingPathComponent("Downloads"), 5).map(\.lastPathComponent)) ?? [])")
+    check(Files.size([home.appendingPathComponent("Documents/a.txt")]) == 3 && Files.size([docs]) >= 7, "sizes")
+}
 // Routines by voice
 func daily(_ c: String, _ h: Int, _ m: Int, _ d: Set<Int>, _ says: String...) { for s in says { expect(s, [.tool(.ability(.routine(.add(command: c, hour: h, minute: m, days: d))))]) } }
 let week: Set<Int> = [2, 3, 4, 5, 6], all = Set(1...7)

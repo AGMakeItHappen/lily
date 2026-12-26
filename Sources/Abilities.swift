@@ -51,6 +51,10 @@ enum Ability: Hashable {
     case calendar(CalendarJob)
     case findOnPage(String)
     case routine(RoutineJob)
+    case later(LaterJob)
+    /// Between two other things.
+    case wait(Double)
+    case file(FinderJob)
     case checkup
     /// Says something out loud.
     case speak(String)
@@ -98,6 +102,9 @@ enum Ability: Hashable {
         case .edit(let j): return j.title
         case .lastApp: return "Go back to the last app"
         case .words(let j): return j.title
+        case .later(let j): return j.title
+        case .wait(let s): return "Wait \(Span.words(s))"
+        case .file(let j): return j.title
         case .checkup: return "Check what Lily may use"
         case .routine(let j): return j.title
         case .speak(let t): return "Say \u{201C}\(t)\u{201D}"
@@ -141,6 +148,9 @@ enum Ability: Hashable {
         case .edit: return "In the text you are writing"
         case .lastApp: return "The one you used before this"
         case .words: return "For whatever I hear wrong"
+        case .later: return "While Lily is open"
+        case .wait: return "Then go on"
+        case .file(let j): return j.changes ? "In the Finder" : "Your files"
         case .checkup: return "Permissions, and what each is for"
         case .routine: return "A routine. Lily has to be open"
         case .speak: return "Out loud"
@@ -186,6 +196,10 @@ enum Ability: Hashable {
         case .edit: return "character.cursor.ibeam"
         case .lastApp: return "arrow.uturn.backward.square"
         case .words: return "ear"
+        case .later, .wait: return "clock.arrow.circlepath"
+        case .file(.newFolder): return "folder.badge.plus"
+        case .file(.trash): return "trash"
+        case .file: return "doc"
         case .checkup: return "checklist.checked"
         case .routine: return "calendar.badge.clock"
         case .speak: return "speaker.wave.2.bubble"
@@ -207,7 +221,7 @@ enum Ability: Hashable {
 
     /// Whether it may only run by itself when "Let it run scripts and clicks without me" is on.
     var isPowerful: Bool {
-        switch self { case .type, .press, .scratch, .dictate, .dictateIn, .menu, .menuPath, .teach, .selection(.change), .pointer, .write, .findOnPage, .calendar(.add), .shortcut(.run): return true; case .edit(let j): if case .letters = j { return false }; return true; default: return false }
+        switch self { case .type, .press, .scratch, .dictate, .dictateIn, .menu, .menuPath, .teach, .selection(.change), .pointer, .write, .findOnPage, .calendar(.add), .shortcut(.run): return true; case .file(let j): return j.changes; case .edit(let j): if case .letters = j { return false }; return true; default: return false }
     }
 
     static func parse(_ text: String, _ i: Interpreter, now: Date) -> Ability? {
@@ -233,6 +247,8 @@ enum Ability: Hashable {
         if said("(?:(?:turn|switch) on |start |use )?(?:clean|tidy|polished|smart) (?:dictation|dictating|typing)(?: on)?|(?:clean|tidy) up (?:my |what i )?(?:dictation|dictate)|polish my dictation") { return .polish(true) }
         if said("(?:(?:turn|switch) off |stop )(?:clean|tidy|polished|smart) (?:dictation|dictating|typing)|(?:clean|tidy|polished|smart) (?:dictation|dictating|typing) off|(?:plain|normal|exact) dictation") { return .polish(false) }
         if said("(?:show |check |fix )?(?:the |my |your |lily's )*permissions?|(?:check ?up|check yourself|diagnose(?: yourself)?|are you (?:ok|okay|working|set up)|is everything (?:working|set up|ok|okay)|what(?:'s| is) (?:not working|missing)|why (?:can't|cannot|don't|won't) you (?:click|type|hear me|hear|listen|work|see|move the mouse).*|(?:you're|it's|this is) not working|this (?:doesn't|does not) work)") { return .checkup }
+        if let g = Interpreter.groups("(?:wait|pause)(?: for)? (\(Span.pattern))", text), let s = Span.parse(g[1]), (0.1...120).contains(s) { return .wait(s) }
+        if let j = FinderJob.parse(text) { return .file(j) }
         if let j = PageJob.parse(text) { return .page(j) }
         if let j = MusicJob.parse(text) { return .music(j) }
         if let g = Interpreter.groups("(?:stop listening|don't listen|do not listen|be quiet|rest|sleep|pause|mic off|turn (?:the )?(?:mic|microphone) off|turn off (?:the |your )?(?:mic|microphone))(?: to me)? for (\(Span.pattern))", text), let s = Span.parse(g[1]), (10...86400).contains(s) { return .rest(s) }
@@ -338,10 +354,13 @@ enum OverlayAnswer: Equatable {
     case pick(Int, ClickKind)
     /// Click where the grid is now.
     case here(ClickKind)
+    case drag(Int, Int)
     case back, close
 
     static func parse(_ raw: String) -> OverlayAnswer? {
         let t = Interpreter.clean(raw)
+        // The recognizer writes "3 to 14" as it is, but "two to two" can come out as anything.
+        if let g = Interpreter.groups("(?:drag|move|drop|pull)(?: number)? ([a-z0-9 -]+?) (?:to|onto|on to|into|on|over)(?: number)? ([a-z0-9 -]+)", t), let a = SpokenNumber.parse(g[1]), let b = SpokenNumber.parse(g[2]), a > 0, b > 0, a != b { return .drag(a, b) }
         if Interpreter.groups("(?:hide|close|remove|stop)(?: the)?(?: numbers| labels| grid)?|cancel|never ?mind|escape|done|go away", t) != nil { return .close }
         if Interpreter.groups("(?:go )?back|undo|zoom out|bigger", t) != nil { return .back }
         guard let g = Interpreter.groups("(?:(double|right|left)[ -]?)?(?:(click|press|tap|choose|pick|open|select|hit)(?: on)?)? ?(?:(?:the )?(?:number|button|option) )?(.*?)", t) else { return nil }
@@ -647,7 +666,8 @@ struct WeatherQuestion: Hashable {
 
 /// "an hour and 20 minutes", in seconds.
 enum Span {
-    static let one = "(?:[0-9]+(?:\\.[0-9]+)?|half an?|an?|[a-z]+(?:[ -][a-z]+)?)[ -]?(?:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?: and a half)?"
+    // "10m" is a time, but the "s" of "notes" isn't seconds.
+    static let one = "(?:[0-9]+(?:\\.[0-9]+)?[ -]?|(?:half an?|an?|[a-z]+(?:[ -][a-z]+)?)[ -])(?:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])(?: and a half)?"
     /// For use inside other patterns.
     static let pattern = "\(one)(?:(?:,? and |, | )\(one))*"
 
@@ -864,7 +884,7 @@ enum Guide {
     private static let rows: [(String, String, String)] = [
         ("open Safari", "Opens any app", "apps open launch"), ("close Safari", "Quits an app", "apps close quit"), ("close everything", "Quits every app", "apps close quit"),
         ("open youtube", "Opens a website", "websites internet open"), ("search cute cats", "Searches the web", "search internet google"), ("search wikipedia for foxes", "Searches in one place", "search internet"), ("videos about origami", "Shows videos here", "search youtube videos"), ("images of cats", "Finds pictures", "search internet pictures"),
-        ("find resume", "Finds files by name", "search files documents"), ("open downloads", "Opens a folder", "files folders open"),
+        ("find resume", "Finds files by name", "search files documents"), ("open downloads", "Opens a folder", "files folders open"), ("open my latest download", "Or your last screenshot", "files folders downloads open"), ("show recent files", "What you used in the last week", "files documents open"), ("new folder called taxes on the desktop", "Makes it and shows it", "files folders"), ("move this file to documents", "What is selected in the Finder", "files folders move"), ("rename this file to report", "And \u{201C}put it back\u{201D} undoes it", "files folders"),
         ("show numbers", "Numbers everything you can click", "clicking mouse hands free"), ("show grid", "Click anywhere without a mouse", "clicking mouse hands free"), ("click Save", "Clicks a word on the screen", "clicking mouse hands free"), ("scroll down", "Scrolls the app in front", "scrolling mouse hands free"), ("keep scrolling", "Until you say stop. Also faster and slower", "scrolling mouse hands free reading"), ("move the mouse left 200", "Or up, down and right", "mouse pointer hands free"), ("start moving the mouse up", "Until you say stop", "mouse pointer hands free"), ("drag right 300", "Holds the button on the way", "mouse pointer dragging hands free"),
         ("menu export as PDF", "Finds a command in the menus", "menus hands free apps"), ("type Hello there", "Types in the app in front", "typing writing keyboard hands free"), ("start dictating", "Types all you say", "typing writing dictation hands free"), ("dictate in Spanish", "Types what you say in another language", "typing writing dictation language hands free"), ("clean dictation on", "Takes out slips and false starts", "typing writing dictation hands free"), ("press command S", "Presses keys", "typing keyboard shortcuts hands free"), ("copy that", "Everyday shortcuts by name", "typing editing keyboard clipboard"), ("replace hello with goodbye", "Changes a word you wrote", "typing writing editing hands free"), ("select the last 3 words", "Also lines and paragraphs", "typing writing editing hands free"), ("delete the last 2 words", "Or go left 5 words", "typing writing editing hands free"), ("spell capital s a m", "Types letter by letter", "typing writing spelling hands free"), ("how do you spell necessary", "Shows and says the letters", "words language spelling"), ("switch back", "Goes to the app you used before", "apps windows switch"),
         ("undo", "Takes back the last change", "typing editing"),
@@ -878,7 +898,7 @@ enum Guide {
         ("fix the grammar", "Corrects the selected text", "typing writing editing selected text grammar spelling"), ("make this more polite", "Or shorter, simpler, friendlier, formal", "typing writing editing selected text"), ("summarize this", "The selected text, or the whole page", "reading selected text writing page article internet"), ("what does this page say about prices", "Answers from the page in front", "reading page article internet questions"), ("read this page", "Out loud", "reading page article internet"), ("how long is this article", "In words and minutes", "reading page article internet"), ("write an email to my boss saying I'm sick today", "A draft to copy", "writing email message draft"), ("read this to me", "Reads the selected text aloud", "reading selected text words"), ("make this uppercase", "Changes the selected text", "typing writing editing selected text"), ("translate this to French", "Translates the selected text", "selected text words language"),
         ("note call the bank on Monday", "Keeps a note", "notes writing lists remember"), ("add milk and eggs to my shopping list", "Any list you like", "lists shopping notes remember"), ("what's on my shopping list", "Shows or reads it", "lists shopping"),
         ("clipboard", "What you copied, once switched on", "clipboard editing"), ("emoji heart", "Finds an emoji", "typing words"), ("copy text from screen", "Reads text in pictures", "screen clipboard"), ("flip a coin", "Heads or tails", "fun chance"),
-        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("every weekday at 9 open Notes", "Does it by itself, at that time", "routines time commands automatic every day"), ("every day at 3 remind me to drink water", "Says it out loud", "routines time reminders automatic every day"), ("routines", "What runs by itself", "routines commands automatic"), ("say dinner is ready", "Out loud", "lily voice speak"), ("when you hear motion, I mean Notion", "Corrects a word I hear wrong", "lily voice words hearing teach"), ("learn the word Kubernetes", "So that I listen for it", "lily voice words hearing teach"), ("run my good night shortcut", "Anything from Apple's Shortcuts app", "apple shortcuts home lights commands apps"), ("show my shortcuts", "The ones you have", "apple shortcuts commands"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check permissions", "What works, what doesn't and how to fix it", "lily help permissions microphone"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
+        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("go to sleep in 30 minutes", "Any command, later", "time commands automatic later mac sleep"), ("next song 3 times", "Repeats a command", "commands music playing"), ("every weekday at 9 open Notes", "Does it by itself, at that time", "routines time commands automatic every day"), ("every day at 3 remind me to drink water", "Says it out loud", "routines time reminders automatic every day"), ("routines", "What runs by itself", "routines commands automatic"), ("say dinner is ready", "Out loud", "lily voice speak"), ("when you hear motion, I mean Notion", "Corrects a word I hear wrong", "lily voice words hearing teach"), ("learn the word Kubernetes", "So that I listen for it", "lily voice words hearing teach"), ("run my good night shortcut", "Anything from Apple's Shortcuts app", "apple shortcuts home lights commands apps"), ("show my shortcuts", "The ones you have", "apple shortcuts commands"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check permissions", "What works, what doesn't and how to fix it", "lily help permissions microphone"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
     ]
 
     /// The examples about something, the closest first. Without a topic, one of each kind.

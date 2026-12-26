@@ -59,6 +59,14 @@ final class Pointer {
         }
     }
 
+    /// From one place on the screen to another.
+    func drag(_ a: CGPoint, _ b: CGPoint) async -> Outcome {
+        guard Clicker.isAllowed else { return Clicker.askForPermission() }
+        move(to: a, .mouseMoved)
+        try? await Task.sleep(nanoseconds: 60_000_000)
+        return await travel(from: a, by: CGVector(dx: b.x - a.x, dy: b.y - a.y), dragging: true)
+    }
+
     private func travel(from a: CGPoint, by v: CGVector, dragging: Bool) async -> Outcome {
         let b = stay(CGPoint(x: a.x + v.dx, y: a.y + v.dy), near: a), steps = 20
         func button(_ kind: CGEventType, _ p: CGPoint, letsGo: Bool = false) -> Bool {

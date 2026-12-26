@@ -86,6 +86,10 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `read this page` / `how long is this article` | Out loud, or in words and minutes |
 | `play my workout playlist on Apple Music` / `use Apple Music` | Plays from your library in Music. After `use Apple Music`, a plain `play` does too |
 | `stop listening for 30 minutes` / `mic off` | Rests the microphone |
+| `open my latest download` / `open the last screenshot` / `show recent files` | The newest files first |
+| `new folder called taxes on the desktop` / `move this file to documents` / `rename this file to report` / `how big is this file` | Works on what is selected in the Finder. `put it back` undoes it, and nothing is ever written over |
+| `go to sleep in 30 minutes` / `mute in 10 minutes` / `what's planned` | Any command, later |
+| `next song 3 times` / `mute, wait 5 seconds and unmute` | Repeats, or waits in between |
 | `every weekday at 9 open Notes` / `every day at 3 remind me to drink water` / `routines` | Does it by itself while Lily is open |
 | `clean dictation on` | Takes slips and false starts out of what you dictate (needs Apple Intelligence) |
 | `say dinner is ready` | Says it out loud |

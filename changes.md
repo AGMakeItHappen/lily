@@ -2,6 +2,16 @@
 
 Every change to Lily, newest first.
 
+## 2.0 (26 December 2026)
+
+New:
+
+- **Files by voice.** `open my latest download`, `open the last screenshot`, `show recent files`, `new folder called taxes on the desktop`. With files selected in the
+  Finder: `move this file to documents`, `rename this file to report`, `trash this file`, `how big is this file`. `put it back` undoes it, and nothing is ever written over.
+- **Any command, later.** `go to sleep in 30 minutes`, `mute in 10 minutes`. `what's planned` lists them and `cancel what's planned` stops them.
+- **Repeating and waiting.** `next song 3 times`, or `mute, wait 5 seconds and unmute`.
+- **Dragging between numbers.** After `show numbers` or `show grid`, `drag 3 to 14`.
+
 ## 1.9 (26 December 2026)
 
 New:

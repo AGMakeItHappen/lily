@@ -1399,6 +1399,9 @@ struct Interpreter {
     /// Turns a sentence into actions, or nil when it isn't an instruction.
     /// The words as they are, and if they mean nothing, the plainest way to say the same.
     func parse(_ raw: String) -> [Action]? {
+        // "In 10 minutes open Notes and mute" waits with both, instead of muting at once.
+        let whole = prepare(raw)
+        if Interpreter.groups("(?:in|after) (?:\(Span.pattern))(?: from now)?,? .+", whole) != nil, let j = LaterJob.parse(whole, self) { return [.tool(.ability(.later(j)))] }
         // "open Notes then set a timer": what comes after "then" is another thing to do.
         if let two = compound(raw, [", and then ", " and then ", ", then ", " then "]) { return two }
         let first = parsePlainly(raw)
@@ -1407,6 +1410,15 @@ struct Interpreter {
             if let a = parsePlainly(other), !a.contains(where: { if case .notFound = $0 { return true }; return false }) { return a }
         }
         if let two = compound(raw, [", and ", " and ", ", ", " & "]) { return two }
+        if first == nil || first?.contains(where: { if case .notFound = $0 { return true }; return false }) == true {
+            let text = prepare(raw)
+            if let j = LaterJob.parse(text, self) { return [.tool(.ability(.later(j)))] }
+            // "next song 3 times"
+            if let g = Interpreter.groups("(.+?),? (twice|[a-z0-9]+ times)", text), let once = parsePlainly(g[1]), once.count == 1, once.allSatisfy(\.repeats) {
+                let n = g[2].lowercased() == "twice" ? 2 : SpokenNumber.parse(String(g[2].dropLast(6))) ?? 0
+                if (1...20).contains(n) { return Array(repeating: once[0], count: n) }
+            }
+        }
         if let q = Ability.question(Phrasing.strip(prepare(raw))) { return [.tool(.ability(q))] }
         // A guess that led nowhere isn't worth mentioning, but "could you open Blorp" is an order.
         return first ?? parsePlainly(Phrasing.strip(prepare(raw)))

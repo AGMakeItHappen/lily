@@ -72,6 +72,13 @@ enum Abilities {
             guard case .done = o else { return o }
             try? await Task.sleep(nanoseconds: 250_000_000)
             return await Typist.type(t)
+        case .file(let j): return await FileRunner.run(j)
+        case .later(.add(let c, let s)): return Later.shared.add(c, s)
+        case .later(.cancel(let c)): return Later.shared.cancel(c)
+        case .later(.list): return Later.shared.list()
+        case .wait(let s):
+            try? await Task.sleep(nanoseconds: UInt64(s * 1e9))
+            return .done("")
         case .checkup: return Checkup.run()
         case .speak(let t):
             Speaker.shared.say(t, always: true)

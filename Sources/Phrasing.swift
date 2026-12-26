@@ -118,3 +118,14 @@ enum Phrasing {
         return out.joined(separator: " ")
     }
 }
+
+extension Action {
+    /// Whether doing it several times in a row makes sense.
+    var repeats: Bool {
+        switch self {
+        case .system: return true
+        case .tool(.ability(.press)), .tool(.ability(.speak)), .tool(.ability(.edit)), .tool(.chance), .tool(.spotifyApp): return true
+        default: return false
+        }
+    }
+}
