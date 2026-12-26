@@ -12,7 +12,7 @@ New:
 - **Spelling.** `spell capital s a m` types letters one by one, also with Alpha, Bravo, Charlie. `how do you spell necessary` shows and says them.
 - **Switch back.** Goes to the app you used before this one.
 - **Words Lily hears wrong.** `when you hear motion, I mean Notion` corrects it from then on, and `learn the word Kubernetes` makes Lily listen for it. You find them
-  in Settings > Names and searches.
+  in Settings > Names.
 
 Better:
 

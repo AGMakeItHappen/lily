@@ -142,7 +142,7 @@ Settings > Automatic has keyboard shortcuts for commands, routines that run at a
   language, Lily says so instead of sending sound away to wait for the name.
 - Settings > Voice can learn how you say the name, from five tries. It keeps measurements of the sound, never a recording.
 - Guesses, summaries and rewriting use Apple's language model on your Mac (macOS 26 or later with Apple Intelligence). That text isn't sent anywhere.
-  You can switch guesses off in Settings > Voice.
+  You can switch guesses off in Settings > General.
 - Notes and lists are plain text files in `~/Library/Application Support/Lily/Lists`.
 - Clipboard history is off until you turn it on, lives in memory only, and skips what password managers mark as private.
 - Lily never clicks or types in the apps under "Never click or type in" in Settings > General. Password managers are there from the start.
