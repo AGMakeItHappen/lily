@@ -55,6 +55,8 @@ enum Outcome {
 enum Runner {
     /// Set while a schedule runs something. Nobody is there to answer, so every question counts as a no.
     static var unattended = false
+    /// Opens a page in the browser. Replaced in tests, which must not open anything on the screen.
+    static var openLink: (URL) -> Bool = { NSWorkspace.shared.open($0) }
     private static var depth = 0
 
     static func run(_ actions: [Action], interpreter: Interpreter) async -> [Outcome] {
@@ -87,7 +89,7 @@ enum Runner {
             targets.forEach { $0.terminate() }
             return .done("Closing \(targets.count) apps")
         case .openURL(let url):
-            return NSWorkspace.shared.open(url) ? .done("Opened \(url.host ?? url.absoluteString)")
+            return openLink(url) ? .done("Opened \(url.host ?? url.absoluteString)")
                                                 : .failed("Couldn't open \(url.absoluteString)")
         case .openPath(let path): return openPath(path)
         case .findFiles(let q): return .files(await findFiles(q))
@@ -178,11 +180,11 @@ enum Runner {
         case .openURL:
             guard let url = Interpreter.fill(value, query, values) else { return .failed("\(value) isn't a web address") }
             let full = url.scheme == nil ? URL(string: "https://" + url.absoluteString) ?? url : url
-            return NSWorkspace.shared.open(full) ? .done("") : .failed("couldn't open \(value)")
+            return openLink(full) ? .done("") : .failed("couldn't open \(value)")
         case .openPath: return openPath(value)
         case .webSearch:
             guard let url = interpreter.searchURL(value) else { return .failed("couldn't search") }
-            return NSWorkspace.shared.open(url) ? .done("") : .failed("couldn't open the browser")
+            return openLink(url) ? .done("") : .failed("couldn't open the browser")
         case .showVideos: BarModel.shared.showVideos(value); return .done("")
         case .clickText: return await ScreenReader.click(value, .left)
         case .click: return .failed("no places to click are set")

@@ -6,6 +6,8 @@ import SwiftUI
 // and learning a voice. It uses a folder of its own, never takes the keyboard, and never opens the microphone.
 
 @MainActor var passed = 0, failed = 0
+/// Pages that would have opened in the browser.
+@MainActor var links: [URL] = []
 @MainActor func check(_ ok: Bool, _ what: String) { if ok { passed += 1 } else { failed += 1; print("FAIL", what) } }
 @MainActor func wait(_ seconds: Double = 5, _ done: () -> Bool) { let end = Date().addingTimeInterval(seconds); while !done(), Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) } }
 
@@ -19,6 +21,7 @@ enum AppTests {
         guard store.root.path.contains("lily-test") else { print("Wrong folder: \(store.root.path)"); exit(2) }
         var thrown: [String] = []
         Clicker.request = {}
+        Runner.openLink = { links.append($0); return true }
         store.discard = { thrown.append($0.lastPathComponent); try FileManager.default.removeItem(at: $0) }
         var asked: [String] = [], answer = true
         ThemedQuestion.stand = { t, more in asked.append(t + "|" + more); return answer }
@@ -343,7 +346,7 @@ enum AppTests {
         func tell(_ t: String) -> String { model.active = true; model.text = t; model.submit(); wait { !model.busy }; let m = model.message; model.active = false; return m }
         let before = store.commands.count
         check(tell("when I say throwaway four, small mode").contains("Learned") && store.commands.count == before + 1, "taught by talking: \(model.message)")
-        _ = tell("volume up by banana"); model.active = true; model.text = "what can I say about timers"; model.submit(); wait { !model.busy }
+        links = []; _ = tell("volume up by banana"); check(links.map(\.host) == ["www.google.com"], "a search is asked for, and the test opens nothing: \(links)"); model.active = true; model.text = "what can I say about timers"; model.submit(); wait { !model.busy }
         check(model.suggestions.count >= 3 && model.active, "the guide shows a list: \(model.suggestions.map(\.title))")
         model.submit(); check(!model.text.isEmpty && !model.busy, "an example goes in the box: \(model.text)"); model.active = false
         _ = tell("small mode"); _ = tell("full mode"); _ = tell("follow up off"); _ = tell("follow up on"); model.change { $0.followsUp = false }; _ = tell("again"); check(model.settings.followsUp, "again does the last thing")

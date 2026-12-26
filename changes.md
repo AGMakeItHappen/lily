@@ -2,6 +2,12 @@
 
 Every change to Lily, newest first.
 
+## Not in a version yet
+
+Fixed:
+
+- The app's own tests opened a Google search in your browser each time they ran. They no longer open any page. This only concerns people who run the tests, not the app.
+
 ## 3.9 (26 December 2026)
 
 New:
