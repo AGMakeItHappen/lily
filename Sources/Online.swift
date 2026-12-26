@@ -24,10 +24,14 @@ enum Encyclopedia {
     }
 
     static func answer(_ topic: String) async -> Outcome {
-        let base = ["action": "query", "format": "json", "prop": "extracts|pageprops", "ppprop": "disambiguation", "exintro": "1", "explaintext": "1", "exsentences": "4", "redirects": "1"]
+        let base = ["action": "query", "format": "json", "prop": "extracts|pageprops", "ppprop": "disambiguation", "exintro": "1", "explaintext": "1", "exsentences": "4", "exlimit": "max", "redirects": "1"]
         func ask(_ more: [String: String]) async throws -> Answer.Page? {
             let a: Answer = try await Online.get("en.wikipedia.org", "/w/api.php", base.merging(more) { $1 })
-            return a.query?.pages?.values.filter { $0.extract?.isEmpty == false && $0.pageprops?["disambiguation"] == nil }.min { ($0.index ?? 0) < ($1.index ?? 0) }
+            return a.query?.pages?.values.filter { $0.extract?.isEmpty == false && $0.pageprops?["disambiguation"] == nil }.min { x, y in
+                // "Mercury (planet)" before "Freddie Mercury"
+                func rank(_ p: Answer.Page) -> Int { (p.index ?? 0) + (p.title.lowercased().hasPrefix(topic.lowercased()) ? 0 : 100) }
+                return rank(x) < rank(y)
+            }
         }
         do {
             // The page with that name, or else what a search finds first. Only titles that share a word are close enough.

@@ -501,6 +501,22 @@ do {
     check(WindowPlace.larger.frame(for: w, in: [area]) == CGRect(x: 40, y: 60, width: 720, height: 480) && WindowPlace.larger.frame(for: area, in: [area]) == area, "larger stays on the display")
 }
 able(.update, "check for updates", "is there a new version", "update yourself", "are you up to date"); check(Version.isNewer("v1.10", than: "1.9") && !Version.isNewer("1.4", than: "1.4") && !Version.isNewer("1.4", than: "1.4.1"), "newer versions")
+// The mouse
+func mouse(_ m: PointerMove, _ says: String...) { for s in says { expect(s, [.tool(.ability(.pointer(m)))]) } }
+mouse(.move(CGVector(dx: -200, dy: 0)), "move the mouse left 200", "move mouse to the left by two hundred pixels", "mouse left 200"); mouse(.move(CGVector(dx: 0, dy: -30)), "move the pointer up a little"); mouse(.move(CGVector(dx: 100, dy: 100)), "move the cursor down and right"); mouse(.drag(CGVector(dx: 300, dy: 0)), "drag right 300", "drag it to the right 300")
+mouse(.keepMoving(CGVector(dx: 0, dy: -1)), "start moving the mouse up", "keep moving up"); mouse(.keepScrolling(CGVector(dx: 0, dy: -1)), "keep scrolling", "auto scroll", "scroll down continuously", "start scrolling down"); mouse(.keepScrolling(CGVector(dx: 0, dy: 1)), "keep scrolling up"); mouse(.scroll(CGVector(dx: 0, dy: -1), 3), "scroll down 3 times", "scroll down three times"); mouse(.scroll(CGVector(dx: -1, dy: 0), 1), "scroll right"); mouse(.faster, "faster", "speed up"); mouse(.slower, "slow down")
+expect("scroll down", [.system(.scroll(-1))]); expect("scroll up", [.system(.scroll(1))]); able(.halt, "stop", "stop scrolling", "stop moving"); expect("stop the music", [.system(.media(.playPause))]); check(PointerMove.parse("move the mouse left bananas") == nil && PointerMove.keepScrolling(CGVector(dx: 0, dy: -1)).title == "Keep scrolling down" && PointerMove.move(CGVector(dx: 100, dy: -100)).title == "Move the mouse up and right by 100", "mouse words \(PointerMove.move(CGVector(dx: 100, dy: -100)).title)")
+// Writing
+func writes(_ j: WriteJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.write(j)))]) } }
+writes(.fix, "fix the grammar", "correct the spelling and grammar of this", "proofread this", "fix my typos"); writes(.summarize, "summarize this", "sum up this article", "give me a summary of this", "tldr"); writes(.explain, "explain this", "explain this in simple words")
+writes(.rewrite("shorter"), "make this shorter", "rewrite this shorter"); writes(.rewrite("more polite"), "make this more polite", "make it sound more polite"); writes(.rewrite("into bullet points"), "turn this into bullet points"); writes(.rewrite("in other words"), "rephrase this")
+writes(.answer("I'll be late"), "reply saying I'll be late", "write a reply to this message saying I'll be late"); writes(.draft("an email to my boss saying I'm sick"), "write an email to my boss saying I'm sick", "draft me an email to my boss saying I'm sick"); writes(.draft("a short poem about rain"), "write a short poem about rain")
+able(.type("hello there"), "write hello there"); check(Ability.isYes("yes please") == true && Ability.isYes("No thanks.") == false && Ability.isYes("yes minister") == nil, "yes and no")
+// Guesses
+check(Brain.fits("weather in Berlin", "should I take a coat to Berlin") && Brain.fits("brightness down", "my eyes hurt") && Brain.fits("add bread and butter to my shopping list", "we need bread and butter"), "good guesses")
+for (g, s) in [("add milk to my shopping list", "I'm hungry"), ("weather in PARIS", "how tall is the tower"), ("open WEBSITE", "get the browser"), ("NONE", "nice film"), ("", "x")] { check(!Brain.fits(g, s), "a bad guess: \(g)") }
+for t in ["empty the trash", "restart", "close everything", "terminal ls", "clear my shopping list", "open blorptastic"] { check(!Brain.isSafe(i.parse(t) ?? []), "never offered: \(t)") }
+check(Brain.isSafe(i.parse("volume 30")!), "offered")
 // Timers
 for (t, r) in [("set a timer for 5 minutes", TimerRequest.start(300, name: "")), ("timer ten seconds", .start(10, name: "")), ("set a 10 minute pasta timer", .start(600, name: "pasta")), ("start a pasta timer for 1 hour and 20 minutes", .start(4800, name: "pasta")), ("set a timer for 10 minutes for the eggs", .start(600, name: "eggs")),
                ("timer for an hour and a half", .start(5400, name: "")), ("set a timer for half an hour", .start(1800, name: "")), ("set a timer for twenty five minutes", .start(1500, name: "")), ("25 minute timer", .start(1500, name: "")), ("set a timer called tea for 3 minutes", .start(180, name: "tea")),

@@ -828,6 +828,7 @@ struct SettingsView: View {
                 Toggle("Command history: the last 200, kept on this Mac", isOn: set(\.keepsHistory))
                 Button("Clear") { BarModel.shared.clearHistory(); state.note = "History cleared." }
             }
+            Toggle("When I say something unclear, let Apple Intelligence on this Mac guess what I mean", isOn: set(\.guesses)).disabled(!Brain.isReady)
             Toggle("After a spoken command, listen a few seconds for the next one without the name", isOn: set(\.followsUp))
             Toggle("When I call it by name, show a small bar instead of the whole interface", isOn: set(\.smallWhenCalled))
             Toggle("Speak replies out loud", isOn: set(\.speaksReplies))

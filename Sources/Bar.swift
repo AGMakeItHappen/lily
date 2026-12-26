@@ -359,7 +359,9 @@ final class BarModel: ObservableObject {
         let away = staysAway
         Speaker.shared.say((bad.isEmpty ? good : bad).joined(separator: ". "))
         staysAway = false
-        defer { if !away { followUp() } }
+        let goesOn = staysAwayListening
+        staysAwayListening = false
+        defer { if !away || goesOn { followUp() } }
         if !active, !settings.pinned, VoicePill.isShowing, list == nil, files == nil { VoicePill.reply((bad.isEmpty ? good : bad).joined(separator: ". "), problem: !bad.isEmpty); return }
         VoicePill.hide()
         if !active {
@@ -421,6 +423,21 @@ final class BarModel: ObservableObject {
     private func ask(_ words: String, _ title: String, _ choices: [Suggestion]) {
         pick(title, Array(choices.prefix(7)))
         unsure = (words, Array(choices.prefix(7)))
+        guessed = false
+    }
+    /// Whether the first choice is what Lily thinks was meant.
+    private var guessed = false
+
+    /// The answer needs no name.
+    private func answerOn() {
+        Task {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            for _ in 0..<60 where Speaker.shared.isSpeaking { try? await Task.sleep(nanoseconds: 250_000_000) }
+            guard unsure != nil, settings.followsUp, !busy, !listening else { return }
+            following = true
+            listenOn()
+            if !listening { following = false }
+        }
     }
 
     // MARK: Learning the voice
@@ -511,6 +528,9 @@ final class BarModel: ObservableObject {
             }
         }
     }
+
+    /// Goes on listening although the interface stays away.
+    var staysAwayListening = false
 
     // MARK: Dictating
 
@@ -762,8 +782,16 @@ final class BarModel: ObservableObject {
         if dictating { dictated(words); return }
         let followed = following
         following = false
-        defer { waitForName() }
-        if followed {
+        defer {
+            waitForName()
+            // While something moves, "stop" must be heard at any moment.
+            if Pointer.shared.isMoving { followUp() }
+        }
+        if followed, let u = unsure {
+            // Only an answer counts now. Anything else leaves the choices where they are.
+            let place = interpreter.placeAnswer(words), n = Interpreter.numberAnswer(words)
+            if words.isEmpty || place == nil && n.map({ u.choices.indices.contains($0 - 1) }) != true && !(guessed && Ability.isYes(words) != nil) { return }
+        } else if followed {
             // Nobody asked for this one by name, so only a clear instruction counts and the rest is forgotten.
             let actions = interpreter.parse(words)
             let opensSearch = actions?.contains { if case .tool(.ability(.ask)) = $0 { return true }; return false } ?? false
@@ -781,6 +809,7 @@ final class BarModel: ObservableObject {
         guard !words.isEmpty else { if VoicePill.isShowing { VoicePill.hide() }; show("I didn't hear anything", error: true); return }
         if asking != nil { answer(words); return }
         if let u = unsure {
+            if guessed, let yes = Ability.isYes(words) { guessed = false; if yes { run(u.choices[0]) } else { unsure = nil; text = ""; message = ""; suggestions = [] }; return }
             if let place = interpreter.placeAnswer(words), let a = interpreter.search(u.words, in: place) { run(interpreter.describe([a])); return }
             if let n = Interpreter.numberAnswer(words), u.choices.indices.contains(n - 1) { run(u.choices[n - 1]); return }
         }
@@ -793,8 +822,18 @@ final class BarModel: ObservableObject {
             var clear = false
             if !cameFromName, case .openApp? = suggestions.first?.actions.first { clear = true }
             if !clear {
-                let spoken = interpreter.prepare(words)
-                ask(spoken, "I don't know how to do \u{201C}\(spoken)\u{201D}. Where should I look? Pick one, or say \u{201C}\(settings.names.first ?? "Lily"), YouTube\u{201D}", suggestions)
+                let spoken = interpreter.prepare(words), places = suggestions
+                let title = "I don't know how to do \u{201C}\(spoken)\u{201D}. Where should I look? Pick one, or say \u{201C}YouTube\u{201D}"
+                guard Brain.isReady, settings.guesses else { ask(spoken, title, places); answerOn(); return }
+                busy = true
+                show("Let me think\u{2026}", error: false)
+                Task {
+                    let guess = await Brain.command(for: spoken).flatMap { interpreter.parse($0) }.flatMap { Brain.isSafe($0) ? interpreter.describe($0) : nil }
+                    busy = false
+                    if let guess { ask(spoken, "Did you mean \u{201C}\(guess.title)\u{201D}? Say \u{201C}yes\u{201D}, or where to look for \u{201C}\(spoken)\u{201D}", [guess] + places) } else { ask(spoken, title, places) }
+                    guessed = guess != nil
+                    answerOn()
+                }
                 return
             }
         }

@@ -13,6 +13,8 @@ enum GuardedInput {
         case player
         /// Whatever has the keyboard.
         case keyboard
+        /// Only moves the pointer, which presses nothing.
+        case pointer
     }
 
     static let refusal = "That app is on your protected list, so commands never click or type in it. Change the list in Customize > General"

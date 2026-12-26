@@ -644,6 +644,8 @@ struct Settings: Codable, Equatable {
     var speaksReplies: Bool = false
     /// After a spoken command it listens on for a moment, so the next needs no name.
     var followsUp: Bool = true
+    /// Asks the language model of this Mac what an unclear sentence may mean.
+    var guesses: Bool = true
     /// For weather without a place.
     var homeCity: String = ""
     /// Called by name, it shows a small bar instead of covering the screen.
@@ -756,6 +758,7 @@ struct Settings: Codable, Equatable {
         startupCommand = try c.decodeIfPresent(String.self, forKey: .startupCommand) ?? d.startupCommand
         startupUnattended = try c.decodeIfPresent(Bool.self, forKey: .startupUnattended) ?? d.startupUnattended
         keepsHistory = try c.decodeIfPresent(Bool.self, forKey: .keepsHistory) ?? d.keepsHistory
+        guesses = try c.decodeIfPresent(Bool.self, forKey: .guesses) ?? d.guesses
         homeCity = try c.decodeIfPresent(String.self, forKey: .homeCity) ?? d.homeCity
         followsUp = try c.decodeIfPresent(Bool.self, forKey: .followsUp) ?? d.followsUp
         smallWhenCalled = try c.decodeIfPresent(Bool.self, forKey: .smallWhenCalled) ?? d.smallWhenCalled
@@ -1520,7 +1523,7 @@ struct Interpreter {
         if let q = Interpreter.groups("terminal[:,]? (.+)", t)?[1] { return .terminal(q) }
         // "translate this to French" and "write a note saying hello" aren't about those very words.
         let plain = Interpreter.clean(t)
-        if SelectionJob.parse(plain) != nil || ListRequest.parse(plain) != nil { return nil }
+        if SelectionJob.parse(plain) != nil || ListRequest.parse(plain) != nil || WriteJob.parse(plain) != nil { return nil }
         if let q = Interpreter.groups("(?:type|write)(?: out)?[:,]? (.+)", t)?[1], !["what i say", "everything i say"].contains(Interpreter.clean(q).lowercased()) { return .ability(.type(q)) }
         if let q = Interpreter.groups("large type[:,]? (.+)", t)?[1] ?? Interpreter.groups("show (.+) in large type", t)?[1] { return .largeType(q) }
         return nil

@@ -67,6 +67,8 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `click Save` / `press the Play button` | Finds that word on the screen and clicks it. If several match, you pick |
 | `click in the middle 5 times every 0.5 seconds` | Clicks a place, with timing |
 | `show numbers` | Numbers everything you can click in the app in front. Say or type a number, `double click 4` or `right click 4` |
+| `move the mouse left 200` / `start moving the mouse up` / `drag right 300` | The mouse without a mouse. Say `stop`, `faster` or `slower` while it moves |
+| `keep scrolling` / `scroll down 3 times` / `scroll right` | Scrolls until you say `stop`. Touching the mouse stops it too |
 | `show grid` | A grid over the screen for places without a button. Each number looks closer, `click` clicks there |
 | `type Hello, how are you?` / `start dictating` / `scratch that` | Types in the app in front. Dictating goes on until you say `stop dictating` |
 | `press command shift T` / `press down five times` / `press enter` | Presses keys |
@@ -74,6 +76,8 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `menu export as PDF` / `choose Save As from the File menu` | Finds a command in the menus of the app in front and chooses it |
 | `read this to me` / `translate this to French` / `define this` / `how many words is this` | Works with the text you selected. Open Lily to stop the reading |
 | `make this uppercase` / `make this title case` | Changes the selected text |
+| `fix the grammar` / `make this more polite` / `turn this into bullet points` | Rewrites the selected text (needs Apple Intelligence) |
+| `summarize this` / `explain this` / `write an email to my boss saying I'm sick today` | Shows a summary or a draft (needs Apple Intelligence) |
 | `note call the bank` / `add milk and eggs to my shopping list` / `what's on my shopping list` / `take milk off my shopping list` | Notes and lists by any name |
 | `find resume` | Lists files with that name. Space previews one, Tab shows more to do |
 | `12 km to miles` / `15% of 80` / `days until 1 March` / `9 pm EST to IST` | Answers. Return copies |
@@ -95,6 +99,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 
 **Talking without the name.** After a spoken command Lily listens a few more seconds, so "Lily, open Notes" can be followed by just "new window".
 Only clear commands count then; anything else is ignored. "That's all" ends it, and `follow up off` turns it off.
+
+**When it isn't sure.** If a sentence means nothing to Lily, it asks where to look, and you just answer. On a Mac with Apple Intelligence it first offers
+a guess: say "my eyes hurt from this screen" and it asks whether you meant `brightness down`. It never runs a guess without your yes.
 
 **Staying small.** Say `small mode` and Lily answers in a little bar at the top when you call it, instead of covering the screen. `full mode` goes back.
 
@@ -128,6 +135,8 @@ Settings > Automatic has keyboard shortcuts for commands, routines that run at a
 - While Lily waits for its name, your Mac turns speech into text by itself, and macOS shows its orange dot. If your Mac can't do that for your
   language, Lily says so instead of sending sound away to wait for the name.
 - Settings > Voice can learn how you say the name, from five tries. It keeps measurements of the sound, never a recording.
+- Guesses, summaries and rewriting use Apple's language model on your Mac (macOS 26 or later with Apple Intelligence). That text isn't sent anywhere.
+  You can switch guesses off in Settings > Voice.
 - Notes and lists are plain text files in `~/Library/Application Support/Lily/Lists`.
 - Clipboard history is off until you turn it on, lives in memory only, and skips what password managers mark as private.
 - Lily never clicks or types in the apps under "Never click or type in" in Settings > General. Password managers are there from the start.

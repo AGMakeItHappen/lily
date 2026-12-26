@@ -2,6 +2,23 @@
 
 Every change to Lily, newest first.
 
+## 1.5 (26 December 2026)
+
+New:
+
+- **The mouse by voice.** `move the mouse left 200`, `start moving the mouse up`, `drag right 300`, `keep scrolling`, `scroll down 3 times`. While something
+  moves, `stop`, `faster` and `slower` work without the name, and touching the mouse ends it.
+- **Stop.** One word for whatever goes on: moving, scrolling, ringing or reading aloud.
+- **Good guesses.** When a sentence means nothing to Lily, Apple's language model on your Mac guesses what you meant, and Lily asks before doing it.
+- **Writing help.** With text selected: `fix the grammar`, `make this shorter`, `make this more polite`, `turn this into bullet points`, `summarize this`,
+  `explain this`. Or `write an email to my boss saying I'm sick today`. This too stays on your Mac and needs Apple Intelligence.
+
+Changed:
+
+- "Where should I look?" can be answered without saying the name first.
+- Lily goes on listening after typing, keys and clicks by voice.
+- Changing selected text only types where text can be edited, and never in a terminal. Elsewhere the new text is shown to copy.
+
 ## 1.4 (26 December 2026)
 
 New:

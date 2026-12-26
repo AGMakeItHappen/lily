@@ -6,6 +6,11 @@ import SwiftUI
 enum Abilities {
     static func run(_ a: Ability) async -> Outcome {
         let model = BarModel.shared
+        // These leave the interface away but are often one of many, so it goes on listening.
+        switch a {
+        case .type, .press, .scratch, .pointer, .menu, .menuPath, .place, .halt: model.staysAwayListening = true
+        default: break
+        }
         switch a {
         case .showNumbers: return await NumberOverlay.numbers()
         case .showGrid: return await NumberOverlay.grid()
@@ -41,6 +46,13 @@ enum Abilities {
         case .list(let l): return Lists.run(l)
         case .place(let p): return await Layouts.place(p)
         case .layout(let l): return await Layouts.run(l)
+        case .write(let j): return await Writer.run(j)
+        case .pointer(let m): return await Pointer.shared.run(m)
+        case .halt:
+            // The ringing already ended when this was heard.
+            let moved = Pointer.shared.halt(), spoke = Speaker.shared.isSpeaking
+            Speaker.shared.stop()
+            return .done(moved || spoke ? "" : "Stopped")
         case .update: return await Updates.check()
         case .selection(let j): return await Selection.run(j)
         case .about(let t): return await Encyclopedia.answer(t)

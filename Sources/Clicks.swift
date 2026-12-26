@@ -11,8 +11,10 @@ enum Clicker {
 
     static var isAllowed: Bool { CGPreflightPostEventAccess() }
 
+    /// Replaced in tests, which must never bring up a question from macOS.
+    static var request: () -> Void = { CGRequestPostEventAccess() }
     static func askForPermission() -> Outcome {
-        CGRequestPostEventAccess()
+        request()
         return .failed("macOS needs your permission before Lily can click. Open System Settings > Privacy & Security and allow Lily under Accessibility, or under System & App Protection Override on macOS 27.3 and later. Then try again")
     }
 

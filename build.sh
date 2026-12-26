@@ -9,7 +9,7 @@ app="$out/Lily.app"; work=$(mktemp -d -t lily-build); trap 'rm -rf "$work"' EXIT
 pids=()
 for a in $kinds; do
   xcrun --sdk macosx swiftc -swift-version 5 -O -wmo -parse-as-library -target "$a-apple-macos14.0" Sources/*.swift \
-    -Xlinker -weak_framework -Xlinker Translation -o "$work/$a" & pids+=($!)
+    -Xlinker -weak_framework -Xlinker Translation -Xlinker -weak_framework -Xlinker FoundationModels -o "$work/$a" & pids+=($!)
 done
 for p in $pids; do wait $p; done
 rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
