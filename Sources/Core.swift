@@ -317,6 +317,10 @@ struct Command: Codable, Hashable {
     var steps: [Step]
     /// Extra blanks to ask for, for scripts, which can't have {name} in their text.
     var blanks: [String]? = nil
+    /// The app it is for. Its words mean nothing, or something else, while another app is in front.
+    var app: String? = nil
+
+    func fits(_ front: String) -> Bool { app.map { !Interpreter.squash($0).isEmpty && Interpreter.squash(front).contains(Interpreter.squash($0)) } ?? true }
 
     /// Everything to ask for before it runs, in the order it is used. {query} comes from the sentence itself.
     var asks: [String] {
@@ -1091,6 +1095,8 @@ struct Interpreter {
     var commands: [StoredCommand]
     var settings: Settings
     var home: String = NSHomeDirectory()
+    /// The name of the app in front, asked for only when it is needed.
+    var front: () -> String = { "" }
 
     private enum Verb { case open, close, force, find, visit }
     private static let verbs: [(String, Verb)] = [
@@ -1374,6 +1380,12 @@ struct Interpreter {
     // MARK: Custom commands
 
     func customMatch(_ text: String) -> (StoredCommand, String)? {
+        // Which app is in front only matters when some command belongs to one. Those go before the ones for everywhere.
+        var commands = self.commands
+        if commands.contains(where: { $0.command.app != nil }) {
+            let now = front()
+            commands = commands.filter { $0.command.app != nil && $0.command.fits(now) } + commands.filter { $0.command.app == nil }
+        }
         for c in commands {
             for p in c.command.phrases + [c.command.name] where !p.contains("{query}") {
                 let key = Interpreter.squash(Blanks.fill(p, Dictionary(Blanks.names(in: p).map { ($0, "") }, uniquingKeysWith: { a, _ in a })))
@@ -1399,6 +1411,31 @@ struct Interpreter {
     /// Turns a sentence into actions, or nil when it isn't an instruction.
     /// The words as they are, and if they mean nothing, the plainest way to say the same.
     func parse(_ raw: String) -> [Action]? {
+        Interpreter.once(raw) { understand(raw) }
+    }
+
+    /// Taking a sentence apart asks about the same pieces again and again. Each is worked out once per sentence, and then
+    /// forgotten, because the apps, the commands and the time may be different the next time.
+    private final class Pieces { var known: [String: [Action]?] = [:] }
+    private static func once(_ raw: String, _ work: () -> [Action]?) -> [Action]? {
+        let here = Thread.current.threadDictionary, key = "lily.pieces"
+        if let p = here[key] as? Pieces {
+            if let a = p.known[raw] { return a }
+            let a = work()
+            p.known[raw] = .some(a)
+            return a
+        }
+        return remembering { once(raw, work) }
+    }
+    private static func remembering<T>(_ work: () -> T) -> T {
+        let here = Thread.current.threadDictionary, key = "lily.pieces"
+        guard here[key] == nil else { return work() }
+        here[key] = Pieces()
+        defer { here.removeObject(forKey: key) }
+        return work()
+    }
+
+    private func understand(_ raw: String) -> [Action]? {
         // "In 10 minutes open Notes and mute" waits with both, instead of muting at once.
         let whole = prepare(raw)
         if Interpreter.groups("(?:in|after) (?:\(Span.pattern))(?: from now)?,? .+", whole) != nil, let j = LaterJob.parse(whole, self) { return [.tool(.ability(.later(j)))] }
@@ -1464,6 +1501,8 @@ struct Interpreter {
             }) else { return nil }
             return a
         }
+        // More than this in one breath is a story, not a list of things to do.
+        guard joins.reduce(0, { $0 + low.components(separatedBy: $1).count - 1 }) <= 10 else { return nil }
         for join in joins {
             var from = text.startIndex
             while let r = text.range(of: join, options: .caseInsensitive, range: from..<text.endIndex) {
@@ -1918,6 +1957,10 @@ struct Interpreter {
 
     /// What to list under the box. The first entry is what Return (or finishing a spoken sentence) does.
     func suggestions(_ raw: String) -> [Suggestion] {
+        Interpreter.remembering { suggest(raw) }
+    }
+
+    private func suggest(_ raw: String) -> [Suggestion] {
         let text = prepare(raw)
         if text.isEmpty {
             return commands.prefix(6).map(describe)

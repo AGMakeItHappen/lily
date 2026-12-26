@@ -583,8 +583,29 @@ check(WatchJob.unfinished(["a.pdf", "b.zip.crdownload", "c.download", "d.PART"])
 able(.type("\u{2764}\u{FE0F}"), "heart emoji", "insert a red heart emoji"); able(.type("\u{1F44D}"), "thumbs up emoji", "type a thumbs up emoji"); able(.type("\u{1F419}"), "octopus emoji"); check(SpokenEmoji.parse("blorp emoji") == nil && SpokenEmoji.parse("open the emoji") == nil, "no such emoji")
 check(Dictation.tidy("See you soon, heart emoji and I like it thumbs up emoji.") == "See you soon, \u{2764}\u{FE0F} and I like it \u{1F44D}" , "emoji in dictation: \(Dictation.tidy("See you soon, heart emoji and I like it thumbs up emoji."))"); check(Dictation.tidy("I sent an emoji") == "I sent an emoji", "just the word")
 able(.paste(.plain), "paste as plain text", "paste without formatting", "paste it without formatting"); able(.paste(.older(2)), "paste the second last thing", "paste the one before that", "paste the previous one"); able(.paste(.older(3)), "paste the third to last thing")
-// Files
+do {
+    let began = Date(); _ = i.suggestions("I went to the shop and bought milk and eggs and bread, and then we walked home and cooked and ate and slept and dreamed"); _ = i.suggestions("open a, b, c, d, e, f, g, h, i, j, k, l")
+    check(Date().timeIntervalSince(began) < 3, "long sentences don't freeze it: \(Date().timeIntervalSince(began))")
+}
 func filed(_ j: FinderJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.file(j)))]) } }
+// Finding files
+func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
+finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")
+finds(.init(kind: .picture, when: .yesterday), "find photos from yesterday", "show me pictures from yesterday"); finds(.init(when: .today), "what files did I change today", "show files from today"); finds(.init(kind: .pdf), "find pdf files", "find my pdfs"); finds(.init(big: true), "find large files", "what's taking up space", "show me the biggest files")
+expect("find budget", [.findFiles("budget")]); check(FindJob.parse("show me videos about cats") == nil || i.parse("show me videos about cats") == [.showVideos("cats")] , "videos on YouTube: \(String(describing: i.parse("show me videos about cats")))")
+check(FindJob(about: "a\" || kMDItemFSName == \"*").query.contains("\\\"") && !FindJob(about: "a\"b").query.contains("a\"b"), "words stay words in the question")
+able(.color, "pick a color", "what color is this", "color picker"); filed(.zip, "zip these files", "compress this file"); filed(.unzip, "unzip this", "extract this file")
+// Commands for one app
+do {
+    let t = Teaching.parse("in Safari, when I say done, close the tab", i); check(t?.app == "Safari" && t?.phrase == "done" && t?.command.name == "Done in Safari", "for one app: \(String(describing: t))")
+    check(Teaching.parse("when I'm in Safari and I say done, close the tab", i)?.app == "Safari" && Teaching.parse("when I say done in Safari, close the tab", i)?.app == "Safari" && Teaching.parse("when I say done, close the tab", i)?.app == nil && Teaching.parse("in Blorptastic, when I say done, close the tab", i) == nil, "said other ways")
+    var c = i; c.commands = [StoredCommand(file: "a.json", command: Command(name: "Everywhere", phrases: ["done"], steps: [])), StoredCommand(file: "b.json", command: t!.command)]
+    c.front = { "Safari" }; check(c.customMatch("done")?.0.file == "b.json", "its own app first")
+    c.front = { "Notes" }; check(c.customMatch("done")?.0.file == "a.json" && c.customMatch("done in safari") == nil, "not in another app")
+    let back = try! JSONDecoder().decode(Command.self, from: JSONEncoder().encode(t!.command)); check(back.app == "Safari", "kept in the file")
+    check(try! JSONDecoder().decode(Command.self, from: Data(#"{"name":"Old","phrases":["old"],"steps":[]}"#.utf8)).app == nil, "older files still open")
+}
+// Files
 filed(.latest("downloads", show: false), "open my latest download", "open the last download", "open what I just downloaded"); filed(.latest("screenshots", show: false), "open the last screenshot"); filed(.latest("downloads", show: true), "show recent downloads", "what did I download today"); filed(.latest("documents", show: false), "open the newest file in documents"); filed(.recent, "show recent files", "recent files")
 filed(.newFolder("taxes", "desktop"), "new folder called taxes on the desktop", "make a folder called taxes"); filed(.newFolder("New folder", "documents"), "create a new folder in documents"); filed(.move("documents"), "move this to documents", "move these files to the documents folder", "put this file in documents"); filed(.copy("desktop"), "copy this file to the desktop")
 filed(.rename("report"), "rename this to report", "rename this file to report"); filed(.trash, "trash this file", "delete these files", "move this to the trash"); filed(.size, "how big is this file"); filed(.putBack, "put it back", "undo the move")

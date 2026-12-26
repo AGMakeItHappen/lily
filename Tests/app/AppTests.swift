@@ -86,6 +86,26 @@ enum AppTests {
         let heard = Sound.devices(input: false); check(heard.isEmpty || heard.contains { $0.id == Sound.current(input: false) }, "the speaker in use is on the list: \(heard.count)")
         if case .failed(let t) = Sound.run(.use("throwaway blorp", input: false)) { check(t.contains("isn't connected"), t) } else { check(false, "no such speaker") }
         if SystemStats.readBattery() != nil, case .done = Watcher.shared.run(.battery(1, rising: false)) { check(Watcher.shared.isWatching, "watching"); _ = Watcher.shared.run(.stop); check(!Watcher.shared.isWatching, "and not any more") }
+        for j in [FindJob(kind: .document, about: "the \"and\" * \\ it", when: .month), FindJob(kind: .picture, when: .yesterday), FindJob(big: true), FindJob(when: .week)] {
+            var ok: Bool?
+            Task { if case .failed(let t) = await j.run() { ok = !t.contains("Spotlight") } else { ok = true } }
+            wait(20) { ok != nil }
+            check(ok == true, "Spotlight understands: \(j.title)")
+        }
+        do {
+            let m = FileManager.default, box = m.temporaryDirectory.appendingPathComponent("lily-zip-\(UUID().uuidString)")
+            try? m.createDirectory(at: box.appendingPathComponent("-odd name"), withIntermediateDirectories: true)
+            try? Data("hello".utf8).write(to: box.appendingPathComponent("-odd name/a.txt")); try? Data("x".utf8).write(to: box.appendingPathComponent("$(b).txt"))
+            var why: [String?] = []
+            Task {
+                why.append(await Files.zip([box.appendingPathComponent("-odd name"), box.appendingPathComponent("$(b).txt")], to: box.appendingPathComponent("out.zip")))
+                why.append(await Files.unzip(box.appendingPathComponent("out.zip"), to: box.appendingPathComponent("out")))
+            }
+            wait(20) { why.count == 2 }
+            check(why == [nil, nil] && (try? String(contentsOf: box.appendingPathComponent("out/-odd name/a.txt"), encoding: .utf8)) == "hello" && m.fileExists(atPath: box.appendingPathComponent("out/$(b).txt").path), "zipped and unzipped: \(why)")
+            try? m.removeItem(at: box)
+        }
+        check(Eyedropper.hex(NSColor(srgbRed: 1, green: 0.5, blue: 0, alpha: 1)) == "#FF8000", "the code of a color")
         check(CheckRunner.make(String(repeating: "x", count: 5000)) == nil, "too long for a code")
         for j in [CheckJob.storage, .busy(memory: true), .busy(memory: false), .uptime] {
             var said: String?

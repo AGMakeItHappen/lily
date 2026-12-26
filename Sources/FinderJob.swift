@@ -6,7 +6,7 @@ enum FinderJob: Hashable {
     case latest(String, show: Bool)
     case recent
     case newFolder(String, String)
-    case move(String), copy(String), rename(String), trash, size, putBack
+    case move(String), copy(String), rename(String), trash, size, putBack, zip, unzip
 
     static func parse(_ text: String) -> FinderJob? {
         func groups(_ p: String) -> [String]? { Interpreter.groups(p, text) }
@@ -29,6 +29,8 @@ enum FinderJob: Hashable {
         if let g = groups("rename \(this) (?!(?:window|app|tab|note|list)\\b)(?:to |as |into )?(.+)") { return .rename(g[1]) }
         if groups("(?:trash|bin|throw away|throw out|delete|remove) (?:this|that|these|those|the selected) (?:files?|folders?|items?|documents?|pictures?|photos?)|(?:move|put|throw) \(this) (?:to|in|into) (?:the )?(?:trash|bin)|trash \(this)") != nil { return .trash }
         if groups("how (?:big|large) (?:is|are) \(this)|(?:what(?:'s| is) the )?size of \(this)") != nil { return .size }
+        if groups("(?:zip|compress|archive)(?: up)? \(this)|make (?:a )?zip (?:of|from) \(this)") != nil { return .zip }
+        if groups("(?:unzip|extract|uncompress|decompress|unpack) \(this)") != nil { return .unzip }
         if groups("put (?:it|them|that|this|the files?) back|undo (?:the |that |my )?(?:move|rename|renaming|moving)|move (?:it|them|that) back") != nil { return .putBack }
         return nil
     }
@@ -52,6 +54,8 @@ enum FinderJob: Hashable {
         case .rename(let n): return "Rename the selected file to \u{201C}\(n)\u{201D}"
         case .trash: return "Put the selected files in the Trash"
         case .size: return "See how big the selected files are"
+        case .zip: return "Zip the selected files"
+        case .unzip: return "Unzip the selected file"
         case .putBack: return "Put the files back where they were"
         }
     }

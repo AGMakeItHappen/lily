@@ -218,14 +218,14 @@ enum Runner {
 
     /// With `limit`, a command still running after that many seconds is stopped.
     nonisolated static func process(_ path: String, _ arguments: [String], limit: Double? = nil,
-                                            environment extra: [String: String] = [:]) async -> (Int32, String) {
+                                            environment extra: [String: String] = [:], folder: String? = nil) async -> (Int32, String) {
         await withCheckedContinuation { done in
             DispatchQueue.global(qos: .userInitiated).async {
                 let p = Process(), pipe = Pipe()
                 p.executableURL = URL(fileURLWithPath: path)
                 p.arguments = arguments
                 p.environment = ProcessInfo.processInfo.environment.merging(extra) { $1 }
-                p.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
+                p.currentDirectoryURL = folder.map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser
                 p.standardOutput = pipe
                 p.standardError = pipe
                 p.standardInput = FileHandle.nullDevice

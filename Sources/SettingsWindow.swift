@@ -74,6 +74,7 @@ final class SettingsState: ObservableObject {
     @Published var editing = false
     @Published var name = ""
     @Published var phrases = ""
+    @Published var app = ""
     @Published var steps: [DraftStep] = []
     @Published var note = ""
 
@@ -139,6 +140,7 @@ final class SettingsState: ObservableObject {
         name = c.command.name
         phrases = c.command.phrases.joined(separator: "\n")
         blanks = (c.command.blanks ?? []).joined(separator: ", ")
+        app = c.command.app ?? ""
         steps = c.command.steps.map { DraftStep(kind: $0.kind, value: $0.value, clicks: $0.clicks) }
         note = ""
     }
@@ -149,6 +151,7 @@ final class SettingsState: ObservableObject {
         editing = true
         name = ""
         phrases = ""
+        app = ""
         steps = [DraftStep(kind: .openApp, value: "")]
         blanks = ""
         note = ""
@@ -162,7 +165,7 @@ final class SettingsState: ObservableObject {
         guard !kept.isEmpty else { note = "Add at least one step and fill it in."; return }
         let names = blanks.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         let command = Command(name: title, phrases: list.isEmpty ? [title.lowercased()] : list,
-                              steps: kept.map { Step(kind: $0.kind, value: $0.kind == .click ? "" : $0.value, clicks: $0.kind == .click ? $0.clicks : nil) }, blanks: names.isEmpty ? nil : names)
+                              steps: kept.map { Step(kind: $0.kind, value: $0.kind == .click ? "" : $0.value, clicks: $0.kind == .click ? $0.clicks : nil) }, blanks: names.isEmpty ? nil : names, app: app.trimmingCharacters(in: .whitespaces).isEmpty ? nil : app.trimmingCharacters(in: .whitespaces))
         do {
             let saved = try store.save(command, file: file)
             ScriptApproval.mark(saved, imported: false)
@@ -487,6 +490,8 @@ struct SettingsView: View {
                         heading("Keywords: what you type or say, one per line")
                         TextEditor(text: $state.phrases).font(look.font(13)).scrollContentBackground(.hidden).padding(4).frame(height: 70 * k).fieldBox()
                         hint("Write {query} where extra words go, for example \u{201C}wiki {query}\u{201D}, then use {query} in a step. Write a name such as {person} in a step to be asked for it first.")
+                        heading("Only in this app (leave empty for every app)")
+                        TextField("Safari", text: $state.app)
                         heading("What happens, in order")
                         ForEach($state.steps) { $step in stepRow($step) }
                         if state.steps.contains(where: { $0.kind == .shell }) {

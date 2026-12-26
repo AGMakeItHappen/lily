@@ -53,6 +53,8 @@ enum Ability: Hashable {
     case routine(RoutineJob)
     case later(LaterJob)
     case check(CheckJob)
+    case find(FindJob)
+    case color
     case watch(WatchJob)
     case paste(PasteJob)
     case reminders(ReminderJob)
@@ -118,6 +120,8 @@ enum Ability: Hashable {
         case .words(let j): return j.title
         case .later(let j): return j.title
         case .check(let j): return j.title
+        case .find(let j): return j.title
+        case .color: return "Pick a color from the screen"
         case .watch(let j): return j.title
         case .paste(.plain): return "Paste without the formatting"
         case .paste(.older(let n)): return n == 2 ? "Paste what you copied before that" : "Paste what you copied \(n - 1) times before"
@@ -176,6 +180,8 @@ enum Ability: Hashable {
         case .words: return "For whatever I hear wrong"
         case .later: return "While Lily is open"
         case .check: return "This Mac"
+        case .find: return "On this Mac"
+        case .color: return "Copies its code"
         case .watch: return "While Lily is open"
         case .paste: return "Into the app in front"
         case .reminders: return "Reminders"
@@ -235,6 +241,8 @@ enum Ability: Hashable {
         case .words: return "ear"
         case .later, .wait: return "clock.arrow.circlepath"
         case .check(.storage): return "internaldrive"
+        case .find: return "doc.text.magnifyingglass"
+        case .color: return "eyedropper"
         case .watch(.battery): return "battery.75percent"
         case .watch: return "eye"
         case .paste: return "doc.on.clipboard"
@@ -305,6 +313,8 @@ enum Ability: Hashable {
         if let j = WatchJob.parse(text) { return .watch(j) }
         if let j = PasteJob.parse(text) { return .paste(j) }
         if let e = SpokenEmoji.parse(text) { return .type(e) }
+        if said("(?:pick|get|copy|grab|choose) (?:a |the |this |that )?colou?r(?: from (?:the |my )?screen)?|(?:open |show )?(?:the )?colou?r picker|(?:what|which) colou?r is (?:this|that|it)|eyedropper") { return .color }
+        if let j = FindJob.parse(text) { return .find(j) }
         if let j = SoundJob.parse(text) { return .sound(j) }
         if let j = PeopleJob.parse(text) { return .people(j) }
         let other = "(?:everything|every app|all(?: (?:the |my )?(?:other )?(?:apps|windows))?|(?:the )?other apps|the others)"
@@ -620,8 +630,25 @@ struct Teaching: Hashable {
     var steps: [Step]
     /// What it will do, to show before it is learned.
     var meaning: String
+    /// The app it is for, or every app.
+    var app: String? = nil
 
-    static func parse(_ text: String, _ i: Interpreter) -> Teaching? {
+    static func parse(_ raw: String, _ i: Interpreter) -> Teaching? {
+        var text = raw, only: String?
+        // "In Safari, when I say done, close the tab", "when I'm in Safari and I say done\u{2026}"
+        if let g = Interpreter.groups("(?:in|only in|inside) (.+?),? (when(?:ever)? i say .+)|(?:when(?:ever)?|if|while) i(?:'m| am) (?:in|using) (.+?),? (?:and )?(?:when )?(i say .+)", raw) {
+            guard let a = i.matches(g[1] + g[3], in: i.apps, atLeast: 90).first?.0 else { return nil }
+            only = a.name
+            text = g[2] + (g[4].isEmpty ? "" : "when " + g[4])
+        }
+        guard var t = plainly(text, i) else { return nil }
+        // "When I say done in Safari, close the tab"
+        if only == nil, let g = Interpreter.groups("(.+) in (.+)", t.phrase), let a = i.matches(g[2], in: i.apps, atLeast: 100).first?.0 { t.phrase = g[1]; only = a.name }
+        t.app = only
+        return t
+    }
+
+    private static func plainly(_ text: String, _ i: Interpreter) -> Teaching? {
         if let g = Interpreter.groups("(?:when(?:ever)?|if|every time) i say (.+)", text) { return cut(g[1], i) }
         if let g = Interpreter.groups("(?:make|create|add|new) (?:me )?(?:a )?(?:new )?command (?:called |named |for )?(.+?) (?:that|which|to) (.+)", text) { return make(g[1], g[2], i) }
         if let g = Interpreter.groups("(?:learn|remember) that (.+?) means (.+)", text) { return make(g[1], g[2], i) }
@@ -665,7 +692,7 @@ struct Teaching: Hashable {
         }
     }
 
-    var command: Command { Command(name: phrase.prefix(1).uppercased() + phrase.dropFirst(), phrases: [phrase], steps: steps) }
+    var command: Command { Command(name: phrase.prefix(1).uppercased() + phrase.dropFirst() + (app.map { " in \($0)" } ?? ""), phrases: [phrase], steps: steps, app: app) }
 }
 
 /// "100 dollars in euros"
@@ -975,7 +1002,7 @@ enum Guide {
         ("fix the grammar", "Corrects the selected text", "typing writing editing selected text grammar spelling"), ("make this more polite", "Or shorter, simpler, friendlier, formal", "typing writing editing selected text"), ("summarize this", "The selected text, or the whole page", "reading selected text writing page article internet"), ("what does this page say about prices", "Answers from the page in front", "reading page article internet questions"), ("read this page", "Out loud", "reading page article internet"), ("how long is this article", "In words and minutes", "reading page article internet"), ("write an email to my boss saying I'm sick today", "A draft to copy", "writing email message draft"), ("read this to me", "Reads the selected text aloud", "reading selected text words"), ("make this uppercase", "Changes the selected text", "typing writing editing selected text"), ("translate this to French", "Translates the selected text", "selected text words language"),
         ("note call the bank on Monday", "Keeps a note", "notes writing lists remember"), ("add milk and eggs to my shopping list", "Any list you like", "lists shopping notes remember"), ("what's on my shopping list", "Shows or reads it", "lists shopping"),
         ("clipboard", "What you copied, once switched on", "clipboard editing"), ("emoji heart", "Finds an emoji", "typing words"), ("copy text from screen", "Reads text in pictures", "screen clipboard"), ("flip a coin", "Heads or tails", "fun chance"),
-        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("switch to my headphones", "Or the speakers, or any other by name", "sound music headphones speakers airpods"), ("text Anna I'm running late", "Finds people in your contacts. You send it yourself", "message people contacts"), ("email Anna about lunch", "Also \u{201C}call Anna\u{201D} and \u{201C}FaceTime Anna\u{201D}", "mail people contacts"), ("close everything except Notes", "Or \u{201C}hide everything else\u{201D}", "apps windows"), ("when is sunset", "And sunrise, for any city", "weather sun time"), ("what are my reminders", "What is due and what isn't, and Return ticks one off", "reminders tasks"), ("what did you say", "Says the last answer again", "voice replies"), ("tell me when the battery is at 80", "Or when it's full, or low", "battery mac warnings"), ("tell me when my download is finished", "Watches your Downloads folder", "files downloads"), ("heart emoji", "Any emoji by name, also while you dictate", "typing dictation emoji"), ("paste without formatting", "Or \u{201C}paste the second last thing\u{201D}", "clipboard typing"), ("why is my mac slow", "What keeps it busy right now", "mac cpu memory processor"), ("how much storage is left", "On this Mac", "mac disk space files"), ("scan the qr code", "On the screen, and shows where it leads", "screen codes"), ("make a qr code for example.com", "To open something on your phone", "codes phone"), ("make a strong password", "Copied, and left out of the clipboard history", "clipboard password"), ("go to sleep in 30 minutes", "Any command, later", "time commands automatic later mac sleep"), ("next song 3 times", "Repeats a command", "commands music playing"), ("every weekday at 9 open Notes", "Does it by itself, at that time", "routines time commands automatic every day"), ("every day at 3 remind me to drink water", "Says it out loud", "routines time reminders automatic every day"), ("routines", "What runs by itself", "routines commands automatic"), ("say dinner is ready", "Out loud", "lily voice speak"), ("when you hear motion, I mean Notion", "Corrects a word I hear wrong", "lily voice words hearing teach"), ("learn the word Kubernetes", "So that I listen for it", "lily voice words hearing teach"), ("run my good night shortcut", "Anything from Apple's Shortcuts app", "apple shortcuts home lights commands apps"), ("show my shortcuts", "The ones you have", "apple shortcuts commands"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check permissions", "What works, what doesn't and how to fix it", "lily help permissions microphone"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
+        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("in Safari, when I say done, close the tab", "A command for one app only", "commands own teach apps"), ("find documents about taxes", "By what is in them, not only the name", "files search"), ("find photos from yesterday", "Or PDFs, videos, songs and more, by when", "files search"), ("find large files", "What takes up the space", "files storage disk"), ("zip these files", "What is selected in the Finder, and \u{201C}unzip this\u{201D}", "files folders"), ("pick a color", "Anywhere on the screen, and copies its code", "screen design"), ("switch to my headphones", "Or the speakers, or any other by name", "sound music headphones speakers airpods"), ("text Anna I'm running late", "Finds people in your contacts. You send it yourself", "message people contacts"), ("email Anna about lunch", "Also \u{201C}call Anna\u{201D} and \u{201C}FaceTime Anna\u{201D}", "mail people contacts"), ("close everything except Notes", "Or \u{201C}hide everything else\u{201D}", "apps windows"), ("when is sunset", "And sunrise, for any city", "weather sun time"), ("what are my reminders", "What is due and what isn't, and Return ticks one off", "reminders tasks"), ("what did you say", "Says the last answer again", "voice replies"), ("tell me when the battery is at 80", "Or when it's full, or low", "battery mac warnings"), ("tell me when my download is finished", "Watches your Downloads folder", "files downloads"), ("heart emoji", "Any emoji by name, also while you dictate", "typing dictation emoji"), ("paste without formatting", "Or \u{201C}paste the second last thing\u{201D}", "clipboard typing"), ("why is my mac slow", "What keeps it busy right now", "mac cpu memory processor"), ("how much storage is left", "On this Mac", "mac disk space files"), ("scan the qr code", "On the screen, and shows where it leads", "screen codes"), ("make a qr code for example.com", "To open something on your phone", "codes phone"), ("make a strong password", "Copied, and left out of the clipboard history", "clipboard password"), ("go to sleep in 30 minutes", "Any command, later", "time commands automatic later mac sleep"), ("next song 3 times", "Repeats a command", "commands music playing"), ("every weekday at 9 open Notes", "Does it by itself, at that time", "routines time commands automatic every day"), ("every day at 3 remind me to drink water", "Says it out loud", "routines time reminders automatic every day"), ("routines", "What runs by itself", "routines commands automatic"), ("say dinner is ready", "Out loud", "lily voice speak"), ("when you hear motion, I mean Notion", "Corrects a word I hear wrong", "lily voice words hearing teach"), ("learn the word Kubernetes", "So that I listen for it", "lily voice words hearing teach"), ("run my good night shortcut", "Anything from Apple's Shortcuts app", "apple shortcuts home lights commands apps"), ("show my shortcuts", "The ones you have", "apple shortcuts commands"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check permissions", "What works, what doesn't and how to fix it", "lily help permissions microphone"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
     ]
 
     /// The examples about something, the closest first. Without a topic, one of each kind.

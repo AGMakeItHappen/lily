@@ -50,7 +50,7 @@ enum FileRunner {
                 }
                 defer { last = [] }
                 return .done("Put \(named(last.map(\.from))) back")
-            case .move, .copy, .rename, .trash, .size: break
+            case .move, .copy, .rename, .trash, .size, .zip, .unzip: break
             }
             let files = try await selected().get()
             switch job {
@@ -77,11 +77,39 @@ enum FileRunner {
                 }
                 last = gone
                 return .done("\(named(files)) is in the Trash. Say \u{201C}put it back\u{201D} to undo that".replacingOccurrences(of: "files is", with: "files are"))
+            case .zip:
+                let folder = files[0].deletingLastPathComponent()
+                guard files.allSatisfy({ $0.deletingLastPathComponent() == folder }) else { return .failed("Select files from one folder") }
+                let to = Files.free((files.count == 1 ? files[0].deletingPathExtension().lastPathComponent : "Archive") + ".zip", in: folder)
+                guard let why = await Files.zip(files, to: to) else { return .done("Made \(to.lastPathComponent)") }
+                return .failed("It couldn't be zipped: \(why)")
+            case .unzip:
+                guard files.count == 1, files[0].pathExtension.lowercased() == "zip" else { return .failed("Select one zip file") }
+                let to = Files.free(files[0].deletingPathExtension().lastPathComponent, in: files[0].deletingLastPathComponent())
+                guard let why = await Files.unzip(files[0], to: to) else { NSWorkspace.shared.activateFileViewerSelecting([to]); return .done("Unpacked into \(to.lastPathComponent)") }
+                return .failed("It couldn't be unpacked: \(why)")
             case .size:
                 let bytes = await Task.detached { Files.size(files) }.value
                 return .done("\(named(files)): \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))")
             default: return .done("")
             }
         } catch let p as Files.Problem { return .failed(p.text) } catch { return .failed(error.localizedDescription) }
+    }
+}
+
+extension Files {
+    /// Nil once it worked. Names go to the program as they are, never through a shell.
+    @MainActor
+    static func zip(_ files: [URL], to: URL) async -> String? {
+        let old = files[0].deletingLastPathComponent()
+        let (code, text) = await Runner.process("/usr/bin/zip", ["-r", "-q", "-y", to.path, "--"] + files.map(\.lastPathComponent), limit: 300, folder: old.path)
+        if code != 0 { try? FileManager.default.removeItem(at: to) }
+        return code == 0 ? nil : String(text.prefix(200))
+    }
+    /// Into a new folder of its own, so nothing that is there already can be written over.
+    @MainActor
+    static func unzip(_ file: URL, to: URL) async -> String? {
+        let (code, text) = await Runner.process("/usr/bin/ditto", ["-x", "-k", file.path, to.path], limit: 300)
+        return code == 0 ? nil : String(text.prefix(200))
     }
 }

@@ -2,6 +2,19 @@
 
 Every change to Lily, newest first.
 
+## 2.5 (26 December 2026)
+
+New:
+
+- **Commands for one app.** `in Safari, when I say done, close the tab`. The same word can do something else in another app. The command editor has a field for it too.
+- **Finding files by what is in them.** `find documents about taxes`, `find pdfs about taxes from last week`, `find photos from yesterday`, `find large files`.
+- **Zipping.** `zip these files` and `unzip this` work on what is selected in the Finder, and never write over anything.
+- **Picking a color.** `pick a color` from anywhere on the screen copies its code.
+
+Fixed:
+
+- A long sentence with many "and"s could freeze the bar for seconds, or minutes. It now takes less than a tenth of a second.
+
 ## 2.4 (26 December 2026)
 
 New:

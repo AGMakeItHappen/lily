@@ -114,7 +114,7 @@ final class BarModel: ObservableObject {
         store.reload()
         settings = store.settings
         interpreter = Interpreter(apps: AppCatalog.installed(), running: AppCatalog.running(),
-                                  commands: store.commands, settings: store.settings)
+                                  commands: store.commands, settings: store.settings, front: { Thread.isMainThread ? MainActor.assumeIsolated { GuardedInput.frontApp()?.localizedName ?? "" } : "" })
         if !showingFiles { suggestions = interpreter.suggestions(text) }
         if let p = store.problems.first { show("Problem in \(p)", error: true) }
     }
@@ -468,7 +468,7 @@ final class BarModel: ObservableObject {
 
     func learn(_ t: Teaching) -> Outcome {
         let key = Interpreter.squash(t.phrase)
-        let old = store.commands.first { c in (c.command.phrases + [c.command.name]).contains { Interpreter.squash($0) == key } }
+        let old = store.commands.first { c in c.command.app == t.app && (c.command.phrases + [c.command.name]).contains { Interpreter.squash($0) == key } }
         if let old {
             guard Runner.confirm("Change what \u{201C}\(t.phrase)\u{201D} does?", "You already have a command for that, called \(old.command.name). It will do this instead: \(t.meaning).", button: "Change") else { return .done("Kept \(old.command.name)") }
         }
@@ -476,7 +476,7 @@ final class BarModel: ObservableObject {
         if let old { c.name = old.command.name; c.phrases = old.command.phrases }
         do { _ = try store.save(c, file: old?.file) } catch { return .failed("Couldn't save it: \(error.localizedDescription)") }
         refresh()
-        return .done("Learned \u{201C}\(t.phrase)\u{201D}: \(t.meaning)")
+        return .done("Learned \u{201C}\(t.phrase)\u{201D}\(t.app.map { " for \($0)" } ?? ""): \(t.meaning)")
     }
 
     // MARK: Deleting a command

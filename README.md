@@ -99,6 +99,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `tell me when the battery is at 80` / `warn me when the battery is low` / `tell me when my download is finished` | Speaks up when it happens |
 | `heart emoji` / `insert a thumbs up emoji` | Any emoji by name, also in the middle of dictation, on Intel Macs too |
 | `paste without formatting` / `paste the second last thing` | Pastes something other than the last thing as it is |
+| `find documents about taxes` / `find photos from yesterday` / `find large files` | Searches your files by what is in them, kind, date or size |
+| `zip these files` / `unzip this` | What is selected in the Finder |
+| `pick a color` | From anywhere on the screen. Copies its code |
 | `why is my mac slow` / `what's using my memory` / `how much storage is left` / `what's my ip address` / `uptime` | How the Mac is doing |
 | `scan the qr code` / `make a qr code for example.com` | Reads one on the screen and shows where it leads before opening it, or makes one for your phone |
 | `make a strong password` / `make a password with 32 characters` | Copied, never shown, and left out of the clipboard history |
@@ -145,6 +148,8 @@ a guess: say "my eyes hurt from this screen" and it asks whether you meant `brig
 Say it: "When I say *movie night*, volume 60 and open Netflix." From then on "movie night" does that. Anything Lily understands can go in, and saying it
 again with something else changes it.
 
+For one app only: "In Safari, when I say *done*, close the tab." While another app is in front, "done" keeps its usual meaning.
+
 Or type `new command`. Give it a name, the words that start it, and the steps it should do. Each command is one small file in
 `~/Library/Application Support/Lily/Commands`, so you can share it. Import shows what is inside before adding anything.
 
@@ -183,7 +188,7 @@ Settings > Automatic has keyboard shortcuts for commands, routines that run at a
   only when you say `check for updates`.
 
 **Permissions** are asked for only when something needs them: Microphone and Speech Recognition for talking, Accessibility for clicking, typing, scrolling and
-moving windows, Screen Recording for finding words on the screen, Calendar and Reminders for those. On macOS 27.3 and later, clicking uses
+moving windows, Screen Recording for finding words on the screen, Calendar, Reminders and Contacts for those. On macOS 27.3 and later, clicking uses
 System & App Protection Override instead, which is broader: macOS warns that it can reach data in other apps. Skip it if you don't use clicks.
 
 Typed terminal commands run on Return. Spoken ones only appear and wait for you. Lily asks first about sudo, rm, disk tools and downloads that run
