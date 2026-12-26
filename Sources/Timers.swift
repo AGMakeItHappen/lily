@@ -49,6 +49,7 @@ final class Timers: ObservableObject {
     private func check() {
         let now = Date(), over = items.filter { $0.paused == nil && $0.end <= now }
         items.removeAll { t in over.contains { $0.id == t.id } }
+        lastRung = over.last ?? lastRung
         for t in over { ring(t, now.timeIntervalSince(t.end) > 60) }
         schedule()
     }
@@ -65,6 +66,7 @@ final class Timers: ObservableObject {
     private func sound(_ times: Int) {
         rings += 1
         let mine = rings
+        ringsUntil = Date().addingTimeInterval(Double(times) * 1.6)
         for n in 0..<times {
             DispatchQueue.main.asyncAfter(deadline: .now() + Double(n) * 1.6) { [weak self] in
                 MainActor.assumeIsolated { if self?.rings == mine { NSSound(named: "Glass")?.play() } }
@@ -72,7 +74,12 @@ final class Timers: ObservableObject {
         }
     }
     /// Anything you say or type ends the ringing.
-    func quiet() { rings += 1 }
+    func quiet() {
+        if Date() < ringsUntil { silenced = Date() }
+        ringsUntil = .distantPast
+        rings += 1
+    }
+    private var ringsUntil = Date.distantPast, silenced = Date.distantPast, lastRung: Item?
 
     private func choose(_ name: String, _ verb: String, _ make: (String) -> TimerRequest) -> (Item?, Outcome) {
         if items.isEmpty { return (nil, .failed("No timer is running")) }
@@ -121,7 +128,14 @@ final class Timers: ObservableObject {
             guard let p = t.paused else { return .done("It is already running") }
             change(t.id) { $0.end = Date().addingTimeInterval(p); $0.paused = nil }
             return .done("\(Span.words(p)) left on the \(t.title)")
+        case .howLong: return .failed("For how long? Say \u{201C}timer 5 minutes\u{201D}, or \u{201C}10 minute pasta timer\u{201D}")
+        case .snooze(let s):
+            guard let old = lastRung else { return .failed("Nothing has rung yet") }
+            items.append(Item(name: old.name, end: Date().addingTimeInterval(s), isAlarm: old.isAlarm)); sort()
+            return .done("I'll ring again in \(Span.words(s))")
         case .stop(let n):
+            // The one that was ringing is meant, and it is quiet already.
+            if n.isEmpty, Date().timeIntervalSince(silenced) < 2 { return .done("Stopped") }
             let (t, answer) = choose(n, "stop") { .stop($0) }
             guard let t else { return answer }
             stop(t.id)

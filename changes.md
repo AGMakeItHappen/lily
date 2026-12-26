@@ -2,6 +2,25 @@
 
 Every change to Lily, newest first.
 
+## 1.6 (26 December 2026)
+
+New:
+
+- **Several commands in one sentence.** `open Notes then set a timer for 5 minutes`, `volume 30 and dark mode`, `mute, left half and lock`.
+- **Editing by voice.** `replace hello with goodbye`, `select the last 3 words`, `select this paragraph`, `delete the last 2 words`, `go to the end of the line`,
+  `go after hello`. Also `bold`, `italic`, `indent` and `save as`.
+- **Spelling.** `spell capital s a m` types letters one by one, also with Alpha, Bravo, Charlie. `how do you spell necessary` shows and says them.
+- **Switch back.** Goes to the app you used before this one.
+- **Words Lily hears wrong.** `when you hear motion, I mean Notion` corrects it from then on, and `learn the word Kubernetes` makes Lily listen for it. You find them
+  in Settings > Names and searches.
+
+Better:
+
+- Over 40 everyday sentences that meant nothing before: `cancel`, `turn off the screen`, `snooze`, `set an alarm for tomorrow morning at 7`, `what's 15 squared`,
+  `how many ounces in a pound`, `open the trash`, `read me the news`, `quit this app`, `hide the other apps`.
+- The name of an app or website by itself opens it: "Lily, Netflix".
+- What you spell, replace or have written is left out of the command history, like typed text already was.
+
 ## 1.5 (26 December 2026)
 
 New:

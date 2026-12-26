@@ -76,6 +76,10 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `menu export as PDF` / `choose Save As from the File menu` | Finds a command in the menus of the app in front and chooses it |
 | `read this to me` / `translate this to French` / `define this` / `how many words is this` | Works with the text you selected. Open Lily to stop the reading |
 | `make this uppercase` / `make this title case` | Changes the selected text |
+| `replace hello with goodbye` / `select the last 3 words` / `go to the end of the line` / `delete the word very` | Edits what you are writing |
+| `spell capital s a m` / `how do you spell necessary` | Types letter by letter, or shows and says the letters |
+| `switch back` | The app you used before this one |
+| `when you hear motion, I mean Notion` / `learn the word Kubernetes` / `my words` | Corrects words Lily hears wrong |
 | `fix the grammar` / `make this more polite` / `turn this into bullet points` | Rewrites the selected text (needs Apple Intelligence) |
 | `summarize this` / `explain this` / `write an email to my boss saying I'm sick today` | Shows a summary or a draft (needs Apple Intelligence) |
 | `note call the bank` / `add milk and eggs to my shopping list` / `what's on my shopping list` / `take milk off my shopping list` | Notes and lists by any name |
@@ -99,6 +103,8 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 
 **Talking without the name.** After a spoken command Lily listens a few more seconds, so "Lily, open Notes" can be followed by just "new window".
 Only clear commands count then; anything else is ignored. "That's all" ends it, and `follow up off` turns it off.
+
+**Two things at once.** `open Notes then set a timer for 5 minutes`, or `volume 30 and dark mode`. Each part has to be something Lily knows.
 
 **When it isn't sure.** If a sentence means nothing to Lily, it asks where to look, and you just answer. On a Mac with Apple Intelligence it first offers
 a guess: say "my eyes hurt from this screen" and it asks whether you meant `brightness down`. It never runs a guess without your yes.

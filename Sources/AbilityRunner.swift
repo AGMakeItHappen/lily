@@ -8,7 +8,7 @@ enum Abilities {
         let model = BarModel.shared
         // These leave the interface away but are often one of many, so it goes on listening.
         switch a {
-        case .type, .press, .scratch, .pointer, .menu, .menuPath, .place, .halt: model.staysAwayListening = true
+        case .type, .press, .scratch, .pointer, .menu, .menuPath, .place, .halt, .edit, .lastApp: model.staysAwayListening = true
         default: break
         }
         switch a {
@@ -46,6 +46,8 @@ enum Abilities {
         case .list(let l): return Lists.run(l)
         case .place(let p): return await Layouts.place(p)
         case .layout(let l): return await Layouts.run(l)
+        case .edit(let j): return await Editor.run(j)
+        case .lastApp: return await LastApp.shared.back()
         case .write(let j): return await Writer.run(j)
         case .pointer(let m): return await Pointer.shared.run(m)
         case .halt:
@@ -59,6 +61,23 @@ enum Abilities {
         case .ask(let t):
             guard let a = model.interpreter.search(t, in: model.settings.defaultSearch) else { return .failed("No search place is set") }
             return await Runner.run([a], interpreter: model.interpreter).first ?? .done("")
+        case .words(let j):
+            switch j {
+            case .mean(let a, let b):
+                guard model.settings.words.count < Vocabulary.most || model.settings.words[a.lowercased()] != nil else { return .failed("That is as many words as I can keep. Say \u{201C}my words\u{201D} to see them") }
+                model.change { $0.words[a.lowercased()] = b }
+                return .done("When I hear \u{201C}\(a)\u{201D}, I'll take it as \u{201C}\(b)\u{201D}")
+            case .learn(let w):
+                guard model.settings.words.count < Vocabulary.most else { return .failed("That is as many words as I can keep. Say \u{201C}my words\u{201D} to see them") }
+                model.change { $0.words[w.lowercased()] = w }
+                return .done("I'll listen for \u{201C}\(w)\u{201D}")
+            case .forget(let w):
+                let gone = model.settings.words.filter { $0.key == w.lowercased() || $0.value.lowercased() == w.lowercased() }.map(\.key)
+                guard !gone.isEmpty else { return .failed("I haven't learned \u{201C}\(w)\u{201D}") }
+                model.change { s in gone.forEach { s.words[$0] = nil } }
+                return .done("Forgotten")
+            case .show: SettingsWindow.show(tab: 1); return .done("")
+            }
         case .homeCity(let c):
             model.change { $0.homeCity = c }
             return await Sky.answer(WeatherQuestion())

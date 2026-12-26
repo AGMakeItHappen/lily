@@ -44,6 +44,9 @@ enum Ability: Hashable {
     /// Whatever goes on: moving, scrolling, ringing, reading.
     case halt
     case write(WriteJob)
+    case edit(EditJob)
+    case lastApp
+    case words(WordJob)
 
     var title: String {
         switch self {
@@ -77,6 +80,9 @@ enum Ability: Hashable {
         case .pointer(let m): return m.title
         case .halt: return "Stop"
         case .write(let j): return j.title
+        case .edit(let j): return j.title
+        case .lastApp: return "Go back to the last app"
+        case .words(let j): return j.title
         case .ask(let t): return "Search for \u{201C}\(t)\u{201D}"
         case .teach(let t): return "Learn \u{201C}\(t.phrase)\u{201D}"
         }
@@ -105,6 +111,10 @@ enum Ability: Hashable {
         case .pointer(let m): return m.goesOn ? "Say \u{201C}stop\u{201D}, or move the mouse" : "The mouse"
         case .halt: return "Moving, scrolling, ringing, reading"
         case .write: return "Apple Intelligence, on this Mac"
+        case .edit(.letters): return "Letter by letter"
+        case .edit: return "In the text you are writing"
+        case .lastApp: return "The one you used before this"
+        case .words: return "For whatever I hear wrong"
         case .selection(let j): return j == .readClipboard ? "Open Lily to stop" : "Select it first"
         case .ask: return "On the web"
         }
@@ -136,6 +146,9 @@ enum Ability: Hashable {
         case .pointer: return "cursorarrow.motionlines"
         case .halt: return "stop.fill"
         case .write: return "wand.and.stars"
+        case .edit: return "character.cursor.ibeam"
+        case .lastApp: return "arrow.uturn.backward.square"
+        case .words: return "ear"
         case .list(let l): return l == .all ? "list.bullet" : "list.clipboard.fill"
         case .ask: return "magnifyingglass"
         case .again: return "arrow.clockwise"
@@ -145,7 +158,7 @@ enum Ability: Hashable {
 
     /// Whether it may only run by itself when "Let it run scripts and clicks without me" is on.
     var isPowerful: Bool {
-        switch self { case .type, .press, .scratch, .dictate, .menu, .menuPath, .teach, .selection(.change), .pointer, .write: return true; default: return false }
+        switch self { case .type, .press, .scratch, .dictate, .menu, .menuPath, .teach, .selection(.change), .pointer, .write: return true; case .edit(let j): if case .letters = j { return false }; return true; default: return false }
     }
 
     static func parse(_ text: String, _ i: Interpreter, now: Date) -> Ability? {
@@ -162,7 +175,13 @@ enum Ability: Hashable {
         if said("(?:stop|end|finish) (?:dictating|dictation|typing)|dictation off") { return .dictate(false) }
         if let m = MoneyQuestion.parse(text) { return .money(m) }
         if let t = TimerRequest.parse(text) { return .timer(t) }
+        if said("cancel|never ?mind|forget (?:it|that)|go away|nothing") { return .halt }
+        if said("(?:who|what) are you|what(?:'s| is) your name|introduce yourself") { return .guide("") }
+        if said("(?:turn|switch) off (?:the |my )?(?:screen|display|monitor)|(?:screen|display) off|turn (?:the |my )?(?:screen|display) off") { return .mac(.screenOff) }
         if said("stop|halt|freeze|whoa|stop (?:moving|scrolling|ringing|the (?:mouse|pointer|cursor|alarm sound|ringing|noise)|there|now)") { return .halt }
+        if let j = WordJob.parse(text) { return .words(j) }
+        if let j = EditJob.parse(text) { return .edit(j) }
+        if said("(?:go |switch |take me )?back to (?:the |my )?(?:last|previous|other) app|(?:go to |switch to |open )?(?:the |my )?(?:last|previous|other) app|(?:switch|swap) (?:back|apps?)|back to (?:what|where) i was(?: doing)?|go back to (?:what|where) i was(?: doing)?") { return .lastApp }
         if let m = PointerMove.parse(text) { return .pointer(m) }
         if let j = WriteJob.parse(text) { return .write(j) }
         if let j = SelectionJob.parse(text) { return .selection(j) }
@@ -197,7 +216,6 @@ enum Ability: Hashable {
     }
 
     private static let polite = "(?:no |ok |okay )?(?:thanks|thank you|thankyou|cheers)(?: (?:so much|very much|a lot|lily|you))?|(?:no,? )?that'?s (?:all|it|everything)(?: thanks| for now)?"
-    /// Whether this ends a conversation, as an answer to "Anything else?".
     /// Only for sentences that mean nothing else.
     static func question(_ text: String) -> Ability? {
         let t = text.replacingOccurrences(of: "\u{2019}", with: "'")
@@ -206,6 +224,7 @@ enum Ability: Hashable {
             let low = topic.lowercased(), first = low.split(separator: " ").first.map(String.init) ?? ""
             if empty.contains(low) || ["my", "your", "his", "her", "their", "our", "that", "this", "he", "she", "it", "you", "they", "we"].contains(first) { return nil }
             // "the capital of France" is about one fact, which a search answers better.
+            if !g[1].isEmpty, low.range(of: #"\b(?:[a-z]{3,}est|most|best|worst|last|next|current|new|newest)\b"#, options: .regularExpression) != nil { return .ask(text) }
             if !g[1].isEmpty, low.range(of: " (of|in|for|to|when|that|if|on|between|from|than|with) ", options: .regularExpression) != nil { return .ask(text) }
             return .about(topic)
         }
@@ -221,6 +240,7 @@ enum Ability: Hashable {
         return nil
     }
 
+    /// Whether this ends a conversation, as an answer to "Anything else?".
     static func isGoodbye(_ words: String) -> Bool { Interpreter.groups(polite + "|(?:no,? )?(?:nothing(?: else)?|nope|no)|stop(?: listening)?|(?:good ?)?bye|cancel|never ?mind", Interpreter.clean(words)) != nil }
 }
 
@@ -333,6 +353,12 @@ struct KeyChord: Hashable {
 
     /// What people call the everyday shortcuts, which are the same in nearly every Mac app.
     static let everyday: [(said: String, title: String, chord: KeyChord)] = [
+        ("(?:close|quit|exit) (?:this|the current|the front) (?:app|application|program)", "Quit the app in front", command("q")), ("close (?:this|it|that)", "Close the window", command("w")), ("hide (?:the |all )?other(?: app)?s(?: apps)?|hide (?:all |the )?other apps", "Hide the other apps", command("h", .option)),
+        ("indent(?: (?:this|it))?", "Indent", KeyChord(key: .named(48, "Tab"))), ("(?:un-?indent|outdent)(?: (?:this|it))?", "Indent less", KeyChord(key: .named(48, "Tab"), modifiers: .shift)),
+        ("save (?:this |it )?as", "Save as", command("s", .shift)), ("bookmark (?:this|it)(?: page)?|add (?:a )?bookmark", "Bookmark this page", command("d")), ("(?:delete|erase|remove) (?:this|it)|backspace", "Delete", KeyChord(key: .named(51, "Delete"))),
+        ("(?:delete|erase|remove) (?:the )?(?:last|previous) word", "Delete the last word", KeyChord(key: .named(51, "Delete"), modifiers: .option)), ("(?:delete|erase|remove) (?:the |this )?(?:whole )?line", "Delete to the start of the line", KeyChord(key: .named(51, "Delete"), modifiers: .command)),
+        ("(?:make (?:this|it|that) )?bold", "Bold", command("b")), ("(?:make (?:this|it|that) )?italics?", "Italic", command("i")), ("underline(?: (?:this|it|that))?|make (?:this|it|that) underlined", "Underline", command("u")),
+        ("(?:go to )?(?:the )?next window|(?:switch|change) (?:the )?window", "Next window of this app", command("`")), ("close all (?:the |my )?(?:windows|tabs)", "Close all windows of this app", command("w", .option)),
         ("copy(?: (?:that|this|it))?", "Copy", command("c")), ("cut(?: (?:that|this|it))?", "Cut", command("x")), ("paste(?: (?:that|this|it|here))?", "Paste", command("v")),
         ("(?:select|highlight) (?:all|everything)", "Select everything", command("a")), ("undo(?: (?:that|this|it))?", "Undo", command("z")), ("redo(?: (?:that|this|it))?", "Redo", command("z", .shift)),
         ("save(?: (?:that|this|it|the file|the document))?", "Save", command("s")), ("print(?: (?:this|it|the page|the document))?", "Print", command("p")),
@@ -496,7 +522,7 @@ struct WeatherQuestion: Hashable {
         }
         if t.lowercased().hasPrefix("tomorrow's ") { t = String(t.dropFirst(11)); q.day = 1 } else if t.lowercased().hasPrefix("today's ") { t = String(t.dropFirst(8)) }
         let place = "(?: (?:in|for|at) (.+))?"
-        if let g = Interpreter.groups("(?:is it going to rain|is it raining|will it rain|will there be rain|do i need (?:an umbrella|a raincoat|a jacket)|should i (?:take|bring) an umbrella|(?:what(?:'s| is) the )?chance of rain)" + place, t) {
+        if let g = Interpreter.groups("(?:is it going to (?:rain|snow)|is it (?:raining|snowing)|will it (?:rain|snow)|will there be rain|do i need (?:an umbrella|a raincoat|a jacket)|should i (?:take|bring) an umbrella|(?:what(?:'s| is) the )?chance of rain)" + place, t) {
             q.kind = .rain; q.city = g[1].isEmpty ? nil : g[1]; return q
         }
         if let g = Interpreter.groups("(?:show (?:me )?|check |tell me |get )?(?:the |my )?(?:(?:what(?:'s| is|s|ll| will) )?(?:the )?(?:weather|forecast|temperature)(?: forecast| report)?(?: (?:be )?like| be| going to be)?|how(?:'s| is) the weather|how (?:hot|cold|warm) (?:is it|will it be)|is it (?:hot|cold|warm|sunny))" + place, t) {
@@ -541,6 +567,10 @@ enum TimerRequest: Hashable {
     /// An empty name means whichever is running.
     case left(String), add(Double, name: String), pause(String), resume(String), stop(String), stopAll
     case watch(Watch)
+    /// The last one that rang, again in some minutes.
+    case snooze(Double)
+    /// A timer without a time.
+    case howLong
     enum Watch: Hashable { case start, stop, read }
 
     static func parse(_ text: String) -> TimerRequest? {
@@ -571,12 +601,15 @@ enum TimerRequest: Hashable {
         if let g = groups("(?:start|begin|run|reset|restart)(?: (?:the|a|my))? stop ?watch|(stop|end|pause)(?: the| my)? stop ?watch|(stop ?watch|(?:check|read|show(?: me)?|what does)(?: the| my)? stop ?watch(?: say)?|how long has it been)") {
             return .watch(!g[1].isEmpty ? .stop : !g[2].isEmpty ? .read : .start)
         }
+        if let g = groups("snooze(?: (?:it|the alarm|that))?(?: for (\(Span.pattern)))?") { return .snooze(g[1].isEmpty ? 540 : Span.parse(g[1]) ?? 540) }
+        if groups("(?:set|start|create|make)(?: up)? (?:a |an |another |the )?(?:new )?timer|(?:new )?timer") != nil { return .howLong }
         if let g = groups("(?:cancel|stop|clear|delete|end|turn off|remove) (?:the |my )?(?:(.+?) )??(?:timer|alarm)") { return .stop(name(g[1])) }
         return nil
     }
 
     private static func time(_ t: String, morning: Bool) -> (Int, Int)? {
-        let day = "(?: (?:in the )?(morning|afternoon|evening)| (?:tonight|tomorrow|today)| tomorrow morning)?"
+        let day = "(?:(?: (?:today|tomorrow|this))?(?: (?:in the )?(morning|afternoon|evening))?(?: (?:tonight|tomorrow|today))?)"
+        if let g = Interpreter.groups("(tomorrow morning|tomorrow evening|tomorrow|today|tonight|this evening) (?:at )?(.+)", t) { return time(g[2] + (g[1].lowercased().contains("morning") ? " in the morning" : g[1].lowercased().contains("evening") || g[1].lowercased() == "tonight" ? " in the evening" : ""), morning: morning) }
         if Interpreter.groups("(?:noon|midday)", t) != nil { return (12, 0) }
         if Interpreter.groups("midnight", t) != nil { return (0, 0) }
         guard let g = Interpreter.groups("([0-9]{1,2}|[a-z]+)(?:[:. ]([0-9]{2}))?(?: o'?clock)? ?(?:([ap])\\.?m\\.?)?" + day, t), let h = Int(g[1]) ?? SpokenNumber.parse(g[1]), h < 24, let m = g[2].isEmpty ? 0 : Int(g[2]), m < 60 else { return nil }
@@ -598,6 +631,8 @@ enum TimerRequest: Hashable {
         case .alarm(let h, let m, _):
             let t = TimerRequest.next(h, m, after: Date()).map { Reminder(title: "", date: $0).when() } ?? ""
             return "Set an alarm for \(t.prefix(1).lowercased() + t.dropFirst())"
+        case .snooze(let s): return "Ring again in \(Span.words(s))"
+        case .howLong: return "Start a timer"
         case .left(let n): return n.isEmpty ? "Show the time left" : "Show the time left on \(the(n))"
         case .add(let s, let n): return "Add \(Span.words(s)) to \(the(n))"
         case .pause(let n): return "Pause \(the(n))"
@@ -624,7 +659,7 @@ enum MacSwitch: Hashable {
     case dark(Bool?)
     /// Seconds, or nothing for as long as Lily is open.
     case awake(Double?), rest
-    case emptyTrash, restart, shutDown, logOut, screenSaver, eject
+    case emptyTrash, restart, shutDown, logOut, screenSaver, eject, screenOff
     case wifi(Bool)
 
     /// Whether it could lose something, so it asks first.
@@ -664,6 +699,7 @@ enum MacSwitch: Hashable {
         case .shutDown: return "Shut down this Mac"
         case .logOut: return "Log out"
         case .screenSaver: return "Start the screen saver"
+        case .screenOff: return "Turn the screen off"
         case .eject: return "Eject all external disks"
         case .wifi(let on): return "Turn Wi-Fi \(on ? "on" : "off")"
         }
@@ -677,6 +713,7 @@ enum MacSwitch: Hashable {
         case .restart: return "arrow.triangle.2.circlepath"
         case .shutDown, .logOut: return "power"
         case .screenSaver: return "sparkles.tv"
+        case .screenOff: return "display"
         case .eject: return "eject.fill"
         case .wifi(let on): return on ? "wifi" : "wifi.slash"
         }
@@ -715,7 +752,8 @@ enum Guide {
         ("open youtube", "Opens a website", "websites internet open"), ("search cute cats", "Searches the web", "search internet google"), ("search wikipedia for foxes", "Searches in one place", "search internet"), ("videos about origami", "Shows videos here", "search youtube videos"), ("images of cats", "Finds pictures", "search internet pictures"),
         ("find resume", "Finds files by name", "search files documents"), ("open downloads", "Opens a folder", "files folders open"),
         ("show numbers", "Numbers everything you can click", "clicking mouse hands free"), ("show grid", "Click anywhere without a mouse", "clicking mouse hands free"), ("click Save", "Clicks a word on the screen", "clicking mouse hands free"), ("scroll down", "Scrolls the app in front", "scrolling mouse hands free"), ("keep scrolling", "Until you say stop. Also faster and slower", "scrolling mouse hands free reading"), ("move the mouse left 200", "Or up, down and right", "mouse pointer hands free"), ("start moving the mouse up", "Until you say stop", "mouse pointer hands free"), ("drag right 300", "Holds the button on the way", "mouse pointer dragging hands free"),
-        ("menu export as PDF", "Finds a command in the menus", "menus hands free apps"), ("type Hello there", "Types in the app in front", "typing writing keyboard hands free"), ("start dictating", "Types all you say", "typing writing dictation hands free"), ("press command S", "Presses keys", "typing keyboard shortcuts hands free"), ("copy that", "Everyday shortcuts by name", "typing editing keyboard clipboard"), ("undo", "Takes back the last change", "typing editing"),
+        ("menu export as PDF", "Finds a command in the menus", "menus hands free apps"), ("type Hello there", "Types in the app in front", "typing writing keyboard hands free"), ("start dictating", "Types all you say", "typing writing dictation hands free"), ("press command S", "Presses keys", "typing keyboard shortcuts hands free"), ("copy that", "Everyday shortcuts by name", "typing editing keyboard clipboard"), ("replace hello with goodbye", "Changes a word you wrote", "typing writing editing hands free"), ("select the last 3 words", "Also lines and paragraphs", "typing writing editing hands free"), ("delete the last 2 words", "Or go left 5 words", "typing writing editing hands free"), ("spell capital s a m", "Types letter by letter", "typing writing spelling hands free"), ("how do you spell necessary", "Shows and says the letters", "words language spelling"), ("switch back", "Goes to the app you used before", "apps windows switch"),
+        ("undo", "Takes back the last change", "typing editing"),
         ("new tab", "In a browser or Finder", "tabs browser internet"), ("go back", "One page back", "tabs browser internet"),
         ("volume 40", "Sets the volume", "sound volume music"), ("mute", "Silences the Mac", "sound volume music"), ("pause", "Pauses or plays", "sound music playing"), ("next song", "Skips", "sound music playing"), ("play lofi", "Finds music", "sound music spotify playing"), ("what song is this", "Names what Spotify plays", "sound music spotify"),
         ("left half", "Moves the window", "windows screen layout"), ("maximize", "Fills the screen", "windows screen layout"), ("Safari on the left and Notes on the right", "Two apps side by side", "windows screen layout apps"), ("save this layout as work", "Then \u{201C}work layout\u{201D} brings it back", "windows screen layout"), ("left third", "Also two thirds, top and bottom", "windows screen layout"), ("switch window notes", "Finds an open window", "windows"), ("show desktop", "Hides every app", "windows screen"),
@@ -725,7 +763,7 @@ enum Guide {
         ("fix the grammar", "Corrects the selected text", "typing writing editing selected text grammar spelling"), ("make this more polite", "Or shorter, simpler, friendlier, formal", "typing writing editing selected text"), ("summarize this", "What the selected text says, in short", "reading selected text writing"), ("write an email to my boss saying I'm sick today", "A draft to copy", "writing email message draft"), ("read this to me", "Reads the selected text aloud", "reading selected text words"), ("make this uppercase", "Changes the selected text", "typing writing editing selected text"), ("translate this to French", "Translates the selected text", "selected text words language"),
         ("note call the bank on Monday", "Keeps a note", "notes writing lists remember"), ("add milk and eggs to my shopping list", "Any list you like", "lists shopping notes remember"), ("what's on my shopping list", "Shows or reads it", "lists shopping"),
         ("clipboard", "What you copied, once switched on", "clipboard editing"), ("emoji heart", "Finds an emoji", "typing words"), ("copy text from screen", "Reads text in pictures", "screen clipboard"), ("flip a coin", "Heads or tails", "fun chance"),
-        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
+        ("when I say study time, open Notes and Safari", "Teaches me a command", "commands own teach"), ("when you hear motion, I mean Notion", "Corrects a word I hear wrong", "lily voice words hearing teach"), ("learn the word Kubernetes", "So that I listen for it", "lily voice words hearing teach"), ("new command", "Makes one step by step", "commands own"), ("again", "Repeats the last thing", "commands"), ("small mode", "I stay small when you call me", "lily voice"), ("follow up off", "Say my name every time", "lily voice"), ("spoken replies on", "I answer out loud", "lily voice sound"), ("check for updates", "Looks for a newer Lily", "lily"), ("settings", "Names, looks, voice and more", "lily"),
     ].map { Example(say: $0.0, does: $0.1, about: $0.2) }
 
     /// The examples about something, the closest first. Without a topic, one of each kind.
@@ -818,6 +856,7 @@ enum ListRequest: Hashable {
         if let g = groups("(?:(?:make|take|add|write|create|leave)(?: me)? (?:a )?(?:quick |new )?note|note(?: down| to self)?|write down|jot down|new note)(?: that says| saying| that| to)?[:,]? (.+)"), !["app", "book"].contains(g[1].lowercased()) { return .add([tidy(g[1])], notes) }
         if groups("(?:show|read|check|what are|see|list)(?: me)? my notes|my notes") != nil { return .show(notes) }
         if groups("(?:show|read|what are)(?: me)? (?:all )?(?:my |the )lists|my lists") != nil { return .all }
+        if let g = groups("(?:make|create|start) (?:me )?(?:a |an )?(?:new )?(?:list (?:called|named|for) (.+)|(.+?) list)"), g[1] + g[2] != "new" { return .show(name(g[1] + g[2])) }
         if let g = groups("(?:show|read|check|open|see)(?: me)? (?:my|the|our) (.+?) list|(?:what(?:'s| is|s)|is there anything) on (?:my|the|our) (.+?) list|my (.+?) list") { return .show(name(g[1] + g[2] + g[3])) }
         if let g = groups("(?:remove|delete|take|cross|tick|check|strike) (?:off )?(.+?) (?:off |out )?(?:from|of|on|off)? ?(?:my|the|our) (.+?) list") { return .remove(tidy(g[1]), name(g[2])) }
         if let g = groups("(?:remove|delete) (?:the )?(?:note )?(.+?) from (?:my |the )notes|(?:remove|delete) (?:the |my )?note (?:about |called |saying )?(.+)") { return .remove(tidy(g[1] + g[2]), notes) }

@@ -646,6 +646,8 @@ struct Settings: Codable, Equatable {
     var followsUp: Bool = true
     /// Asks the language model of this Mac what an unclear sentence may mean.
     var guesses: Bool = true
+    /// What is heard wrong, in small letters, and what is meant.
+    var words: [String: String] = [:]
     /// For weather without a place.
     var homeCity: String = ""
     /// Called by name, it shows a small bar instead of covering the screen.
@@ -759,6 +761,7 @@ struct Settings: Codable, Equatable {
         startupUnattended = try c.decodeIfPresent(Bool.self, forKey: .startupUnattended) ?? d.startupUnattended
         keepsHistory = try c.decodeIfPresent(Bool.self, forKey: .keepsHistory) ?? d.keepsHistory
         guesses = try c.decodeIfPresent(Bool.self, forKey: .guesses) ?? d.guesses
+        words = try c.decodeIfPresent([String: String].self, forKey: .words) ?? d.words
         homeCity = try c.decodeIfPresent(String.self, forKey: .homeCity) ?? d.homeCity
         followsUp = try c.decodeIfPresent(Bool.self, forKey: .followsUp) ?? d.followsUp
         smallWhenCalled = try c.decodeIfPresent(Bool.self, forKey: .smallWhenCalled) ?? d.smallWhenCalled
@@ -1090,7 +1093,7 @@ struct Interpreter {
         ("close", .close), ("quit", .close), ("exit", .close),
         ("find files named", .find), ("find files", .find), ("find file", .find), ("find", .find),
         ("go to", .visit), ("visit", .visit)]
-    private static let folders = ["downloads": "Downloads", "desktop": "Desktop", "documents": "Documents",
+    private static let folders = ["trash": ".Trash", "bin": ".Trash", "downloads": "Downloads", "desktop": "Desktop", "documents": "Documents",
                                   "movies": "Movies", "music folder": "Music", "pictures": "Pictures"]
 
     // MARK: Text helpers
@@ -1390,20 +1393,63 @@ struct Interpreter {
     /// Turns a sentence into actions, or nil when it isn't an instruction.
     /// The words as they are, and if they mean nothing, the plainest way to say the same.
     func parse(_ raw: String) -> [Action]? {
+        // "open Notes then set a timer": what comes after "then" is another thing to do.
+        if let two = compound(raw, [", and then ", " and then ", ", then ", " then "]) { return two }
         let first = parsePlainly(raw)
         if let first, !first.contains(where: { if case .notFound = $0 { return true }; return false }) { return first }
         for other in Phrasing.others(prepare(raw)) {
             if let a = parsePlainly(other), !a.contains(where: { if case .notFound = $0 { return true }; return false }) { return a }
         }
+        if let two = compound(raw, [", and ", " and ", ", ", " & "]) { return two }
         if let q = Ability.question(Phrasing.strip(prepare(raw))) { return [.tool(.ability(q))] }
         // A guess that led nowhere isn't worth mentioning, but "could you open Blorp" is an order.
         return first ?? parsePlainly(Phrasing.strip(prepare(raw)))
+    }
+
+    /// Two things in one sentence, if both halves mean something by themselves.
+    private func compound(_ raw: String, _ joins: [String]) -> [Action]? {
+        let text = prepare(raw), low = text.lowercased()
+        guard text.count < 300, joins.contains(where: { low.contains($0) }), verbatim(raw) == nil, Teaching.parse(text, self) == nil, customMatch(text) == nil else { return nil }
+        func clear(_ a: [Action]?) -> [Action]? {
+            guard let a, !a.contains(where: {
+                switch $0 {
+                case .notFound, .tool(.ability(.ask)), .tool(.ability(.about)), .tool(.ability(.teach)): return true
+                default: return false
+                }
+            }) else { return nil }
+            return a
+        }
+        for join in joins {
+            var from = text.startIndex
+            while let r = text.range(of: join, options: .caseInsensitive, range: from..<text.endIndex) {
+                from = r.upperBound
+                guard let left = clear(parse(String(text[..<r.lowerBound]))), let right = clear(parse(String(text[r.upperBound...]))) else { continue }
+                // These hold somebody's own words, which may well say "and then".
+                if left.contains(where: {
+                    switch $0 {
+                    case .tool(.remind), .tool(.translate), .tool(.define), .tool(.ability(.list(.add))), .tool(.ability(.write)), .tool(.ability(.type)): return true
+                    default: return false
+                    }
+                }) { continue }
+                return left + right
+            }
+        }
+        return nil
+    }
+
+    /// The name of an app or a website by itself: "Lily, Netflix".
+    func bareName(_ raw: String) -> [Action]? {
+        let text = prepare(raw), key = Interpreter.squash(text)
+        guard key.count > 1, text.split(separator: " ").count <= 4, parse(text) == nil else { return nil }
+        if let app = matches(text, in: apps, atLeast: 100).first?.0 { return [.openApp(app)] }
+        return settings.websites.first { Interpreter.squash($0.key) == key }.flatMap { URL(string: $0.value) }.map { [.openURL($0)] }
     }
 
     private func parsePlainly(_ raw: String) -> [Action]? {
         let text = prepare(raw)
         if text.isEmpty { return nil }
         if let (c, q) = customMatch(text) { return [.runCommand(c, query: q)] }
+        if let j = WordJob.parse(text) { return [.tool(.ability(.words(j)))] }
         if let t = Teaching.parse(text, self) { return [.tool(.ability(.teach(t)))] }
         // These keep every character as it was typed.
         if let t = verbatim(raw) { return [.tool(t)] }
@@ -1566,7 +1612,7 @@ struct Interpreter {
         if said("(?:copy|grab|read|get) (?:the |some )?text (?:from|on|off) (?:the |my )?screen|(?:copy|grab) screen text") { return .screenText }
         if said("(?:show |my |missed )*routines") { return .routines }
         for (word, on) in [("on", true), ("off", false)] where said("(?:turn )?(?:spoken )?replies \(word)|turn \(word) (?:spoken )?replies") { return .speakReplies(on) }
-        if said("stop (?:talking|speaking)|be quiet") { return .stopSpeaking }
+        if said("stop (?:talking|speaking|reading)|be quiet|shut up|hush") { return .stopSpeaking }
         if said("(?:what(?:'s| is|s) the time|what time is it|tell me the time|the time|time)(?: now)?") { return .tellTime }
         if said("(?:what(?:'s| is|s) (?:the date|today'?s date|the day)|what (?:day|date) is it|today'?s date|tell me the date|the date)(?: today)?") { return .tellDate }
         if said("(?:check |show |what(?:'s| is|s) )?(?:the |my )?battery(?: level| percentage| life)?|how much (?:battery|charge)(?: (?:do i have|is))?(?: left)?") { return .battery }
@@ -2555,7 +2601,7 @@ struct CommandHistory: Codable, Equatable {
         !actions.contains {
             guard case .tool(let t) = $0 else { return false }
             switch t {
-            case .terminal, .translate, .passwords, .history, .clearHistory, .ability(.type): return true
+            case .terminal, .translate, .passwords, .history, .clearHistory, .ability(.type), .ability(.edit), .ability(.write): return true
             default: return false
             }
         }

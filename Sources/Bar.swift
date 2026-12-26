@@ -612,7 +612,7 @@ final class BarModel: ObservableObject {
     }
 
     private var hints: [String] {
-        settings.names + store.commands.flatMap { $0.command.phrases.map { $0.replacingOccurrences(of: "{query}", with: "") } }
+        settings.names + settings.words.values.sorted() + store.commands.flatMap { $0.command.phrases.map { $0.replacingOccurrences(of: "{query}", with: "") } }
             + Array(settings.nicknames.keys) + interpreter.apps.map(\.name)
     }
 
@@ -776,7 +776,11 @@ final class BarModel: ObservableObject {
         else { hide() }
     }
 
-    func heard(_ words: String) {
+    func heard(_ said: String) {
+        // Correcting a correction would make it impossible to change one.
+        var isWordJob = false
+        if case .tool(.ability(.words))? = interpreter.parse(said)?.first { isWordJob = true }
+        let words = isWordJob ? said : Vocabulary.fix(said, settings.words)
         listening = false
         spoke = true
         if dictating { dictated(words); return }
@@ -820,6 +824,7 @@ final class BarModel: ObservableObject {
         // unclear sentence asks. The name of an app, said after pressing the button, is clear enough.
         if interpreter.parse(words) == nil {
             var clear = false
+            if let named = interpreter.bareName(words) { run(interpreter.describe(named)); return }
             if !cameFromName, case .openApp? = suggestions.first?.actions.first { clear = true }
             if !clear {
                 let spoken = interpreter.prepare(words), places = suggestions

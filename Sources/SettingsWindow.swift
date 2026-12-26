@@ -80,6 +80,7 @@ final class SettingsState: ObservableObject {
     @Published var nicknames: [Pair] = []
     @Published var websites: [Pair] = []
     @Published var searches: [Pair] = []
+    @Published var words: [Pair] = []
     @Published var defaultSearch = "google"
     @Published var hotkey = ""
     @Published var opensAtLogin = false
@@ -111,7 +112,7 @@ final class SettingsState: ObservableObject {
         problems = store.problems
         appNames = BarModel.shared.interpreter.apps.map(\.name).sorted { $0.lowercased() < $1.lowercased() }
         func pairs(_ d: [String: String]) -> [Pair] { d.sorted { $0.key < $1.key }.map { Pair(key: $0.key, value: $0.value, saved: $0.key) } }
-        nicknames = pairs(s.nicknames); websites = pairs(s.websites); searches = pairs(s.searches)
+        nicknames = pairs(s.nicknames); websites = pairs(s.websites); searches = pairs(s.searches); words = pairs(s.words)
         defaultSearch = s.defaultSearch
         hotkey = s.hotkey
         assistantName = s.assistantName
@@ -314,6 +315,7 @@ final class SettingsState: ObservableObject {
         s.nicknames = dict(nicknames)
         s.websites = dict(websites)
         s.searches = found
+        s.words = dict(words)
         s.defaultSearch = found[defaultSearch] == nil ? (found.keys.sorted().first ?? "google") : defaultSearch
         s.hotkey = hotkey
         s.focusApps = focusApps.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -324,7 +326,7 @@ final class SettingsState: ObservableObject {
         if let problem = BarModel.shared.apply(s) { note = problem; return }
         defaultSearch = s.defaultSearch
         func kept(_ p: inout [Pair]) { for i in p.indices { let k = p[i].key.trimmingCharacters(in: .whitespaces).lowercased(); p[i].saved = k.isEmpty || p[i].value.trimmingCharacters(in: .whitespaces).isEmpty ? nil : k } }
-        kept(&nicknames); kept(&websites); kept(&searches)
+        kept(&nicknames); kept(&websites); kept(&searches); kept(&words)
         look = s
         BarModel.shared.registerShortcuts()
         note = Hotkey.shared.register(hotkey, f4: s.opensWithF4, talk: s.talkShortcut) ? "Saved." : "Saved, but another app already uses \(Hotkey.label(hotkey)). Pick a different one."
@@ -564,6 +566,7 @@ struct SettingsView: View {
                     pairs("Websites", "\u{201C}open youtube\u{201D} opens the site", $state.websites, (\.websites, \.websites), "youtube", "https://www.youtube.com")
                     pairs("Places to search", "\u{201C}youtube lofi\u{201D} or \u{201C}search youtube for lofi\u{201D}", $state.searches, (\.searches, \.searches),
                           "youtube", "https://www.youtube.com/results?search_query={query}")
+                    pairs("Words heard wrong", "What I hear, and what you mean by it. The same word twice only makes me listen for it", $state.words, (\.words, \.words), "motion", "Notion")
                 }
                 .padding(.trailing, 8)
             }

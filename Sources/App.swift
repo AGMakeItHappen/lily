@@ -59,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let login = Scheduler.openedAtLogin()
+        LastApp.shared.start()
         NSApp.mainMenu = makeMenu()
         panel = BarPanel()
         panel.delegate = self

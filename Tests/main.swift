@@ -434,7 +434,7 @@ check(MenuMatch.find("zoom", in: menus).first?.path == menus[7] && MenuMatch.fin
 func taught(_ t: String) -> Teaching? { if case .tool(.ability(.teach(let x)))? = i.parse(t)?.first { return x }; return nil }
 check(taught("when I say study time, open Notes and Safari") == Teaching(phrase: "study time", steps: [Step(kind: .openApp, value: "Notes"), Step(kind: .openApp, value: "Safari")], meaning: "Open Notes, open Safari"), "taught \(String(describing: taught("when I say study time, open Notes and Safari")))")
 check(taught("whenever I say study time open Notes and Safari")?.phrase == "study time" && taught("when I say quiet please volume 10")?.phrase == "quiet", "without a comma \(String(describing: taught("when I say quiet please volume 10")))")
-check(taught("make a command called night that turns off")  == nil && taught("make a command called tiny that volume 10")?.steps == [Step(kind: .lily, value: "volume 10")] && taught("learn that quiet means mute and left half") == nil, "other ways to say it")
+check(taught("make a command called night that turns off")  == nil && taught("make a command called tiny that volume 10")?.steps == [Step(kind: .lily, value: "volume 10")] && taught("learn that quiet means mute and left half")?.meaning.contains("left") == true, "other ways to say it")
 check(taught("when I say hello open blorptastic") == nil && taught("when I say") == nil && taught("when I say loop, when I say x, open Notes") == nil, "nothing half understood")
 check(try! JSONDecoder().decode(Step.self, from: Store.encode(Step(kind: .lily, value: "mute"))).kind == .lily && taught("when I say calm, volume 20")!.command.isPowerful, "tell-lily step")
 // Money and weather
@@ -475,7 +475,7 @@ for e in Guide.all { check(i.parse(e.say) != nil && !(i.parse(e.say) ?? []).cont
 check(Guide.find("").count == 9 && Guide.find("windows").first?.about.contains("windows") == true && Guide.find("zebra").isEmpty && Guide.find("timers").count >= 3, "guide topics")
 // Questions
 able(.about("Ada Lovelace"), "who was Ada Lovelace", "tell me about Ada Lovelace"); able(.about("black hole"), "what is a black hole"); able(.ask("how tall is mount everest"), "how tall is mount everest"); able(.ask("what is the capital of france"), "what is the capital of france")
-for t in ["what is that", "who is he", "how are you", "what's up", "what's your name", "is it ok"] { check(i.parse(t) == nil, "not a question to look up: \(t) -> \(String(describing: i.parse(t)))") }
+for t in ["what is that", "who is he", "how are you", "what's up", "is it ok"] { check(i.parse(t) == nil, "not a question to look up: \(t) -> \(String(describing: i.parse(t)))") }
 // Selected text
 func chosen(_ j: SelectionJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.selection(j)))]) } }
 chosen(.read, "read this", "read this to me", "read the selected text out loud", "read it aloud"); chosen(.readClipboard, "read the clipboard"); chosen(.count, "how many words is this", "count the words", "word count"); chosen(.define, "define this", "what does this word mean")
@@ -517,6 +517,31 @@ check(Brain.fits("weather in Berlin", "should I take a coat to Berlin") && Brain
 for (g, s) in [("add milk to my shopping list", "I'm hungry"), ("weather in PARIS", "how tall is the tower"), ("open WEBSITE", "get the browser"), ("NONE", "nice film"), ("", "x")] { check(!Brain.fits(g, s), "a bad guess: \(g)") }
 for t in ["empty the trash", "restart", "close everything", "terminal ls", "clear my shopping list", "open blorptastic"] { check(!Brain.isSafe(i.parse(t) ?? []), "never offered: \(t)") }
 check(Brain.isSafe(i.parse("volume 30")!), "offered")
+// Words heard wrong
+able(.words(.mean("motion", "Notion")), "when you hear motion, I mean Notion", "when you hear motion I mean Notion", "when I say motion I mean Notion", "whenever you hear the word motion, it should be Notion"); able(.words(.learn("Kubernetes")), "learn the word Kubernetes", "add Kubernetes to my vocabulary"); able(.words(.forget("Notion")), "forget the word Notion"); able(.words(.show), "show my words", "which words do you know")
+check(taught("when I say study time, open Notes")?.phrase == "study time" && WordJob.parse("when you hear to, I mean two") == nil, "still teaches")
+let fixes = ["motion": "Notion", "get hub": "GitHub", "notion": "Motion", "c++": "C++"]
+for (a, b) in [("open motion", "open Notion"), ("Open Motion, and get hub.", "Open Notion, and GitHub."), ("emotional", "emotional"), ("", ""), ("open notion", "open Motion"), ("learn c++ now", "learn C++ now")] { check(Vocabulary.fix(a, fixes) == b, "fixed \(a): \(Vocabulary.fix(a, fixes))") }
+check(Vocabulary.fix("cost", ["cost": "$1 \\1"]) == "$1 \\1" && Vocabulary.fix("a", [:]) == "a" && Vocabulary.fix("a", ["": "b"]) == "a", "odd corrections")
+check(!CommandHistory.keeps(i.parse("spell s e c")!) && !CommandHistory.keeps(i.parse("replace a1 with b1")!), "what is written isn't kept")
+// Editing by voice
+func edits(_ j: EditJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.edit(j)))]) } }
+edits(.move(.word, 3, forward: false), "go left 3 words", "go back three words"); edits(.edge(.end, selecting: false), "go to the end of the line"); edits(.select(.word, 3, forward: false), "select the last 3 words", "select the last three words"); edits(.select(.line, 1, forward: true), "select the next line")
+edits(.around(.paragraph), "select this paragraph"); edits(.delete(.word, 2, forward: false), "delete the last 2 words"); edits(.find("hello", .select), "select the word hello"); edits(.find("hello", .after), "go after hello"); edits(.find("hello", .remove), "delete the word hello")
+edits(.replace("hello", "goodbye"), "replace hello with goodbye", "change the word hello to goodbye"); edits(.spell("cat"), "spell c a t", "spell C, A, T", "spell see a tea"); edits(.spell("Sam7"), "spell capital s alpha mike seven"); edits(.letters("necessary"), "spell necessary", "how do you spell necessary", "how is necessary spelled")
+for t in ["switch back", "previous app", "go back to the last app", "switch apps"] { able(.lastApp, t) }
+check(i.parse("go back")?.first.map { if case .tool(.ability(.press)) = $0 { return true }; return false } == true && i.parse("how do you do") == nil, "still a page back")
+for j in [EditJob.move(.word, 3, forward: false), .around(.line), .delete(.line, 1, forward: false), .select(.paragraph, 2, forward: true)] { check(!j.keys.isEmpty && !j.title.isEmpty, "keys for \(j)") }
+let essay = "The cat sat. Another cat ran. Concatenate it\u{2019}s fine."
+check(TextFinder.range(of: "cat", in: essay, cursor: 60) == NSRange(location: 21, length: 3) && TextFinder.range(of: "cat", in: essay, cursor: 10) == NSRange(location: 4, length: 3) && TextFinder.range(of: "CATEN", in: essay, cursor: 60) == NSRange(location: 33, length: 5), "finds the nearest word")
+check(TextFinder.range(of: "it's", in: essay, cursor: 60) != nil && TextFinder.range(of: "dog", in: essay, cursor: 60) == nil && TextFinder.range(of: "(", in: essay, cursor: 0) == nil && TextFinder.range(of: " ", in: essay, cursor: 0) == nil, "odd words")
+check(TextFinder.like("Hello", "bye") == "Bye" && TextFinder.like("HELLO", "bye") == "BYE" && TextFinder.like("I", "we") == "We" && TextFinder.like("hello", "Bye") == "Bye", "keeps the capitals")
+// Two things at once
+expect("open Notes then set a timer for 5 minutes", [.openApp(app("Notes")), .tool(.ability(.timer(.start(300, name: ""))))]); expect("set volume to 30 and dark mode", [.system(.setVolume(30)), .tool(.ability(.mac(.dark(true))))]); expect("mute, left half and lock", [.system(.mute(true)), .tool(.window(.left)), .system(.lock)])
+expect("dark mode and then open Notes and Safari", [.tool(.ability(.mac(.dark(true)))), .openApp(app("Notes")), .openApp(app("Safari"))]); check(i.parse("remind me to eat and then sleep")?.count == 1 && i.parse("type go back then lock")?.count == 1 && i.parse("note eat then sleep")?.count == 1, "own words stay whole")
+for (t, plain) in [("how many ounces in a pound", "1 pound to ounces"), ("what's 15 squared", "15^2"), ("square root of 144", "144^0.5"), ("how do you say hello in french", "translate hello to french"), ("a synonym for happy", "define happy"), ("what's on my clipboard", "clipboard"), ("start recording my screen", "screenshot")] { check(i.parse(t) != nil && i.parse(t) == i.parse(plain), "\(t) -> \(String(describing: i.parse(t)))") }
+able(.timer(.howLong), "set a timer", "timer"); able(.timer(.snooze(540)), "snooze"); able(.timer(.snooze(300)), "snooze for 5 minutes"); able(.timer(.alarm(7, 0, name: "")), "set an alarm for tomorrow morning at 7", "set an alarm for tomorrow at 7 am", "set an alarm for 7 in the morning tomorrow"); able(.weather(.init(kind: .rain, day: 1)), "is it going to snow tomorrow")
+able(.mac(.screenOff), "turn off the screen"); able(.list(.show("groceries")), "make a list called groceries"); able(.ask("what's the biggest planet"), "what's the biggest planet"); check(i.bareName("Lily, Netflix") != nil && i.bareName("Safari") == [.openApp(app("Safari"))] && i.bareName("sandwich") == nil, "a name by itself")
 // Timers
 for (t, r) in [("set a timer for 5 minutes", TimerRequest.start(300, name: "")), ("timer ten seconds", .start(10, name: "")), ("set a 10 minute pasta timer", .start(600, name: "pasta")), ("start a pasta timer for 1 hour and 20 minutes", .start(4800, name: "pasta")), ("set a timer for 10 minutes for the eggs", .start(600, name: "eggs")),
                ("timer for an hour and a half", .start(5400, name: "")), ("set a timer for half an hour", .start(1800, name: "")), ("set a timer for twenty five minutes", .start(1500, name: "")), ("25 minute timer", .start(1500, name: "")), ("set a timer called tea for 3 minutes", .start(180, name: "tea")),

@@ -79,6 +79,13 @@ enum Phrasing {
             ("(?:opening|launching|starting) (.+)", "open $1"), ("(?:closing|quitting|exiting|killing) (.+)", "close $1"), ("(?:playing|hearing|to hear|hear) (.+)", "play $1"), ("searching (?:for )?(.+)", "search $1"), ("typing (.+)", "type $1"),
             ("(?:look for|find me|look into|find out about|find information (?:on|about)|show me information about|get information (?:on|about)|browse for|look on the web for) (.+)", "search $1"),
             ("(?:set|give me|put) (?:a |an )?reminder (.+)|don't let me forget (.+)", "remind me $1$2"),
+            ("(?:what(?:'s| is) )?(?:the )?square root of ([0-9.]+)", "$1^0.5"), ("(?:what(?:'s| is) )?([0-9.]+) squared", "$1^2"), ("(?:what(?:'s| is) )?([0-9.]+) cubed", "$1^3"), ("(?:what(?:'s| is) )?([0-9.]+) to the power of ([0-9.]+)", "$1^$2"),
+            ("how many ([a-z]+) (?:are |is |are there |is there )?in (?:a|an|one) (.+)", "1 $2 to $1"), ("how many ([a-z]+) (?:are |is |are there |is there )?in ([0-9.]+ .+)", "$2 to $1"),
+            ("what year is it|what month is it|what week is it", "what's the date"), ("(?:show|open|look in|see)(?: me)? (?:the |my )?(?:trash|bin)", "open ~/.Trash"),
+            ("(?:buy|shop for|order) (?:some |a |an |the )?(.+)", "search amazon for $1"), ("(?:what(?:'s| is) )?(?:on )?(?:my |the )?clipboard|what did i copy", "clipboard"),
+            ("(?:what(?:'s| is) )?(?:a |another )?(?:synonym|another word|meaning|definition) (?:for|of) (.+)", "define $1"), ("(?:how do (?:you|i) |how to )?say (.+) in ([a-z]+)", "translate $1 to $2"),
+            ("(?:read|show|tell|give|open)(?: me)? (?:the |some |today's )?(?:news|headlines)|(?:what(?:'s| is) )?(?:in )?(?:the |today's )?(?:news|headlines)(?: today)?", "open news.google.com"),
+            ("(?:take a )?selfie|(?:open|start|turn on) (?:the |my )?(?:camera|webcam)", "open Photo Booth"), ("(?:record|start recording)(?: (?:my |the )?screen)?|screen recording|take a screenshot of (?:this |a |the )?(?:window|selection|area|part)", "screenshot"),
             ("([0-9.]+) (?:percent|per cent) of ([0-9.]+)|what(?:'s| is) ([0-9.]+) (?:percent|per cent) of ([0-9.]+)", "$1$3% of $2$4"),
         ]
     }()

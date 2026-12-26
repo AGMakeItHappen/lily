@@ -31,6 +31,10 @@ enum MacSwitches {
             BarModel.shared.staysAway = true
             let saver = URL(fileURLWithPath: "/System/Library/CoreServices/ScreenSaverEngine.app")
             do { _ = try await NSWorkspace.shared.openApplication(at: saver, configuration: NSWorkspace.OpenConfiguration()); return .done("") } catch { return .failed("The screen saver didn't start: \(error.localizedDescription)") }
+        case .screenOff:
+            // Any key or the mouse brings it back.
+            let (code, _) = await Runner.process("/usr/bin/pmset", ["displaysleepnow"], limit: 5)
+            return code == 0 ? .done("") : .failed("The screen didn't turn off")
         case .eject:
             let keys: Set<URLResourceKey> = [.volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsInternalKey, .volumeIsLocalKey, .volumeLocalizedNameKey]
             let disks = (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: Array(keys), options: .skipHiddenVolumes) ?? []).compactMap { u -> (URL, String)? in

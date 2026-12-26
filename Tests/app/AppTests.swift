@@ -46,6 +46,27 @@ enum AppTests {
                 var out: String?; Task { do { out = try await Brain.ask(j.prompt(t), j.instructions) } catch { out = Brain.explain(error) } }; wait(25) { out != nil }; print("  ", (out ?? "nothing").replacingOccurrences(of: "\n", with: " / "))
             }
         }
+        // The keys for editing, tried on a text field in a window that is never shown.
+        func edited(_ job: EditJob, _ text: String, _ cursor: Int) -> (String, String) {
+            let v = NSTextView(frame: NSRect(x: 0, y: 0, width: 400, height: 200)), w = NSWindow(contentRect: v.frame, styleMask: .borderless, backing: .buffered, defer: true)
+            w.contentView = v; w.makeFirstResponder(v); v.string = text; v.setSelectedRange(NSRange(location: cursor, length: 0))
+            for (k, n) in job.keys {
+                guard case .named(let code, let name) = k.key else { continue }
+                var f: NSEvent.ModifierFlags = []
+                if k.modifiers.contains(.shift) { f.insert(.shift) }; if k.modifiers.contains(.option) { f.insert(.option) }; if k.modifiers.contains(.command) { f.insert(.command) }
+                let sign = ["Left": NSLeftArrowFunctionKey, "Right": NSRightArrowFunctionKey, "Up": NSUpArrowFunctionKey, "Down": NSDownArrowFunctionKey, "Delete": 0x7f, "Forward Delete": NSDeleteFunctionKey][name]!
+                if code > 100, code != 117 { f.insert([.function, .numericPad]) }
+                let c = String(UnicodeScalar(UInt32(sign))!)
+                for _ in 0..<n { if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: f, timestamp: 0, windowNumber: w.windowNumber, context: nil, characters: c, charactersIgnoringModifiers: c, isARepeat: false, keyCode: UInt16(code)) { v.interpretKeyEvents([e]) } }
+            }
+            return (v.string, (v.string as NSString).substring(with: v.selectedRange()))
+        }
+        let essay = "One two three four.\nFive six seven."
+        for (job, at, text, chosen) in [(EditJob.select(.word, 2, forward: false), 13, essay, "two three"), (.around(.word), 13, essay, "three"), (.around(.word), 10, essay, "three"), (.around(.line), 5, essay, "One two three four."), (.delete(.word, 2, forward: false), 13, "One  four.\nFive six seven.", ""),
+                                        (.edge(.end, selecting: true), 14, essay, "four."), (.around(.paragraph), 27, essay, "Five six seven."), (.delete(.character, 1, forward: true), 0, "ne two three four.\nFive six seven.", "")] {
+            let got = edited(job, essay, at)
+            check(got.0 == text && got.1 == chosen, "\(job.title): \(got)")
+        }
         check(Typist.knowsLetters, "every letter is on the keyboard in use")
         Hotkey.shared.pause()
         print("\(passed) passed, \(failed) failed")
@@ -195,6 +216,12 @@ enum AppTests {
     }
 
     @MainActor static func asking(_ model: BarModel) {
+        model.heard("when you hear blorptastic, I mean volume status"); wait { !model.busy }
+        check(model.settings.words["blorptastic"] == "volume status", "a word is learned: \(model.message)")
+        model.heard("when you hear blorptastic, I mean the zebra"); wait { !model.busy }
+        check(model.settings.words["blorptastic"] == "the zebra", "and changed: \(model.settings.words)")
+        model.heard("forget the word blorptastic"); wait { !model.busy }
+        check(model.settings.words.isEmpty, "and forgotten: \(model.message)")
         model.change { $0.guesses = false }
         model.heard("fluffy cats")
         check(model.showingFiles == true && model.suggestions.count >= 5 && model.message.contains("Where should I look") && model.panel == nil && !model.busy, "unclear words ask where to look: \(model.message)")

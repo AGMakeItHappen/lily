@@ -29,7 +29,7 @@ enum Lists {
                 return .done(name == ListRequest.notes ? "Noted" : "Added \(ListRequest.join(fresh)) to your \(called(name))")
             case .show(let name):
                 let all = items(name)
-                guard !all.isEmpty else { return .done(name == ListRequest.notes ? "You have no notes. Say \u{201C}note call the bank\u{201D} to make one" : "There is nothing on your \(called(name))") }
+                guard !all.isEmpty else { return .done(name == ListRequest.notes ? "You have no notes. Say \u{201C}note call the bank\u{201D} to make one" : "There is nothing on your \(called(name)). Say \u{201C}add milk to my \(name) list\u{201D}") }
                 guard model.active else { return .done("\(all.count) on your \(called(name)): \(ListRequest.join(Array(all.suffix(12))))") }
                 Speaker.shared.say(ListRequest.join(all))
                 return .list(name == ListRequest.notes ? "Your notes. Return copies one" : "Your \(called(name)). Return takes one off", all.reversed().prefix(12).map {
