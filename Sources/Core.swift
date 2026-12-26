@@ -2371,8 +2371,26 @@ enum Answers {
         calendar.timeZone = .current
         func count(_ a: Date, _ b: Date) -> Int { calendar.dateComponents([.day], from: calendar.startOfDay(for: a), to: calendar.startOfDay(for: b)).day ?? 0 }
         func words(_ n: Int) -> String { "\(n) day\(abs(n) == 1 ? "" : "s")" }
-        for lead in ["how many ", ""] where t.hasPrefix(lead) {
+        for lead in ["how many ", "how ", ""] where t.hasPrefix(lead) {
             let q = t.dropFirst(lead.count)
+            // "how long until 5 pm" is hours and minutes, not days.
+            for start in ["long until ", "long till ", "long is it until ", "long is it till "] where q.hasPrefix(start) {
+                let rest = String(q.dropFirst(start.count))
+                if let g = Interpreter.groups("(?:at )?([0-9]{1,2})(?::([0-9]{2}))? ?(am|pm|a\\.m\\.?|p\\.m\\.?|o'clock)?|(noon|midday|midnight)", rest) {
+                    var h = Int(g[1]) ?? (g[4] == "midnight" ? 0 : 12)
+                    let m = Int(g[2]) ?? 0, half = g[3].prefix(1)
+                    guard h < 24, m < 60, g[1].isEmpty || half.isEmpty || half == "o" || (1...12).contains(h) else { return nil }
+                    if half == "p", h < 12 { h += 12 } else if half == "a", h == 12 { h = 0 }
+                    func next(_ h: Int) -> Date? { calendar.nextDate(after: now, matching: DateComponents(hour: h, minute: m), matchingPolicy: .nextTime) }
+                    // "Until 5" is whichever 5 comes first.
+                    let times = [next(h), !g[1].isEmpty && (half.isEmpty || half == "o") && h < 12 ? next(h + 12) : nil].compactMap { $0 }
+                    guard let at = times.min() else { return nil }
+                    let left = Int((at.timeIntervalSince(now) / 60).rounded(.up)), hours = left / 60, minutes = left % 60
+                    return [hours > 0 ? "\(hours) hour\(hours == 1 ? "" : "s")" : "", minutes > 0 ? "\(minutes) minute\(minutes == 1 ? "" : "s")" : ""].filter { !$0.isEmpty }.joined(separator: " and ")
+                }
+                guard let d = date(rest, now: now, past: false) else { return nil }
+                return words(count(now, d))
+            }
             for (start, past) in [("days until ", false), ("days till ", false), ("days to ", false), ("days since ", true)] where q.hasPrefix(start) {
                 guard let d = date(String(q.dropFirst(start.count)), now: now, past: past) else { return nil }
                 return words(past ? count(d, now) : count(now, d))
@@ -2692,7 +2710,7 @@ struct CommandHistory: Codable, Equatable {
         !actions.contains {
             guard case .tool(let t) = $0 else { return false }
             switch t {
-            case .terminal, .translate, .passwords, .history, .clearHistory, .ability(.type), .ability(.edit), .ability(.write): return true
+            case .terminal, .translate, .passwords, .history, .clearHistory, .ability(.type), .ability(.edit), .ability(.write), .ability(.people): return true
             default: return false
             }
         }

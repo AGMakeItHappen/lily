@@ -59,7 +59,13 @@ enum Runner {
 
     static func run(_ actions: [Action], interpreter: Interpreter) async -> [Outcome] {
         var results: [Outcome] = []
-        for a in actions { results.append(await run(a, interpreter: interpreter)) }
+        var back: [TakeBack.Step] = []
+        for a in actions {
+            let undo = TakeBack.before(a), r = await run(a, interpreter: interpreter)
+            if case .failed = r {} else if let undo { back.append(undo) }
+            results.append(r)
+        }
+        TakeBack.remember(back)
         return results
     }
 

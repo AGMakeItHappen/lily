@@ -102,6 +102,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `find documents about taxes` / `find photos from yesterday` / `find large files` | Searches your files by what is in them, kind, date or size |
 | `zip these files` / `unzip this` | What is selected in the Finder |
 | `pick a color` | From anywhere on the screen. Copies its code |
+| `undo what you did` / `that's not what I meant` | Puts back the volume, windows, apps, light or dark mode, speakers and files how they were before the last command |
+| `open a private window` | In the browser in front |
+| `how long until 5 pm` | Or until a date |
 | `why is my mac slow` / `what's using my memory` / `how much storage is left` / `what's my ip address` / `uptime` | How the Mac is doing |
 | `scan the qr code` / `make a qr code for example.com` | Reads one on the screen and shows where it leads before opening it, or makes one for your phone |
 | `make a strong password` / `make a password with 32 characters` | Copied, never shown, and left out of the clipboard history |

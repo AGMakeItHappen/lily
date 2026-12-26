@@ -92,7 +92,7 @@ enum Phrasing {
             ("(?:buy|shop for|order) (?:some |a |an |the )?(.+)", "search amazon for $1"), ("(?:what(?:'s| is) )?(?:on )?(?:my |the )?clipboard|what did i copy", "clipboard"),
             ("(?:what(?:'s| is) )?(?:a |another )?(?:synonym|another word|meaning|definition) (?:for|of) (.+)", "define $1"), ("(?:how do (?:you|i) |how to )?say (.+) in ([a-z]+)", "translate $1 to $2"),
             ("(?:read|show|tell|give|open)(?: me)? (?:the |some |today's )?(?:news|headlines)|(?:what(?:'s| is) )?(?:in )?(?:the |today's )?(?:news|headlines)(?: today)?", "open news.google.com"),
-            ("(?:take a )?selfie|(?:open|start|turn on) (?:the |my )?(?:camera|webcam)", "open Photo Booth"), ("(?:record|start recording)(?: (?:my |the )?screen)?|screen recording|take a screenshot of (?:this |a |the )?(?:window|selection|area|part)", "screenshot"),
+            ("(?:take a )?selfie|take (?:a )?(?:photo|picture)(?: of me| with (?:the |my )?(?:camera|webcam))?|(?:open|start|turn on) (?:the |my )?(?:camera|webcam)", "open Photo Booth"), ("(?:record|start recording)(?: (?:my |the )?screen)?|screen recording|take a screenshot of (?:this |a |the )?(?:window|selection|area|part)", "screenshot"),
             ("([0-9.]+) (?:percent|per cent) of ([0-9.]+)|what(?:'s| is) ([0-9.]+) (?:percent|per cent) of ([0-9.]+)", "$1$3% of $2$4"),
             // The widest one, so it has to stay last.
             ("(?:fire|boot|load|start|bring|pull|pop) up (?:the |my )?(.+)|(?:bring|take|get) me (?:to )?(?:the |my )?(.+)|(?:jump|head|change|move) (?:over )?to (?:the |my )?(.+)|(?:use|see|check|view) (?:the |my )?(.+)|(?:open|launch|start) (?:the )?(.+?) (?:app|application|program|website|site)|show(?: me)? (?:the |my )?(.+)", "open $1$2$3$4$5$6"),

@@ -17,7 +17,7 @@ enum Abilities {
         case .showGrid: return await NumberOverlay.grid()
         case .followUp(let on): model.change { $0.followsUp = on }; return .done(on ? "I'll listen on after each spoken command" : "Say my name before each command")
         case .small(let on): model.change { $0.smallWhenCalled = on }; return .done(on ? "I'll stay small when you call me" : "I'll show everything when you call me")
-        case .thanks: return .done("You're welcome")
+        case .thanks: return .done("Any time")
         case .menu(let q): return await Menus.choose(q)
         case .menuPath(let path, let pid): return await Menus.press(path, pid)
         case .teach(let t): return model.learn(t)
@@ -76,6 +76,13 @@ enum Abilities {
         case .later(.add(let c, let s)): return Later.shared.add(c, s)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .takeBack: return await TakeBack.run()
+        case .privateWindow:
+            let name = GuardedInput.frontApp()?.bundleIdentifier ?? ""
+            // Pressed anywhere else, these keys would do something different.
+            let chrome = ["com.google.Chrome", "com.brave.Browser", "com.microsoft.edgemac", "com.vivaldi.Vivaldi", "com.operasoftware.Opera", "company.thebrowser.Browser", "org.chromium.Chromium", "com.apple.Safari"]
+            guard chrome.contains(name) || name == "org.mozilla.firefox" else { return .failed("Open your browser first, then say it again") }
+            return await Typist.press(.command(name == "org.mozilla.firefox" ? "p" : "n", .shift), times: 1)
         case .find(let j): return await j.run()
         case .color: return await Eyedropper.pick()
         case .watch(let j): return Watcher.shared.run(j)

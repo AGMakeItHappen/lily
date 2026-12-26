@@ -2,6 +2,15 @@
 
 Every change to Lily, newest first.
 
+## 2.6 (26 December 2026)
+
+New:
+
+- **Taking it back.** `undo what you did` or just `that's not what I meant` puts the Mac back how it was before the last command: volume, windows, opened, closed and
+  hidden apps, light or dark mode, speakers and moved files. `undo that` still undoes in the app in front.
+- **Private windows.** `open a private window`, in the browser in front.
+- **How long until.** `how long until 5 pm`.
+
 ## 2.5 (26 December 2026)
 
 New:

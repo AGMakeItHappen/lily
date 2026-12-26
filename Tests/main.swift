@@ -588,6 +588,14 @@ do {
     check(Date().timeIntervalSince(began) < 3, "long sentences don't freeze it: \(Date().timeIntervalSince(began))")
 }
 func filed(_ j: FinderJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.file(j)))]) } }
+check(!CommandHistory.keeps(i.parse("text Anna I'm late")!) && CommandHistory.keeps(i.parse("open notes")!), "messages to people stay out of the history")
+// Taking it back
+able(.takeBack, "undo what you did", "that's not what I meant", "undo the last command", "put things back how they were", "wrong"); expect("undo that", i.parse("undo")!); able(.privateWindow, "open a private window", "open an incognito window", "new incognito tab")
+do {
+    let at = Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 4, hour: 14, minute: 30))!
+    func until(_ s: String) -> String? { if case .copy(let t, _)? = i.toolAction(s, now: at) { return t }; return nil }
+    check(until("how long until 5 pm") == "2 hours and 30 minutes" && until("how long until 3") == "30 minutes" && until("how long until midnight") == "9 hours and 30 minutes" && until("how long until 9 am") == "18 hours and 30 minutes", "how long until: \(until("how long until 5 pm") ?? "-"), \(until("how long until 3") ?? "-"), \(until("how long until midnight") ?? "-")")
+}
 // Finding files
 func finds(_ j: FindJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.find(j)))]) } }
 finds(.init(about: "invoice"), "find files containing invoice", "search my files for invoice", "show me files that mention invoice"); finds(.init(kind: .document, about: "taxes"), "find the document about taxes", "find documents that mention taxes"); finds(.init(kind: .pdf, about: "taxes", when: .week), "find pdfs about taxes from last week")

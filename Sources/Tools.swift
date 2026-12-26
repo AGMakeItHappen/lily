@@ -410,6 +410,12 @@ enum Windows {
         return .done("")
     }
 
+    /// Where every window on show is now.
+    static func frames(only app: NSRunningApplication? = nil) -> [(AXUIElement, CGRect)] {
+        guard AXIsProcessTrusted() else { return [] }
+        return (app.map { [$0] } ?? AppCatalog.runningApps.filter { !$0.isHidden }).flatMap { windows(of: $0.processIdentifier) }.compactMap { w in frame(w).map { (w, $0) } }
+    }
+
     static func move(_ place: WindowPlace) -> Outcome {
         guard AXIsProcessTrusted() else { return Clicker.askForPermission() }
         guard let app = GuardedInput.frontApp() else { return .failed("No window is in front") }

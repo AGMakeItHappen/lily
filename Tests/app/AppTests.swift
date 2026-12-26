@@ -105,6 +105,18 @@ enum AppTests {
             check(why == [nil, nil] && (try? String(contentsOf: box.appendingPathComponent("out/-odd name/a.txt"), encoding: .utf8)) == "hello" && m.fileExists(atPath: box.appendingPathComponent("out/$(b).txt").path), "zipped and unzipped: \(why)")
             try? m.removeItem(at: box)
         }
+        do {
+            var said: Outcome?
+            Task { said = await TakeBack.run() }
+            wait(10) { said != nil }
+            if case .failed(let t)? = said { check(t.contains("nothing"), t) } else { check(false, "nothing to take back") }
+            var order: [Int] = []
+            TakeBack.remember([{ order.append(1); return .done("one") }, { order.append(2); return .failed("two") }])
+            said = nil
+            Task { said = await TakeBack.run() }
+            wait(10) { said != nil }
+            if case .done(let t)? = said { check(order == [2, 1] && t == "one", "the last first: \(order) \(t)") } else { check(false, "taken back") }
+        }
         check(Eyedropper.hex(NSColor(srgbRed: 1, green: 0.5, blue: 0, alpha: 1)) == "#FF8000", "the code of a color")
         check(CheckRunner.make(String(repeating: "x", count: 5000)) == nil, "too long for a code")
         for j in [CheckJob.storage, .busy(memory: true), .busy(memory: false), .uptime] {

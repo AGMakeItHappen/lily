@@ -199,6 +199,12 @@ enum Sound {
         return true
     }
 
+    static var isMuted: Bool {
+        guard let speaker else { return false }
+        var a = address(kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput), v = UInt32(0), size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(speaker, &a, 0, nil, &size, &v) == noErr && v != 0
+    }
+
     static func setMuted(_ on: Bool) -> Bool {
         guard let speaker else { return false }
         var a = address(kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput), v = UInt32(on ? 1 : 0)
