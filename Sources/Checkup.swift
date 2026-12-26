@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import Contacts
 import EventKit
 import Speech
 
@@ -18,6 +19,7 @@ enum Checkup {
             Item(name: "Accessibility", use: "Clicking, typing, moving windows and reading pages", works: AXIsProcessTrusted() && Clicker.isAllowed, fix: "Add Lily to the list", pane: privacy + "Accessibility"),
             Item(name: "Screen Recording", use: "Finding words on the screen", works: CGPreflightScreenCaptureAccess(), fix: "Add Lily to the list", pane: privacy + "ScreenCapture"),
             Item(name: "Calendar", use: "Events and meetings", works: Events.isAllowed, fix: "Say \u{201C}events\u{201D}, and macOS asks", pane: privacy + "Calendars"),
+            Item(name: "Contacts", use: "Writing to and calling people", works: CNContactStore.authorizationStatus(for: .contacts) == .authorized, fix: "Say \u{201C}text\u{201D} and a name, and macOS asks", pane: privacy + "Contacts"),
             Item(name: "Reminders", use: "Reminding you", works: Reminders.isAllowed, fix: "Say \u{201C}remind me to\u{2026}\u{201D}, and macOS asks", pane: privacy + "Reminders"),
             Item(name: "Apple Intelligence", use: "Guesses, summaries and writing", works: Brain.isReady, fix: Brain.why ?? "", pane: "com.apple.Siri-Settings.extension"),
         ]

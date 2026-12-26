@@ -2,6 +2,19 @@
 
 Every change to Lily, newest first.
 
+## 2.2 (26 December 2026)
+
+New:
+
+- **Switching speakers and headphones.** `switch to my headphones`, `play the sound through the speakers`, `use the webcam microphone`, `sound outputs`.
+- **Writing to and calling people.** `text Anna I'm running late`, `email Anna about lunch`, `call Anna`, `facetime Anna`. Lily finds them in your contacts, on your Mac,
+  and gets the message ready. You always send it yourself.
+- **Everything but this.** `close everything except Notes` asks first, `hide everything else` doesn't need to. If Lily doesn't know the name, nothing closes.
+
+Changed:
+
+- `open youtube and search for cats` searches on YouTube.
+
 ## 2.1 (26 December 2026)
 
 New:

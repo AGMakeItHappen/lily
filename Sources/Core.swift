@@ -1404,6 +1404,8 @@ struct Interpreter {
         if Interpreter.groups("(?:in|after) (?:\(Span.pattern))(?: from now)?,? .+", whole) != nil, let j = LaterJob.parse(whole, self) { return [.tool(.ability(.later(j)))] }
         // "open Notes then set a timer": what comes after "then" is another thing to do.
         if let two = compound(raw, [", and then ", " and then ", ", then ", " then "]) { return two }
+        // "Open YouTube and search for cats": the search belongs on the site that was just opened.
+        if let g = Interpreter.groups("(?:open|go to|visit) (youtube|google|wikipedia|reddit|amazon|github|spotify|maps|google maps)(?:,? and|,)? (?:search(?: for)?|look for|look up|find) (.+)", Phrasing.strip(whole)), let a = parsePlainly("search \(g[1]) for \(g[2])") { return a }
         let first = parsePlainly(raw)
         if let first, !first.contains(where: { if case .notFound = $0 { return true }; return false }) { return first }
         for other in Phrasing.others(prepare(raw)) {

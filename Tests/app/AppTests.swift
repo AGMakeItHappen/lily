@@ -76,13 +76,15 @@ enum AppTests {
         model.change { $0.micOn = true; $0.listensForName = false }
         if case .done(let t) = model.rest(for: 60) { check(model.restsUntil != nil && t.contains("until"), "rests: \(t)") } else { check(false, "rests") }
         model.wake(); check(model.restsUntil == nil, "and wakes"); model.change { $0.micOn = false; $0.listensForName = true }
-        if case .list(let t, let rows) = Checkup.run() { check(rows.count == 8 && !t.isEmpty && rows.allSatisfy { r in if case .tool(.pane(_, let id))? = r.actions.first { return URL(string: "x-apple.systempreferences:\(id)") != nil }; return false }, "the checkup: \(t)") } else { check(false, "the checkup") }
+        if case .list(let t, let rows) = Checkup.run() { check(rows.count == 9 && !t.isEmpty && rows.allSatisfy { r in if case .tool(.pane(_, let id))? = r.actions.first { return URL(string: "x-apple.systempreferences:\(id)") != nil }; return false }, "the checkup: \(t)") } else { check(false, "the checkup") }
         if case .done = Later.shared.add("throwaway nothing", 3600), case .done(let t) = Later.shared.list(), case .done = Later.shared.cancel("throwaway") { check(t.contains("throwaway") && Later.shared.items.isEmpty, "planned and cancelled") } else { check(false, "planned") }
         for t in ["https://example.com/a?b=c", "Grüße, 你好"] {
             var back: [String]?
             if let p = CheckRunner.make(t) { Task { back = (try? await CheckRunner.read(p)) ?? [] }; wait(15) { back != nil } }
             check(back == [t], "a code there and back: \(back ?? [])")
         }
+        let heard = Sound.devices(input: false); check(heard.isEmpty || heard.contains { $0.id == Sound.current(input: false) }, "the speaker in use is on the list: \(heard.count)")
+        if case .failed(let t) = Sound.run(.use("throwaway blorp", input: false)) { check(t.contains("isn't connected"), t) } else { check(false, "no such speaker") }
         check(CheckRunner.make(String(repeating: "x", count: 5000)) == nil, "too long for a code")
         for j in [CheckJob.storage, .busy(memory: true), .busy(memory: false), .uptime] {
             var said: String?

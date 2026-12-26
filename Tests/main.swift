@@ -552,6 +552,23 @@ do {
 }
 check(CodeJob.content("example.com/a") == "https://example.com/a" && CodeJob.content("hello there") == "hello there" && CodeJob.content("https://x.org") == "https://x.org", "what goes in a code")
 check(CodeJob.link("https://example.com@evil.test/login")?.host == "evil.test" && CodeJob.link("javascript:alert(1)") == nil && CodeJob.link("file:///etc/passwd") == nil && CodeJob.link("hello") == nil, "what a code may open")
+// Sound, people and everything else
+able(.sound(.use("headphones", input: false)), "switch to my headphones", "use the headphones", "play the sound through my headphones"); able(.sound(.use("airpods", input: false)), "switch the sound to airpods", "connect to my airpods", "use my airpods"); able(.sound(.use("macbook speakers", input: false)), "switch to the macbook speakers"); able(.sound(.list), "sound outputs", "what speakers do I have"); able(.sound(.use("webcam", input: true)), "use the webcam microphone", "switch the microphone to webcam")
+expect("set the volume to 40", [.system(.setVolume(40))]); expect("switch to notes", i.parse("open notes")!)
+do {
+    typealias D = SoundJob.Device
+    let all = [D(name: "LG UltraFine Display Audio"), D(name: "MacBook Pro Speakers", builtIn: true), D(name: "Anna\u{2019}s AirPods Pro", bluetooth: true), D(name: "JBL Flip", bluetooth: true)]
+    for (w, n) in [("headphones", 2), ("airpods", 2), ("speakers", 1), ("macbook speakers", 1), ("jbl", 3), ("bluetooth speaker", 2), ("monitor", 0), ("lg", 0)] { check(SoundJob.match(w, all) == n, "\(w) -> \(String(describing: SoundJob.match(w, all)))") }
+    check(SoundJob.match("sonos", all) == nil && SoundJob.match("headphones", [all[1]]) == nil, "not connected")
+}
+able(.people(.reach(.text, "Anna I'm running late")), "text Anna I'm running late", "send a message to Anna I'm running late"); able(.people(.reach(.email, "Anna about lunch")), "email Anna about lunch"); able(.people(.reach(.call, "mum")), "call mum", "phone mum"); able(.people(.reach(.video, "Anna")), "facetime Anna", "video call Anna"); able(.people(.reach(.text, "Anna saying I'm late")), "send Anna a message saying I'm late")
+for t in ["call it a day", "text size", "message this", "mail", "send me an email", "email this", "call me later"] { check(PeopleJob.parse(t) == nil, "nobody: \(t)") }
+check(PeopleJob.cuts("Anna Maria that I'm late").contains { $0.name == "Anna Maria" && $0.message == "I'm late" } && PeopleJob.cuts("Anna saying hi")[2] == ("Anna", "hi"), "names and messages")
+check(PeopleJob.link(.text, "+1 (555) 010-9999", "hi & bye?")?.absoluteString == "sms:+15550109999&body=Hi%20%26%20bye%3F" && PeopleJob.link(.email, "a@b.co?bcc=x@y.z", "about lunch & more")?.absoluteString == "mailto:a@b.co%3Fbcc%3Dx@y.z?subject=Lunch%20%26%20more" && PeopleJob.link(.call, "12", "") == nil, "links hold only what was said")
+let keeps = i.parse("open notes")!.compactMap { a -> AppEntry? in if case .openApp(let e) = a { return e }; return nil }
+able(.others(keeps, closing: true), "close everything except notes", "quit all apps except notes", "close all the other apps except notes"); able(.others(keeps + i.parse("open safari")!.compactMap { a -> AppEntry? in if case .openApp(let e) = a { return e }; return nil }, closing: true), "close everything but notes and safari"); able(.others([], closing: false), "hide everything else", "hide the other apps"); able(.others([], closing: true), "close everything except this")
+check(!(i.parse("close everything except blorptastic") ?? []).contains { if case .tool(.ability(.others)) = $0 { return true }; return $0 == .closeAll }, "never closes the one it didn't know")
+expect("open youtube and search for cats", [.showVideos("cats")]); web("open wikipedia and look up tents", "wikipedia.org", "=tents")
 // Files
 func filed(_ j: FinderJob, _ says: String...) { for s in says { expect(s, [.tool(.ability(.file(j)))]) } }
 filed(.latest("downloads", show: false), "open my latest download", "open the last download", "open what I just downloaded"); filed(.latest("screenshots", show: false), "open the last screenshot"); filed(.latest("downloads", show: true), "show recent downloads", "what did I download today"); filed(.latest("documents", show: false), "open the newest file in documents"); filed(.recent, "show recent files", "recent files")
