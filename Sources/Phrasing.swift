@@ -50,6 +50,14 @@ enum Phrasing {
             ("(?:set |turn |put )?\(the)(?:volume|sound)\(more)(?: to| at)? (?:min|minimum|the lowest)", "volume 5"),
             ("turn \(the)(?:sound|volume|audio) off|turn off \(the)(?:sound|volume|audio)|(?:make it |be )?(?:silent|quiet)|silence(?: \(the)(?:mac|computer|sound))?|shush|no sound", "mute"),
             ("turn \(the)(?:sound|volume|audio) (?:back )?on|turn on \(the)(?:sound|volume|audio)|sound on", "unmute"),
+            ("(?:set |turn |put )?\(the)(?:screen )?brightness(?: up| down)?(?: to| at)? (?:the )?(?:max|maximum|full|all the way up|highest|100(?: ?%| percent)?)|(?:full|max|maximum) brightness|(?:make )?\(the)screen as bright as possible", "brightness up 16 times"),
+            ("(?:set |turn |put )?\(the)(?:screen )?brightness(?: up| down)?(?: to| at)? (?:the )?(?:min|minimum|lowest|all the way down)|(?:lowest|minimum) brightness", "brightness down 14 times"),
+            ("(?:turn off|silence|mute|stop|pause|hide|no)(?: all)?(?: \(the))? ?notifications|notifications off", "turn on do not disturb"),
+            // Files
+            ("(?:find|look for|search for|locate|show me) (?:a |the |my )?(?:files?|documents?|folders?) (?:called|named) (.+)|(?:where(?:'s| is)|where did i (?:put|save)) (?:the |my )(?:files?|documents?) (?:called |named )?(.+)|(?:where(?:'s| is)|where did i (?:put|save)) (?:the |my )(.+?) (?:files?|documents?|folder)", "find $1$2$3"),
+            // Chance
+            ("(?:give me |pick |choose |say )?(?:a |any )?random number", "pick a number between 1 and 100"),
+            ("(?:roll|throw) (two|2|three|3|four|4|five|5|six|6) (?:dice|dices|die)", "roll a die $1 times"),
             // Playing
             ("(?:play|go to|skip to|put on) the next (?:song|track|video|one)|(?:skip|change) (?:this|the|that) (?:song|track|one|video)|i don't like this(?: song)?|next one", "next song"),
             ("(?:play|go to|go back to) the (?:previous|last) (?:song|track|one)|go back (?:a|one) (?:song|track)|last song", "previous song"),

@@ -93,6 +93,9 @@ You don't need the exact words of this table: "could you turn it up a bit", "I w
 | `switch to my headphones` / `play the sound through the speakers` / `sound outputs` | Chooses where sound plays, by name or kind |
 | `text Anna I'm running late` / `email Anna about lunch` / `call Anna` / `facetime Anna` | Finds them in your contacts and gets it ready. You always send it yourself |
 | `close everything except Notes` / `hide everything else` | Closing asks first |
+| `what are my reminders` / `mark call mum as done` | Shows them and ticks them off |
+| `when is sunset` / `weather on Friday` | For your city or any other |
+| `what did you say` | Says the last answer again |
 | `why is my mac slow` / `what's using my memory` / `how much storage is left` / `what's my ip address` / `uptime` | How the Mac is doing |
 | `scan the qr code` / `make a qr code for example.com` | Reads one on the screen and shows where it leads before opening it, or makes one for your phone |
 | `make a strong password` / `make a password with 32 characters` | Copied, never shown, and left out of the clipboard history |

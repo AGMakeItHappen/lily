@@ -249,6 +249,8 @@ enum ScreenText {
 @MainActor
 final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = Speaker()
+    /// For "what did you say?"
+    private(set) static var last = ""
     private lazy var synth: AVSpeechSynthesizer = { let s = AVSpeechSynthesizer(); s.delegate = self; return s }()
     private var current: ObjectIdentifier?
     var isSpeaking: Bool { current != nil }
@@ -261,6 +263,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
 
     /// Says a reply if they are switched on. `always` is for trying a voice.
     func say(_ text: String, always: Bool = false, longest: Int = 1200) {
+        if !text.isEmpty { Speaker.last = text }
         let s = BarModel.shared.settings
         guard always || s.speaksReplies, !text.isEmpty, !BarModel.shared.listening else { return }
         let u = AVSpeechUtterance(string: String(text.prefix(longest)))
@@ -314,6 +317,38 @@ enum Reminders {
         }
         do { try store.save(e, commit: true) } catch { return .failed("It couldn't be saved: \(error.localizedDescription)") }
         return .done("I'll remind you: \(r.title). \(r.when())")
+    }
+
+    /// Everything that isn't done, the soonest first.
+    private static func open() async -> [(id: String, title: String, date: Date?, timed: Bool)] {
+        await withCheckedContinuation { done in
+            store.fetchReminders(matching: store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)) { list in
+                done.resume(returning: (list ?? []).map { ($0.calendarItemIdentifier, $0.title ?? "Untitled", $0.dueDateComponents.flatMap { Calendar.current.date(from: $0) }, $0.dueDateComponents?.hour != nil) }
+                    .sorted { ($0.2 ?? .distantFuture, $0.1) < ($1.2 ?? .distantFuture, $1.1) })
+            }
+        }
+    }
+
+    static func list() async -> Outcome {
+        guard await ask() else { return .failed(needsPermission) }
+        let all = await open()
+        guard !all.isEmpty else { return .done("Nothing is waiting. Your reminders are all done") }
+        return .list("\(all.count) to do. Return ticks one off", all.prefix(8).map { r in
+            let when = r.date.map { $0 < Date() ? "Overdue, " + $0.formatted(.dateTime.day().month()) : $0.formatted(r.timed ? .dateTime.weekday().day().month().hour().minute() : .dateTime.weekday().day().month()) } ?? "No date"
+            return Suggestion(title: r.title, detail: when, symbol: "circle", actions: [.tool(.ability(.reminders(.done(r.title))))])
+        })
+    }
+
+    static func finish(_ words: String) async -> Outcome {
+        guard await ask() else { return .failed(needsPermission) }
+        let key = Interpreter.squash(words), all = await open()
+        let exact = all.filter { Interpreter.squash($0.title) == key }, hits = exact.isEmpty ? all.filter { !key.isEmpty && Interpreter.squash($0.title).contains(key) } : [exact[0]]
+        guard let hit = hits.first else { return .failed("No reminder is called \u{201C}\(words)\u{201D}") }
+        guard hits.count == 1 else { return .list("Which one?", hits.prefix(8).map { r in Suggestion(title: r.title, detail: "Tick it off", symbol: "circle", actions: [.tool(.ability(.reminders(.done(r.title))))]) }) }
+        guard let r = store.calendarItem(withIdentifier: hit.id) as? EKReminder else { return .failed("It isn't there any more") }
+        r.isCompleted = true
+        do { try store.save(r, commit: true) } catch { return .failed("It couldn't be ticked off: \(error.localizedDescription)") }
+        return .done("Done: \(hit.title)")
     }
 
     /// What is due by the end of today, with what is overdue.

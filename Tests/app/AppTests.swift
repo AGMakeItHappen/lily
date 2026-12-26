@@ -36,7 +36,7 @@ enum AppTests {
         pictures(model)
         if ProcessInfo.processInfo.environment["ONLINE"] != nil {
             func ask(_ a: Ability) -> String { var out: String?; Task { switch await Abilities.run(a) { case .done(let t), .failed(let t): out = t; default: out = "" } }; wait(25) { out != nil }; return out ?? "nothing" }
-            for a in [Ability.money(MoneyQuestion(amount: 100, from: "USD", to: "EUR")), .money(MoneyQuestion(amount: 5, from: "GBP", to: nil)), .weather(WeatherQuestion(city: "Paris")), .weather(WeatherQuestion(kind: .rain, city: "Oslo", day: 1)), .weather(WeatherQuestion()), .weather(WeatherQuestion(city: "Qwxzzz")), .about("Ada Lovelace"), .about("black hole"), .about("mercury"), .about("qwxzzzz"), .clock("Timbuktu"), .clock("Pune"), .update] { print("  ", ask(a)) }
+            for a in [Ability.weather(WeatherQuestion(kind: .sun, city: "Oslo")), .weather(WeatherQuestion(weekday: 4, city: "Rome")), .money(MoneyQuestion(amount: 100, from: "USD", to: "EUR")), .money(MoneyQuestion(amount: 5, from: "GBP", to: nil)), .weather(WeatherQuestion(city: "Paris")), .weather(WeatherQuestion(kind: .rain, city: "Oslo", day: 1)), .weather(WeatherQuestion()), .weather(WeatherQuestion(city: "Qwxzzz")), .about("Ada Lovelace"), .about("black hole"), .about("mercury"), .about("qwxzzzz"), .clock("Timbuktu"), .clock("Pune"), .update] { print("  ", ask(a)) }
         }
         if ProcessInfo.processInfo.environment["ONLINE"] != nil, Brain.isReady {
             model.change { $0.guesses = true; $0.homeCity = "Oslo" }

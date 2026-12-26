@@ -1,5 +1,16 @@
 import Foundation
 
+/// The Mac's own reminders.
+enum ReminderJob: Hashable {
+    case list, done(String)
+
+    static func parse(_ text: String) -> ReminderJob? {
+        if Interpreter.groups("(?:(?:what(?:'s| is| are)|show(?: me)?|read(?: me)?|list|check|tell me|open) )?(?:in |on )?(?:all )?(?:of )?(?:my |the )reminders?(?: for today| today| list)?|do i have (?:any |some )?reminders?(?: today)?|what do (?:i|we) (?:have to|need to|still have to) do(?: today)?|what(?:'s| is) due(?: today)?", text) != nil { return .list }
+        if let g = Interpreter.groups("(?:mark|tick|check) (?:off )?(?:the |my )?(?:reminder (?:to |for )?)?(.+?) (?:as )?(?:done|off|complete|completed|finished)|(?:complete|finish|tick off|check off) (?:the |my )?reminder (?:to |for |about )?(.+)|(?:the |my )?reminder (?:to |for |about )?(.+) is done", text) { return .done(g[1] + g[2] + g[3]) }
+        return nil
+    }
+}
+
 /// Where sound goes and comes from: "switch to my headphones".
 enum SoundJob: Hashable {
     case list, use(String, input: Bool)

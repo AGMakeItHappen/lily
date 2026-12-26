@@ -2,6 +2,19 @@
 
 Every change to Lily, newest first.
 
+## 2.3 (26 December 2026)
+
+New:
+
+- **Your reminders.** `what are my reminders` lists them, and Return or `mark call mum as done` ticks one off.
+- **More about the weather.** `when is sunset`, `weather on Friday`, `will it rain on Sunday`.
+- **"What did you say?"** Lily says the last answer again.
+
+Changed:
+
+- Names need no commas: `open Notes Safari and Mail` opens all three.
+- Many more everyday sentences work, such as `max brightness`, `turn off notifications`, `where is my budget file`, `random number` and `roll two dice`.
+
 ## 2.2 (26 December 2026)
 
 New:

@@ -96,7 +96,7 @@ enum Sky {
     }
     private struct Forecast: Decodable {
         struct Now: Decodable { var temperature_2m: Double; var apparent_temperature: Double; var weather_code: Int }
-        struct Days: Decodable { var time: [String]; var weather_code: [Int]; var temperature_2m_max: [Double]; var temperature_2m_min: [Double]; var precipitation_probability_max: [Double?] }
+        struct Days: Decodable { var time: [String]; var weather_code: [Int]; var temperature_2m_max: [Double]; var temperature_2m_min: [Double]; var precipitation_probability_max: [Double?]; var sunrise: [String]; var sunset: [String] }
         var current: Now
         var daily: Days
     }
@@ -108,7 +108,18 @@ enum Sky {
         return .done(WorldClock.answer(p.name, z))
     }
 
-    static func answer(_ q: WeatherQuestion) async -> Outcome {
+    private static func weekday(_ s: String) -> Int? {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+        return f.date(from: s).map { Calendar.current.component(.weekday, from: $0) }
+    }
+    /// "2026-12-26T17:42", the time there, as this Mac writes times.
+    private static func hour(_ s: String) -> String? {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd'T'HH:mm"; f.locale = Locale(identifier: "en_US_POSIX")
+        return f.date(from: s)?.formatted(date: .omitted, time: .shortened)
+    }
+
+    static func answer(_ asked: WeatherQuestion) async -> Outcome {
+        var q = asked
         let model = BarModel.shared, s = model.settings
         let city = q.city ?? (s.homeCity.isEmpty ? s.widgets.first { $0.kind == .weather && !$0.value.isEmpty }?.value : s.homeCity) ?? ""
         guard !city.isEmpty else { return .failed("Which city? Say \u{201C}weather in Paris\u{201D}, or \u{201C}my city is Paris\u{201D} once and I'll remember") }
@@ -118,18 +129,22 @@ enum Sky {
             let us = Locale.current.measurementSystem == .us
             let f: Forecast = try await Online.get("api.open-meteo.com", "/v1/forecast", [
                 "latitude": "\(p.latitude)", "longitude": "\(p.longitude)", "current": "temperature_2m,apparent_temperature,weather_code",
-                "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max", "forecast_days": "7", "timezone": "auto", "temperature_unit": us ? "fahrenheit" : "celsius"])
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset", "forecast_days": "7", "timezone": "auto", "temperature_unit": us ? "fahrenheit" : "celsius"])
             let d = f.daily
+            if let w = q.weekday, let n = d.time.indices.first(where: { weekday(d.time[$0]) == w }) { q.day = n }
             guard d.time.indices.contains(q.day), d.weather_code.count == d.time.count, d.temperature_2m_max.count == d.time.count, d.temperature_2m_min.count == d.time.count, d.precipitation_probability_max.count == d.time.count else { return .failed("The forecast isn't available right now") }
             func deg(_ x: Double) -> String { "\(Int(x.rounded()))\u{00B0}" }
             func words(_ n: Int) -> (String, String) { WeatherCenter.words(d.weather_code[n]) }
             func rain(_ n: Int) -> Int { Int((d.precipitation_probability_max[n] ?? 0).rounded()) }
-            let day = q.day == 0 ? "today" : q.day == 1 ? "tomorrow" : "that day"
+            let day = q.day == 0 ? "today" : q.day == 1 ? "tomorrow" : q.weekday.map { "on " + Calendar.current.weekdaySymbols[$0 - 1] } ?? "in \(q.day) days"
             let line: String
             switch q.kind {
             case .rain:
                 let r = rain(q.day)
                 line = "\(r >= 60 ? "Yes, probably" : r >= 30 ? "Maybe" : "Probably not"). The chance of rain in \(p.name) \(day) is \(r)%"
+            case .sun:
+                guard d.sunrise.indices.contains(q.day), d.sunset.indices.contains(q.day), let up = hour(d.sunrise[q.day]), let down = hour(d.sunset[q.day]) else { return .failed("I can't tell for \(p.name)") }
+                line = "In \(p.name) the sun comes up at \(up) and goes down at \(down) \(day)"
             case .general where q.day == 0:
                 line = "\(deg(f.current.temperature_2m)) in \(p.name), \(WeatherCenter.words(f.current.weather_code).0.lowercased()). It feels like \(deg(f.current.apparent_temperature)). \(deg(d.temperature_2m_min[0])) to \(deg(d.temperature_2m_max[0])) today, with a \(rain(0))% chance of rain"
             case .general:

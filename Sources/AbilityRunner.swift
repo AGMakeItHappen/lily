@@ -76,6 +76,14 @@ enum Abilities {
         case .later(.add(let c, let s)): return Later.shared.add(c, s)
         case .later(.cancel(let c)): return Later.shared.cancel(c)
         case .check(let j): return await CheckRunner.run(j)
+        case .reminders(.list): return await Reminders.list()
+        case .reminders(.done(let t)): return await Reminders.finish(t)
+        case .sayAgain:
+            guard !Speaker.last.isEmpty else { return .failed("I haven't said anything yet") }
+            let t = Speaker.last
+            Speaker.shared.say(t, always: true)
+            BarModel.shared.show(t, error: false)
+            return .done("")
         case .sound(let j): return Sound.run(j)
         case .people(let j): return await People.run(j)
         case .others(let a, let c): return OtherApps.run(a, closing: c)

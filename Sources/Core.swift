@@ -1409,21 +1409,46 @@ struct Interpreter {
         let first = parsePlainly(raw)
         if let first, !first.contains(where: { if case .notFound = $0 { return true }; return false }) { return first }
         for other in Phrasing.others(prepare(raw)) {
-            if let a = parsePlainly(other), !a.contains(where: { if case .notFound = $0 { return true }; return false }) { return a }
+            if let a = parsePlainly(other) ?? times(other), !a.contains(where: { if case .notFound = $0 { return true }; return false }) { return a }
         }
         if let two = compound(raw, [", and ", " and ", ", ", " & "]) { return two }
         if first == nil || first?.contains(where: { if case .notFound = $0 { return true }; return false }) == true {
             let text = prepare(raw)
             if let j = LaterJob.parse(text, self) { return [.tool(.ability(.later(j)))] }
-            // "next song 3 times"
-            if let g = Interpreter.groups("(.+?),? (twice|[a-z0-9]+ times)", text), let once = parsePlainly(g[1]), once.count == 1, once.allSatisfy(\.repeats) {
-                let n = g[2].lowercased() == "twice" ? 2 : SpokenNumber.parse(String(g[2].dropLast(6))) ?? 0
-                if (1...20).contains(n) { return Array(repeating: once[0], count: n) }
-            }
+            if let a = times(text) { return a }
+            if let a = unpunctuated(text) { return a }
         }
         if let q = Ability.question(Phrasing.strip(prepare(raw))) { return [.tool(.ability(q))] }
         // A guess that led nowhere isn't worth mentioning, but "could you open Blorp" is an order.
         return first ?? parsePlainly(Phrasing.strip(prepare(raw)))
+    }
+
+    /// "next song 3 times"
+    private func times(_ text: String) -> [Action]? {
+        guard let g = Interpreter.groups("(.+?),? (twice|[a-z0-9]+ times)", text), let once = parsePlainly(g[1]), once.count == 1, once.allSatisfy(\.repeats) else { return nil }
+        let n = g[2].lowercased() == "twice" ? 2 : SpokenNumber.parse(String(g[2].dropLast(6))) ?? 0
+        return (1...20).contains(n) ? Array(repeating: once[0], count: n) : nil
+    }
+
+    /// Nobody says the commas in "open Notes, Safari and Mail". Only names that fit exactly are taken apart.
+    private func unpunctuated(_ text: String) -> [Action]? {
+        guard let g = Interpreter.groups("(open|launch|start|close|quit) (.+)", text) else { return nil }
+        let words = g[2].replacingOccurrences(of: ",", with: " ").split(separator: " ").map(String.init).filter { $0.lowercased() != "and" }
+        guard (2...12).contains(words.count) else { return nil }
+        let closing = ["close", "quit"].contains(g[1].lowercased())
+        var out: [Action] = [], at = 0
+        while at < words.count {
+            var hit: Action?, used = 0
+            for n in stride(from: min(4, words.count - at), through: 1, by: -1) {
+                let name = words[at..<(at + n)].joined(separator: " ")
+                if let a = matches(name, in: closing ? running : apps, atLeast: 100).first?.0 ?? (closing ? matches(name, in: apps, atLeast: 100).first?.0 : nil) { hit = closing ? .closeApp(a) : .openApp(a) }
+                else if !closing, let u = savedSite(name) { hit = .openURL(u) }
+                if hit != nil { used = n; break }
+            }
+            guard let hit else { return nil }
+            out.append(hit); at += used
+        }
+        return out.count > 1 ? out : nil
     }
 
     /// Two things in one sentence, if both halves mean something by themselves.
@@ -1518,7 +1543,7 @@ struct Interpreter {
             let key = Interpreter.squash(text)
             return settings.snippets.first { !key.isEmpty && Interpreter.squash($0.keyword) == key }.map { [.tool(.copy($0.text, $0.keyword))] }
         }
-        if verb == .find { return [.findFiles(rest)] }
+        if verb == .find { return [.findFiles(Interpreter.groups("(?:a |the |my |any )?(?:files?|documents?|folders?) (?:called|named) (.+)", rest)?[1] ?? rest)] }
         return parseList(verb, rest)
     }
 

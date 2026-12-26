@@ -7,8 +7,8 @@
   <key>CFBundleDisplayName</key><string>Lily</string>
   <key>CFBundleExecutable</key><string>Lily</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>2.2</string>
-  <key>CFBundleVersion</key><string>13</string>
+  <key>CFBundleShortVersionString</key><string>2.3</string>
+  <key>CFBundleVersion</key><string>14</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
@@ -18,7 +18,7 @@
   <key>NSDesktopFolderUsageDescription</key><string>Lily shows your recent screenshots and the files you search for, and moves or renames the ones you ask it to.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Lily opens and shows the files you search for, and moves or renames the ones you ask it to.</string>
   <key>NSDownloadsFolderUsageDescription</key><string>Lily opens and shows the files you search for, and moves or renames the ones you ask it to.</string>
-  <key>NSRemindersFullAccessUsageDescription</key><string>Lily adds the reminders you ask for and lists what is due in your briefing.</string>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Lily adds the reminders you ask for, lists them and ticks off the ones you say are done.</string>
   <key>NSAppleEventsUsageDescription</key><string>Lily controls Spotify and Music, asks the Finder what is selected, switches dark mode, empties the Trash and restarts this Mac, each only when you ask it to.</string>
   <key>NSMicrophoneUsageDescription</key><string>Lily listens for its name and for the commands you speak, and learns how you say its name if you teach it.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Lily turns what you say into a command.</string>
